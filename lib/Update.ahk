@@ -1,71 +1,111 @@
-; Updates itself. Every few minutes it looks at one small file online. If there's a newer version, the
-; changed files get downloaded in the background, checked (complete, exactly as published, and the new
-; version really starts), and only then swapped in, never while the macro is working.
+; Updates itself. Every minute it asks GitHub which version is the newest. If there's a newer one, the changed files
+; get downloaded in the background and checked (complete, exactly as published, and the new version really starts).
+; Then they're swapped in: right away when the macro is stopped, or at the hive after selling, and then it goes on.
 ; Your settings, logs and learned things are never touched.
 ; FunnyBeeMacro.exe has its own starter packed inside. "/script" tells it to run the macro's files instead.
 global ENGINE := '"' A_AhkPath '"' (DllCall("FindResource", "ptr", 0, "str", "PACK", "ptr", 10, "ptr") ? " /script" : "")
-Restart() {
-    Run ENGINE ' /restart "' A_ScriptFullPath '"', A_ScriptDir
+Restart(goOn := false) {
+    Run ENGINE ' /restart "' A_ScriptFullPath '"' (goOn ? " /start" : ""), A_ScriptDir
     ExitApp
 }
-global UPDATE_URL := "https://raw.githubusercontent.com/noahkcarmstrong-ops/FunnyBeeMacro/main/"
-global Upd := {req: 0, step: "", list: [], at: 0, version: "", ready: false, since: 0, bad: ""}
+global REPO := "noahkcarmstrong-ops/FunnyBeeMacro"
+; step: refs (which version is newest), list (its files), file (getting them). got: all here, waiting for a good moment
+global Upd := {req: 0, step: "", list: [], at: 0, version: "", sha: "", seen: "", got: false, since: 0, last: 0, bad: "", said: "", state: ""}
 
 StartUpdates() {
     old := IniRead(INI, "App", "updated", "")
     if (old != "") {
         IniDelete INI, "App", "updated"
-        Tell("Updated! You're on version " VERSION " now.")
+        Log("Updated from " old " to " VERSION)
+        SetTimer(() => Tell("Updated to " VERSION "! " NEWS), -900)
     }
-    SetTimer(() => CheckUpdate(), -4000)
-    SetTimer CheckUpdate, 600000        ; every 10 minutes
+    SetTimer(() => CheckUpdate(), -2500)
+    SetTimer UpdateClock, 2000
+}
+; Every minute, and right away when you open the menu or stop.
+UpdateClock() {
+    static ran := false
+    Critical
+    if (Upd.got && !Running)
+        InstallUpdate()
+    if (ran && !Running || A_TickCount - Upd.last > 60000)
+        CheckUpdate()
+    ran := Running
 }
 CheckUpdate() {
-    if (Upd.step != "" || Upd.ready)
+    if (Upd.step != "" || Upd.got || A_TickCount - Upd.last < 5000 && Upd.last)
         return
-    Upd.step := "list", Fetch("latest.txt?" A_TickCount)
+    ; This page is never an old copy, unlike the files, which GitHub can serve up to 5 minutes late.
+    Upd.last := A_TickCount, Upd.step := "refs"
+    Fetch("https://github.com/" REPO "/info/refs?service=git-upload-pack&t=" A_TickCount)
 }
-Fetch(path) {
+RawUrl(path) => "https://raw.githubusercontent.com/" REPO "/" Upd.sha "/" path      ; from exactly that version, so files never mix
+Fetch(url) {
     try {
         Upd.req := ComObject("Msxml2.XMLHTTP.6.0")
-        Upd.req.Open("GET", UPDATE_URL StrReplace(path, " ", "%20"), true)      ; true: don't wait for it
+        Upd.req.Open("GET", url, true)  ; true: don't wait for it
         Upd.req.Send(), Upd.since := A_TickCount
-        SetTimer UpdateStep, 150
-    } catch
-        EndUpdate()
+        SetTimer UpdateStep, 100
+    } catch Error as e
+        EndUpdate("no connection, " e.Message)
 }
 EndUpdate(why := "") {
-    if (why != "")
-        Log("Update: " why)
+    if (why != "" && why != Upd.said)   ; the same trouble only once, not every minute
+        Log("Update: " why), Upd.said := why
+    if (why = "")
+        Upd.said := ""
+    Upd.state := why = "" ? "up to date" : "couldn't check for updates"
     SetTimer UpdateStep, 0
     Upd.req := 0, Upd.step := ""
 }
 UpdateStep() {
+    Critical                            ; or the menu's animation keeps pushing this back
     if !Upd.req
         return EndUpdate()
     try done := Upd.req.readyState = 4
     catch
-        return EndUpdate()              ; no internet, try again later
+        return EndUpdate("no internet") ; tries again in a minute
     if !done {
-        if (A_TickCount - Upd.since > 60000)
-            EndUpdate()
+        if (A_TickCount - Upd.since > 30000)
+            EndUpdate("GitHub doesn't answer")
         return
     }
     SetTimer UpdateStep, 0
     try {
         if (Upd.req.Status != 200)
-            return EndUpdate()
-        if (Upd.step = "list")
+            return Upd.step = "refs" ? AskFiles() : EndUpdate("GitHub said " Upd.req.Status)
+        if (Upd.step = "refs")
+            ReadRefs(Upd.req.ResponseBody)
+        else if (Upd.step = "list")
             ReadList(Upd.req.ResponseText)
         else
             KeepFile(Upd.req.ResponseBody)
     } catch Error as e
         EndUpdate(e.Message)
 }
+ReadRefs(body) {
+    size := body.MaxIndex() + 1, text := Buffer(size + 1, 0)
+    DllCall("RtlMoveMemory", "ptr", text, "ptr", NumGet(ComObjValue(body), 8 + A_PtrSize, "ptr"), "uptr", size)
+    loop size                           ; there's an empty byte in the middle, that would end the text there
+        if !NumGet(text, A_Index - 1, "uchar")
+            NumPut("uchar", 32, text, A_Index - 1)
+    if !RegExMatch(StrGet(text, size, "CP0"), "([0-9a-f]{40}) refs/heads/main\b", &m)
+        return AskFiles()
+    if (m[1] = Upd.seen)                ; nothing happened since last time
+        return EndUpdate()
+    Upd.sha := m[1], Upd.step := "list", Fetch(RawUrl("latest.txt"))
+}
+AskFiles() {                            ; plan B: look at the files themselves, a few minutes late at worst
+    Upd.sha := "main", Upd.step := "list", Fetch(RawUrl("latest.txt?" A_TickCount))
+}
 ReadList(text) {
     rows := StrSplit(Trim(text, " `r`n"), "`n", "`r"), v := RegExMatch(rows[1], "^version (\d+(?:\.\d+)+)$", &m) ? m[1] : ""
-    if (v = "" || VerCompare(v, VERSION) <= 0 || v = Upd.bad)
+    if (v = "")
+        return EndUpdate("the list looks wrong, skipped")
+    if (VerCompare(v, VERSION) <= 0 || v = Upd.bad) {
+        Upd.seen := Upd.sha = "main" ? "" : Upd.sha
         return EndUpdate()
+    }
     Upd.version := v, Upd.list := [], Upd.at := 0
     if DirExist(A_ScriptDir "\update")
         DirDelete A_ScriptDir "\update", true
@@ -83,12 +123,20 @@ ReadList(text) {
             Upd.list.Push({path: m[2], file: file, hash: m[1]})
     }
     Log("Update: version " v " is out, getting " Upd.list.Length " files")
+    static told := ""
+    if (told != v)                      ; not again with every retry
+        told := v, Tell("Version " v " is out! Getting it now.")
     NextFile()
 }
 NextFile() {
-    if (++Upd.at > Upd.list.Length)
-        return TryNew()
-    Upd.step := "file", Fetch(Upd.list[Upd.at].path "?" Upd.version)
+    if (++Upd.at > Upd.list.Length) {
+        Upd.got := true, EndUpdate()
+        Log("Update: version " Upd.version " is here" (Running ? ", it goes in after the next sell" : ""))
+        Upd.state := Upd.version " goes in " (Running ? "after the next sell" : "now")
+        return
+    }
+    Upd.state := "getting " Upd.version ", " Round((Upd.at - 1) / Upd.list.Length * 100) "%"
+    Upd.step := "file", Fetch(RawUrl(Upd.list[Upd.at].path))
 }
 KeepFile(body) {
     item := Upd.list[Upd.at], to := A_ScriptDir "\update\" item.file
@@ -97,25 +145,18 @@ KeepFile(body) {
         return EndUpdate(item.path " didn't arrive right, trying again later")
     NextFile()
 }
-TryNew() {                              ; does the new version load without errors?
-    if Running {                        ; the check holds everything up for a second, with the walking keys still down
-        SetTimer TryNew, -5000
+; Puts the new version in and starts it. again: we're in the middle of a run, standing at the hive with an empty bag.
+InstallUpdate(again := false) {
+    if (!Upd.got || !again && (Running || Ui.edit || Ui.anim))
         return
-    }
-    code := 1
+    if !again
+        Critical
+    Upd.got := false, code := 1
     try code := RunWait(ENGINE ' /ErrorStdOut /validate "' A_ScriptDir '\update\FunnyBeeMacro.ahk"', , "Hide")
     if (code != 0) {
         Upd.bad := Upd.version
         return EndUpdate("version " Upd.version " doesn't start here, so I keep this one")
     }
-    EndUpdate(), Upd.ready := true
-    Log("Update: version " Upd.version " is ready")
-    SetTimer SwapIn, 1000
-}
-SwapIn() {
-    if (Running || Ui.edit || Ui.anim)
-        return
-    SetTimer SwapIn, 0
     SetTimer SelfUpdate, 0
     try {
         for sub in ["lib\", ""]         ; the main file last
@@ -123,11 +164,25 @@ SwapIn() {
                 FileCopy A_LoopFileFullPath, A_ScriptDir "\" sub A_LoopFileName, true
         DirDelete A_ScriptDir "\update", true
     } catch Error as e {
-        Upd.ready := false
-        return Log("Update: couldn't swap the files, " e.Message)
+        SetTimer SelfUpdate, 3000       ; what did get copied is fine to use, the rest comes with the next try
+        return EndUpdate("couldn't swap the files, " e.Message)
     }
     IniWrite VERSION, INI, "App", "updated"
-    Restart()
+    if again {
+        ReleaseAll()
+        IniWrite (A_TickCount - Stat.start) "|" Stat.bags "|" Stat.tokens, INI, "App", "resume"
+    }
+    Restart(again)
+}
+; After an update in the middle of a run, the time and bags count on.
+Resume() {
+    if ((was := IniRead(INI, "App", "resume", "")) = "")
+        return
+    IniDelete INI, "App", "resume"
+    if (A_Args.Length && A_Args[1] = "/start") {
+        p := StrSplit(was, "|"), Stat.start -= Integer(p[1]), Stat.bags := Integer(p[2]), Stat.tokens := Integer(p[3])
+        Log("Going on after the update")
+    }
 }
 FileHash(path) {                        ; SHA-256
     data := FileRead(path, "RAW"), out := Buffer(32)

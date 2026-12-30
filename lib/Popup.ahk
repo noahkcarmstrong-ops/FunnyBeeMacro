@@ -4,6 +4,7 @@ global PopUi := {gui: 0, mdc: 0, gfx: 0, y: 0, born: 0, life: 0, head: "", body:
 
 Tell(msg) {
     global PopUi
+    was := Critical("On")               ; or the menu's animation keeps pushing this back
     Log(msg)
     if !PopUi.gui {
         PopUi.gui := Gui("+AlwaysOnTop -Caption +ToolWindow +E0x08000000 -DPIScale", "Funny Bee message")
@@ -34,6 +35,7 @@ Tell(msg) {
     PopUi.gui.Show("NoActivate x" x " y" y0 " w" P(PopUi.w) " h" P(PopUi.h + 10))
     StreamCheck()
     SetTimer PopFrame, 10
+    Critical was
 }
 PopFrame() {
     now := Tick(), dt := Min(0.04, (now - PopUi.last) / 1000), PopUi.last := now, age := now - PopUi.born

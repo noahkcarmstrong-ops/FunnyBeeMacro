@@ -36,7 +36,8 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Update.ahk
 #Include lib\Chams.ahk
 
-global VERSION := "0.38"
+global VERSION := "0.39"
+global NEWS := "Updates arrive within a minute now, and it farms on at night."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Figure 8", "Sweep"]
 global GOALS := ["Until I press Stop", "Honey", "Minutes", "Bags"]
@@ -71,6 +72,7 @@ if (IniRead(INI, "App", "version", "") != VERSION) {   ; a new version gets a fr
     IniWrite VERSION, INI, "App", "version"
 }
 S["Goal"] := GOALS[1]                    ; always starts on "Until I press Stop"
+Critical                                ; first everything below, then the menu may animate. Its frames would keep pushing the rest of this back
 BuildHud()
 BuildMenu()
 OnExit((*) => (ReleaseAll(), SaveSettings()))
@@ -78,7 +80,6 @@ SetTimer UpdateHud, 250
 SetTimer SelfUpdate, 3000
 SetTimer WatchHands, 40
 SetTimer CheckReader, -5000
-StartUpdates()
 
 Hotkey "F1", (*) => StartMacro()
 Hotkey "F2", (*) => Running ? StopMacro("Stopped") : StartMacro(true), "T2"     ; T2: so a second F2 can stop what the first one started
@@ -89,6 +90,8 @@ Hotkey "F7", (*) => Calibrate()
 Hotkey "F8", (*) => Snapshot("snapshot")
 if A_Args.Length && A_Args[1] = "/start"
     SetTimer(StartMacro, -500)
+StartUpdates()
+Critical "Off"
 return
 
 ; When a newer version of the files lands in the folder, restart by itself (never mid-run).
@@ -434,14 +437,17 @@ FlipTilt() => IniWrite(IniRead(INI, "Camera", "down", "lookdown") = "lookdown" ?
 ; The higher view for farming. If no grass shows, the keys work the other way around on this PC.
 LookFromAbove() {
     global Tilt
-    old := Tilt
     LookAround(), before := GrassTotal()
     if (Tilt != 50)
         SetTilt(50), Wait(150)
     LookAround()
-    if (before > 1.5 && GrassTotal() < 0.5) {
-        FlipTilt(), SetTilt(50), Wait(150), LookAround()
-        Log("Tilt keys are the other way around, fixed")
+    if (before > 1.5 && !SeesField()) {     ; we did see the field before tilting, so this looks at the sky or the floor
+        FlipTilt(), SetTilt(50), Wait(150)
+        if SeesField()
+            Log("Tilt keys are the other way around, fixed")
+        else
+            FlipTilt(), SetTilt(50), Wait(150)
+        LookAround()
     }
     if S["Debug"]
         Snapshot("from-above")
@@ -770,7 +776,7 @@ WrongField() {
         y := Round(windowHeight * (0.41 + A_Index * 0.016))
         loop 60 {
             v := Rgb(Gdip_GetPixel(bmp, Round(windowWidth * (0.15 + A_Index * 0.013)), y) & 0xFFFFFF)
-            red += v[1] > 150 && v[1] - v[2] > 95 && v[1] - v[3] > 95 && Abs(v[2] - v[3]) < 45      ; also in fog and glitter
+            red += v[1] > 70 && v[1] > v[2] * 2.2 && v[1] > v[3] * 2.2 && Abs(v[2] - v[3]) < 45      ; how red, not how bright: at night everything is half as bright
         }
     }
     Gdip_DisposeImage(bmp)
@@ -778,7 +784,7 @@ WrongField() {
     if (none < 6 || OnGrass())          ; standing in a field with grass all around is never "fell off"
         return false
     none := 0
-    return true
+    return FieldFromMessages() != Stat.field        ; the game itself says you're still collecting here
 }
 ; Keeps away from mobs while it keeps farming. Stays on guard the whole time a boss is around;
 ; for small mobs, only when they get close. Returns true if it moved.
@@ -1343,14 +1349,19 @@ CanFly(field) {
 }
 ; From the ramp: hop up and keep going right until the cannon's prompt shows.
 GetInCannon() {
-    Steer("d"), Tap("space", 100)
-    Walk(2), Steer("wd"), Walk(1.5), Steer("d")
-    t0 := A_TickCount, found := false
-    while (!found && A_TickCount - t0 < 9000)
-        Wait(10), found := AtCannon()
-    Steer("")
-    if (found && SettleOnCannon())
-        return true
+    loop 3 {                            ; stopped by something on the way? Then the first hop only got us past that, so hop again at the ramp
+        Steer("d"), Tap("space", 100)
+        Walk(2), Steer("wd"), Walk(1.5), Steer("d")
+        t0 := A_TickCount, found := false, limit := A_Index = 1 ? 9000 : 5000
+        while (!found && A_TickCount - t0 < limit)
+            Wait(10), found := AtCannon()
+        Steer("")
+        if (found && SettleOnCannon()) {
+            if (A_Index > 1)
+                Log("Reached the cannon on try " A_Index), ForgetHive()     ; that distance was wrong
+            return true
+        }
+    }
     ForgetHive()
     Snapshot("no-cannon")
     Log("Couldn't find the cannon")
@@ -1481,9 +1492,10 @@ StartRun(here1) {
         DoubtSpeed("new start, maybe new gear")
     Running := true
     Stat.start := A_TickCount, Stat.bags := 0, Stat.tokens := 0, Stat.field := S["Field"], Stat.pct := PollenPct()
+    Resume()
     HideMenu()
     Log("--- Started" (here1 ? " right here" : "") ": " S["Field"] ", " S["Pattern"] ", goal " S["Goal"])
-    fails := 0, why := ""
+    fails := 0, why := "", zone := here1      ; zone: started with F2, only you can put it back there, so no update until you stop
     while Running {
         try {
             first := here1, here1 := false
@@ -1499,6 +1511,8 @@ StartRun(here1) {
                     why := "Goal done! You have " Commas(Stat.honey) " honey."
                 break
             }
+            if (Upd.got && !zone && AtHome && PollenPct() = 0)       ; just sold: the one safe moment to update in a run
+                InstallUpdate(true)
         } catch StopRun as e {
             why := e.Message = "stopped" ? "" : e.Message
             break
@@ -1563,6 +1577,10 @@ FarmTrip() {
     bag := PollenPct()
     if (bag < 0)
         throw StopRun("Can't read the pollen bar. Stopped safely.")
+    if StillThere(bag) {                ; no reason to walk home with an almost empty bag
+        Log("Still in " Stat.field ", so I keep farming")
+        return FarmAndSell()
+    }
     if (bag > 0 && AtHive()) {
         if (bag >= SELL_AT && !Convert())
             return false
@@ -1606,6 +1624,18 @@ FarmTrip() {
         DoubtSpeed("missed " Stat.field)
         return false
     }
+    return FarmAndSell()
+}
+; Something looked wrong and the trip was cut off. Are we simply still in the right field with room in the bag?
+StillThere(bag) {
+    if (bag <= 0 || bag >= SELL_AT || !ViewKnown || Stat.field != FieldNow() || AtHive())
+        return false
+    want := Stat.field
+    if (!Here && !FindMyself())
+        return false
+    return Here && Stat.field = want
+}
+FarmAndSell() {
     UpdateBoosts()
     if !Farm()
         return false

@@ -1,5 +1,7 @@
 # Funny Bee Macro: read this first
-A public Bee Swarm Simulator (Roblox) farming macro in AutoHotkey v2. Two owners work on it in turns with their own AI helper (Claude or ChatGPT Codex), never at the same time. **Everything on `main` goes to every player's PC by itself within 10 minutes**, so only push what works.
+
+**Read LESSONS.md first, and add to it with every bug you fix.**
+A public Bee Swarm Simulator (Roblox) farming macro in AutoHotkey v2. Two owners work on it in turns with their own AI helper (Claude or ChatGPT Codex), never at the same time. **Everything on `main` goes to every player's PC by itself within a minute or two**, so only push what works.
 
 ## Every session
 1. Clock in: `git pull --rebase origin main`. Read the last lines of WORKLOG.md.
@@ -16,6 +18,7 @@ A public Bee Swarm Simulator (Roblox) farming macro in AutoHotkey v2. Two owners
 - Say honestly what was tested and what wasn't.
 - License is GPL-3.0 with credits to Natro Macro. Keep both.
 - Popups and menus: short plain words, game style, no clutter.
+- Every copy asks GitHub once a minute (lib/Update.ahk). Stopped: it updates right away. Running: after the next sell, then it goes on. Runs started with F2 wait until you stop. Change NEWS together with VERSION, people see it in a popup.
 - Update files may only be FunnyBeeMacro.ahk, LICENSE.md and `lib/<name>.ahk|ini|txt`. The updater refuses anything else.
 
 ## Core parts

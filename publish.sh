@@ -1,6 +1,6 @@
 #!/bin/bash
 # Sends a new version to everyone. Usage: bash publish.sh "short note about what changed"
-# Raise VERSION in FunnyBeeMacro.ahk first. Every copy of the macro updates itself within 10 minutes.
+# Raise VERSION and change NEWS (the popup people see after the update) in FunnyBeeMacro.ahk first. Every copy of the macro updates itself within a minute or two.
 set -e
 cd "$(dirname "$0")"
 [ "$(git branch --show-current)" = main ] || { echo "Switch to main first"; exit 1; }

@@ -10,3 +10,5 @@
 - Next: a safer walk home and claiming a hive after joining (drafts on `next`), then trying the New stuff switch.
 - 0.37: removed the bee that flew across the menu. The one in the corner stays.
 - 0.38: the camera went into the floor after F2 on PCs where Page Up and Page Down tilt the other way (found by bigAbomb1234, his copy only had it as a setting: [Camera] down=lookup). Now F2 and the hive start try the other direction by themselves and remember the one that works. Reproduced and tested in the simulator.
+- 0.39: updates reworked (asks git every minute, popup, installs when stopped or right after selling, logs why if it fails). Found why copies went deaf after updating: the menu's animation starved the startup. Fixed: "fell off the mountain" at night, walking home with an almost empty bag, jumping for the cannon too early, looking at the sky after landing with the camera keys the wrong way around. LESSONS.md is new.
+- Next (Noah's wish): better token detection and Chams, without the edge box.
