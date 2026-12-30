@@ -36,7 +36,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Update.ahk
 #Include lib\Chams.ahk
 
-global VERSION := "0.37"
+global VERSION := "0.38"
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Figure 8", "Sweep"]
 global GOALS := ["Until I press Stop", "Honey", "Minutes", "Bags"]
@@ -423,12 +423,14 @@ Zoom(way) {
 SetTilt(angle) {
     global Tilt
     down := IniRead(INI, "Camera", "down", "lookdown"), up := down = "lookdown" ? "lookup" : "lookdown"
-    loop 11
+    loop 13                             ; 11 is the whole way, two more in case a press gets lost
         Tap(down, 25), Wait(20)
     loop Round((80 - angle) / 15)
         Tap(up, 25), Wait(20)
     Tilt := angle
 }
+; On some PCs Page Up and Page Down tilt the camera the other way around, and then it looks up from the floor.
+FlipTilt() => IniWrite(IniRead(INI, "Camera", "down", "lookdown") = "lookdown" ? "lookup" : "lookdown", INI, "Camera", "down")
 ; The higher view for farming. If no grass shows, the keys work the other way around on this PC.
 LookFromAbove() {
     global Tilt
@@ -438,8 +440,7 @@ LookFromAbove() {
         SetTilt(50), Wait(150)
     LookAround()
     if (before > 1.5 && GrassTotal() < 0.5) {
-        IniWrite IniRead(INI, "Camera", "down", "lookdown") = "lookdown" ? "lookup" : "lookdown", INI, "Camera", "down"
-        SetTilt(50), Wait(150), LookAround()
+        FlipTilt(), SetTilt(50), Wait(150), LookAround()
         Log("Tilt keys are the other way around, fixed")
     }
     if S["Debug"]
@@ -1725,7 +1726,9 @@ ResetToHive() {
         }
         Log("Couldn't see the hive after reset " A_Index)
         Snapshot("no-hive-" A_Index)
+        FlipTilt()                      ; maybe the tilt keys are the other way around here. The next try shows it
     }
+    FlipTilt()                          ; three flips, so this puts it back how it was
     throw StopRun("Couldn't find your hive. Have you claimed one?")
 }
 ; Resetting keeps your old camera angle, so look in all 8 directions. The one with the most

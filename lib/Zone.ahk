@@ -177,8 +177,20 @@ FindZone(&guessed) {
     global Here := 0, Cam := 0, RouteCam := 0, Tracks := [], Target := 0, PosX, PosY, FixCount, SpeedFix, ViewKnown, NoWayHome, Foes := [], CamTime
     Status("Looking at this zone")
     Steer("")
-    Zoom("zoomout"), SetTilt(50), Wait(250)
-    if !SeesField() {
+    ; Looking up from the floor instead of down on the field? Then the tilt keys are the other way around on this PC.
+    found := false
+    loop 4 {
+        Zoom("zoomout"), SetTilt(50), Wait(250)
+        if (found := SeesField()) {
+            if (A_Index > 1)
+                Log("The camera looked the wrong way, fixed. Page keys: down=" IniRead(INI, "Camera", "down", "lookdown"))
+            break
+        }
+        if S["Debug"]
+            Snapshot("f2-look-" A_Index)
+        FlipTilt()                      ; 4 flips end where they started
+    }
+    if !found {
         if S["Debug"] {
             Log("F2: camera down=" IniRead(INI, "Camera", "down", "lookdown") ", grass=" Round(GrassTotal(), 2))
             Snapshot("f2-no-field")
