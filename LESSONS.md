@@ -17,6 +17,7 @@ Read this before changing anything, and add to it with every fix: what went wron
 - **Something went wrong isn't "go home".** First check: still in the right field with room in the bag? Keep farming. Go sell at 95%.
 - **Don't throw away a correction because it's big.** Edges showed for 40 seconds that we stood 12 flowers off, and a "more than 3 can't be right" rule ignored it. Rule: small errors fix fast, big ones after five looks in a row that agree.
 - **Tokens lie still.** If they all seem to move, it was us.
+- **At night nobody can press Start.** A stop costs hours, a retry costs a minute. Rule: every new `throw StopRun` has to make sense to Rescue() in lib/Rejoin.ahk.
 
 ## Code
 - **The menu's animation holds up everything slower than 17 ms.** After an update the checker and F1 to F8 never got switched on. Rule: startup, popups and updating run in Critical.

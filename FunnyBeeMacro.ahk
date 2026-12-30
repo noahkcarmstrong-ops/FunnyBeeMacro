@@ -32,13 +32,15 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Danger.ahk
 #Include lib\Honey.ahk
 #Include lib\Zone.ahk
+#Include lib\Claim.ahk
+#Include lib\Rejoin.ahk
 #Include lib\Mouse.ahk
 #Include lib\Update.ahk
 #Include lib\Sight.ahk
 #Include lib\Chams.ahk
 
-global VERSION := "0.42"
-global NEWS := "Way faster at grabbing tokens, and it always knows where you are."    ; the popup after an update says this. Change it with every VERSION
+global VERSION := "0.43"
+global NEWS := "Made for the night: joins again after a disconnect, claims a hive, and doesn't give up."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Figure 8", "Sweep"]
 global GOALS := ["Until I press Stop", "Honey", "Minutes", "Bags"]
@@ -122,7 +124,7 @@ FileStamp() {
 LoadSettings() {
     defaults := Map("Field", "Strawberry", "Pattern", "Figure 8", "Speed", 28, "Goal", GOALS[1]
         , "GoalAmount", 10, "Quest", "Off", "MaxHours", 8, "SprinklerKey", 1, "ResetWait", 8, "ConvertMinutes", 10
-        , "Travel", "Smart", "Glider", "Glider", "Sprinkler", "Silver (2)", "StuckMinutes", 2, "Debug", 1, "BarLeft", "", "BarRight", "", "BarY", "", "HudCorner", "Bottom left", "Extras", "Off", "Chams", "Off"
+        , "Travel", "Smart", "Glider", "Glider", "Sprinkler", "Silver (2)", "StuckMinutes", 2, "Debug", 1, "BarLeft", "", "BarRight", "", "BarY", "", "HudCorner", "Bottom left", "Extras", "Off", "Chams", "Off", "Night", "On", "Server", "", "JoinTest", ""
         , "Target", "ahk_exe RobloxPlayerBeta.exe")
     for key, def in defaults
         S[key] := IniRead(INI, "Settings", key, def)
@@ -301,6 +303,7 @@ Guard() {
         throw StopRun("Time limit reached")
     if !WinActive(S["Target"])
         PauseUntilBack()
+    WatchConnection()
     MouseTick()
 }
 ; You clicked something else: let go of everything, then carry on from the same spot when you return.
@@ -1311,43 +1314,6 @@ WalkToGrass() {
     }
     return false
 }
-; Goes to every field, both ways, checks if it really got there and how long it took. Farming then
-; uses the fastest way that worked. Stop any time: next time it carries on where it left off.
-TestAllFields() => RunOnce("Testing every field", TestSteps2)
-TestSteps2() {
-    if (PollenPct() >= 1)
-        return Tell("Sell your pollen first. This test resets a lot, and a reset empties your bag.")
-    todo := []
-    loop 2 {
-        for field in FIELDS
-            for way in ["fly", "glide", "walk"]
-                if (Trip(field, way) = "" && PLACES[field].bees < 35 && (way = "walk" || (way = "glide" && S["Glider"] != "None") || (way = "fly" && FLIGHTS.Has(field) && CanFly(field))))
-                    todo.Push([field, way])
-        if todo.Length
-            break
-        IniDelete INI, "Ways"          ; everything was tested already, so start over
-    }
-    good := 0
-    for item in todo {
-        field := item[1], way := item[2], Stat.field := field
-        Status("Test " A_Index " of " todo.Length ": " way " to " field)
-        loop 2 {                        ; two tries, so one bit of lag doesn't rule a way out
-            ResetToHive()
-            t0 := A_TickCount, paused := PausedMs
-            if !FollowRoute(field, way) {
-                Log("TEST FAILED: no cannon for " field)
-                continue
-            }
-            secs := Round((A_TickCount - t0 - PausedMs + paused) / 1000, 1)
-            if Arrive(way) {
-                Trip(field, way, secs), good++, Log("TEST OK: " way " to " field " in " secs "s")
-                break
-            }
-        }
-        global Here := 0
-    }
-    Tell("Tested " todo.Length " trips, " good " made it. Farming now uses the fastest ones.")
-}
 ; The flight times are for the Glider. The Parachute is slower and would land short.
 CanFly(field) {
     if (S["Glider"] = "Glider")
@@ -1505,16 +1471,15 @@ StartRun(here1) {
     Resume()
     HideMenu()
     Log("--- Started" (here1 ? " right here" : "") ": " S["Field"] ", " S["Pattern"] ", goal " S["Goal"])
-    fails := 0, why := "", zone := here1      ; zone: started with F2, only you can put it back there, so no update until you stop
+    DllCall("SetThreadExecutionState", "uint", 0x80000003)      ; the PC and the screen stay awake while it runs
+    fails := 0, crashes := 0, why := "", zone := here1      ; zone: started with F2, only you can put it back there, so no update until you stop
     while Running {
         try {
             first := here1, here1 := false
             if (first ? HereTrip() : FarmTrip())
                 fails := 0
-            else if (++fails >= 4) {
-                why := "Stopped: 4 failed trips in a row."
-                break
-            }
+            else if (++fails >= 4)
+                throw StopRun("4 failed trips in a row.")
             if GoalDone() {
                 why := Quest.done ? (Quest.all ? "Quests done! Go claim them." (Quest.skipped != "" ? " Left for you: " Quest.skipped : "") : "Quest done! Go claim " Quest.title) : "Goal done! " Stat.bags " bags"
                 if (S["Goal"] = HoneyGoal && !Quest.done)
@@ -1524,10 +1489,19 @@ StartRun(here1) {
             if (Upd.got && !zone && AtHome && PollenPct() = 0)       ; just sold: the one safe moment to update in a run
                 InstallUpdate(true)
         } catch StopRun as e {
-            why := e.Message = "stopped" ? "" : e.Message
+            if Rescue(e.Message) {
+                fails := 0
+                continue
+            }
+            why := e.Message = "stopped" || !Running ? "" : e.Message
             break
         } catch Error as e {            ; never leave keys held and "Running" on after a crash
             Log("Error: " e.Message " (" e.What ", line " e.Line ")")
+            ReleaseAll()
+            if (S["Night"] = "On" && Running && ++crashes <= 5) {
+                Sleep 2000
+                continue
+            }
             why := "Something went wrong. " e.Message
             break
         }
@@ -1535,6 +1509,7 @@ StartRun(here1) {
     if (why != "")
         StopMacro(why)
     ReleaseAll()
+    DllCall("SetThreadExecutionState", "uint", 0x80000000)
 }
 StopMacro(why) {
     global Running
@@ -1666,6 +1641,8 @@ GoHome() {
         throw StopRun("Can't read the pollen bar, so I stopped to keep your pollen safe.")
     if NoWayHome
         return WaitAtHive()
+    if (!ViewKnown && ClaimHere())      ; standing at a free hive
+        return AtHome := true
     if !ViewKnown
         throw StopRun("There's pollen in your bag. Press F2 if you're standing in a zone, or walk to your hive and press Start.")
     if (!Here && !FindMyself()) {
@@ -1693,7 +1670,7 @@ FindHive() {
     if AtHive()
         return true
     for way in ["a", "d"] {
-        tiles := 0, Steer(way)
+        Steer(way), tiles := way = "a" && HOMES.Has(Stat.field) ? SkipHives(HOMES[Stat.field]) : 0
         while (tiles < 62) {
             Walk(0.5), tiles += 0.5
             if ((PromptBlue() < 20 && !MakingHoney()) || !AtHive())
@@ -1760,7 +1737,10 @@ ResetToHive() {
         while (PromptBlue() < 20 && !MakingHoney() && A_TickCount - t0 < S["ResetWait"] * 1000)
             Wait(100)
         Wait(400)
-        if FaceAway() {
+        got := CheckClaim(A_Index)      ; just joined, so no hive yet? Claims one
+        if (got = "again")
+            continue
+        if (got = "claimed" || FaceAway()) {
             global ViewKnown := true
             return
         }

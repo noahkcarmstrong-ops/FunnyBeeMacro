@@ -28,7 +28,7 @@ Tell(msg) {
     PopUi.head := cut ? SubStr(msg, 1, cut) : RegExReplace(msg, "\.$"), PopUi.body := cut ? SubStr(msg, cut + 2) : ""
     PopUi.headH := TextTall(PopUi.head, PopUi.w - 24, 17), PopUi.bodyH := PopUi.body = "" ? 0 : TextTall(PopUi.body, PopUi.w - 24, 13)
     PopUi.h := Max(38, 5 + PopUi.headH + PopUi.bodyH + 10)
-    PopUi.tone := msg ~= "i)^(Sold|Made it|Found|Quest done|Goal done|Tested)" ? 0x7BDD25 : msg ~= "i)^Stopped - " ? 0xFF9D14 : 0xE8503C
+    PopUi.tone := msg ~= "i)^(Sold|Claimed|Made it|Found|Quest done|Goal done|Tested)" ? 0x7BDD25 : msg ~= "i)^Stopped - " ? 0xFF9D14 : 0xE8503C
     PopUi.y := Spring(-PopUi.h - 6, 260, 21), PopUi.y.to := 0
     PopUi.born := PopUi.last := Tick(), PopUi.leaving := 0, PopUi.life := Max(4500, 2200 + StrLen(msg) * 55)
     PopFrame()                          ; the first picture, before it's on screen

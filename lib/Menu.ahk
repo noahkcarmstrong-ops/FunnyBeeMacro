@@ -100,6 +100,7 @@ BuildMenu() {
         {key: "SprinklerKey", label: "Sprinkler key", hint: "hotbar slot"},
         {key: "MaxHours", label: "Stop after", hint: "hours"},
         {key: "Extras", label: "New stuff", list: ["Off", "On"], show: (*) => !NoQuest()},     ; experimental quest helpers
+        {key: "Night", label: "Never stop", list: ["On", "Off"]},      ; joins again and gets itself out of trouble
         {key: "Chams", label: "Chams  F6", list: ["Off", "On"]},
         {key: "HudCorner", label: "Info box", list: ["Bottom left", "Bottom right", "Top left", "Top right"]}]
     Ui.btns := [], Ui.rows := []
@@ -118,10 +119,9 @@ BuildMenu() {
     Ui.stop := AddBtn("Stop  F3", 0, 0, () => StopMacro("Stopped"), "big", 0xE8503C, 0x97291B, 0x3A0E0A)
     Ui.go := AddBtn("Go to field", 0, 0, () => TestRoute())
     Ui.here := AddBtn("Farm this zone  F2", 0, 0, () => StartMacro(true))
-    Ui.test := AddBtn("Test every field (about 30 min)", 0, 0, () => TestAllFields())
     Ui.min := AddBtn("–", 0, 0, () => ToggleMenu())
     Ui.close := AddBtn("×", 0, 0, () => ExitApp(), "", 0xFC4B3C, 0xA92E24)
-    Ui.go.tool := Ui.here.tool := Ui.test.tool := true
+    Ui.go.tool := Ui.here.tool := true
     Ui.tools := Spring(NoQuest() ? 1 : 0, 300, 26)
     Ui.h := Spring(TargetHeight(), 300, 26)
     Menu1.OnEvent("Close", (*) => ExitApp())
@@ -144,7 +144,7 @@ TargetHeight() {
     n := 0
     for row in Ui.rows
         n += row.open.to
-    return 64 + n * RowGap() + 8 + 54 + 84 * Ui.tools.to + 82
+    return 64 + n * RowGap() + 8 + 54 + 42 * Ui.tools.to + 82
 }
 ShapeMenu() {
     w := P(Ui.w), h := P(Ui.h.v)
@@ -514,9 +514,8 @@ PaintMenu(gfx, all := false) {
     open := Max(0, Min(1, Ui.tools.v)), fade := alpha * open ** 2, base .= Round(open, 3) " " S["Quest"] " "
     if (open > 0.02) {
         parts.Push({id: "mid", a: y + 47, b: y + 94, sig: base Looks(Ui.go) Looks(Ui.here), draw: PaintMid.Bind(gfx, y - 20 * (1 - open), fade)})
-        parts.Push({id: "test", a: y + 90, b: y + 135, sig: base Looks(Ui.test), draw: PaintBtn.Bind(gfx, Ui.test, 16, y + 96 - 50 * (1 - open), 328, 30, 13, fade)})
     }
-    y -= 84 * (1 - open)
+    y -= 84 - 42 * open
     parts.Push({id: "foot", a: y + 134, b: H1 + 4, sig: base H1 S["Field"] S["BarY"] SpeedText() Upd.state Sight.state, draw: PaintFoot.Bind(gfx, y, alpha)})
     parts.Push({id: "top", a: 0, b: 61, sig: t, draw: Honey.Bind(gfx, t)})     ; last, the honey hangs over the rows
     redo := []

@@ -19,7 +19,7 @@ DoubtSpeed(why := "") {
 ; Before leaving the hive: read the base speed again, but only when there's a reason to.
 ; It remembers how far down the page the movespeed was, so it's quick.
 CheckSpeed() {
-    static row := 0, tried := 0
+    static row := Integer(IniRead(INI, "Speed", "row", 0)), tried := 0
     global SpeedDoubt, DoubtAt, SpeedTries
     DoubtSpeed()
     if (SpeedTime && SpeedDoubt = "" && A_TickCount - SpeedTime < 1800000 || SpeedTries >= 2 && A_TickCount - tried < 300000 || SpeedBoosted())    ; Haste would be in the number too
@@ -29,6 +29,7 @@ CheckSpeed() {
     was := S["Speed"]
     loop 3 {
         if ReadSpeed(&row, A_Index = 1) {
+            IniWrite row, INI, "Speed", "row"
             SpeedDoubt := "", DoubtAt := OnBear || S["Speed"] != was ? 1 : SpeedFix     ; a new speed: the old correction is gone
             return
         }
@@ -40,7 +41,7 @@ CheckSpeed() {
 }
 ReadSpeed(&row, quick) {
     global SpeedTime, SpeedTries
-    Status("Reading your movespeed")
+    Status("Reading your movespeed"), t0 := A_TickCount
     list := SeesQuests()
     if !OpenSystemPage(list) {
         Log("Couldn't open the System page (window " RealW "x" RealH ", buttons x" UiSize ", top " offsetY "). Using " S["Speed"])
@@ -49,13 +50,14 @@ ReadSpeed(&row, quick) {
     }
     v := 0, before := "?", same := 0, votes := Map(), about := ""
     PointAt(150, windowHeight // 2)
-    loop 8                              ; start at the top of the page
-        Click("WheelUp 5"), Wait(30)
-    skip := quick ? Max(0, row - 1) : 0
+    ; Fast the first time: big steps that still overlap, and straight to where it was last time. If that misses, slow and careful.
+    loop quick ? 5 : 8                  ; start at the top of the page
+        Click("WheelUp " (quick ? 10 : 5)), Wait(quick ? 15 : 30)
+    skip := quick ? Max(0, row - 1) : 0, step := quick ? 3 : 1, down := skip
     loop skip
-        Click("WheelDown 1"), Wait(35)
-    Wait(250)
-    loop 26 {
+        Click("WheelDown 1"), Wait(quick ? 14 : 35)
+    Wait(quick ? 110 : 250)
+    loop quick ? 12 : 26 {
         at := A_Index
         UpdateWindow()
         bmp := Grab(windowX "|" windowY "|" Min(windowWidth, 420) "|" windowHeight)
@@ -83,14 +85,16 @@ ReadSpeed(&row, quick) {
             Gdip_SaveBitmapToFile(bmp, A_ScriptDir "\logs\speed-page.jpg")
         Gdip_DisposeImage(bmp)
         if v
-            row := skip + at - 1
+            row := down
         same := page = before ? same + 1 : 0
         if (v || same >= 2)             ; found it, or this really is the bottom
             break
         before := page
         PointAt(150, windowHeight // 2)
-        Click "WheelDown 1"             ; small steps, so nothing gets skipped
-        Wait(180)
+        loop step
+            Click("WheelDown 1"), Wait(quick ? 14 : 0)
+        down += step
+        Wait(quick ? 100 : 180)
     }
     MenuTab(252, TabOff)                ; close it again
     if ((list || Quest.on) && !SeesQuests())
@@ -103,7 +107,7 @@ ReadSpeed(&row, quick) {
     }
     if (v != S["Speed"])
         Log("Movespeed changed from " S["Speed"] " to " Format("{:g}", v))
-    Log("Movespeed from the game: " Format("{:g}", v))
+    Log("Movespeed from the game: " Format("{:g}", v) ", read in " Round((A_TickCount - t0) / 1000, 1) " s")
     S["Speed"] := Format("{:g}", v), SpeedTime := A_TickCount, SpeedTries := 0
     SaveSettings(), SetSpeed()
     return true
@@ -112,8 +116,11 @@ ReadSpeed(&row, quick) {
 OpenSystemPage(list) {
     global TabOff
     for off in [0, -14, 14] {
-        MenuTab(252, off)
-        if SystemPage() {
+        MenuTab(252, off, 160)
+        t0 := A_TickCount, open := false
+        while (!open && A_TickCount - t0 < 900)      ; go on the moment it's there
+            open := SystemPage()
+        if open {
             TabOff := off
             return true
         }
@@ -138,14 +145,14 @@ SpeedBoosted() {
     now := DetectMovespeed(&a, &b)
     return now > base_movespeed * (hasty_guard ? 1.1 : 1) * (gifted_hasty ? 1.15 : 1) * 1.01
 }
-MenuTab(x, down := 0) {
+MenuTab(x, down := 0, rest := 350) {
     UpdateWindow()
     PointAt(x, offsetY + 120 + down)
     Wait(60)
     Click
-    Wait(150)
+    Wait(90)
     PointAt(440, offsetY + 100)
-    Wait(650)
+    Wait(rest)
 }
 SeesQuests() => HasTasks(ReadQuests())
 PageText(bmp, mode) {

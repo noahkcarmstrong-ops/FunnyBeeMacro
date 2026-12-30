@@ -44,10 +44,12 @@ CheckUpdate() {
     Fetch("https://github.com/" REPO "/info/refs?service=git-upload-pack&t=" A_TickCount)
 }
 RawUrl(path) => "https://raw.githubusercontent.com/" REPO "/" Upd.sha "/" path      ; from exactly that version, so files never mix
-Fetch(url) {
+Fetch(url, accept := "") {
     try {
         Upd.req := ComObject("Msxml2.XMLHTTP.6.0")
         Upd.req.Open("GET", url, true)  ; true: don't wait for it
+        if (accept != "")
+            Upd.req.SetRequestHeader("Accept", accept)
         Upd.req.Send(), Upd.since := A_TickCount
         SetTimer UpdateStep, 100
     } catch Error as e
@@ -77,9 +79,16 @@ UpdateStep() {
     SetTimer UpdateStep, 0
     try {
         if (Upd.req.Status != 200)
-            return Upd.step = "refs" ? AskFiles() : EndUpdate("GitHub said " Upd.req.Status)
+            return Upd.step = "refs" ? AskApi() : Upd.step = "api" ? AskFiles() : EndUpdate("GitHub said " Upd.req.Status)
         if (Upd.step = "refs")
             ReadRefs(Upd.req.ResponseBody)
+        else if (Upd.step = "api") {
+            if !RegExMatch(Upd.req.ResponseText, "^[0-9a-f]{40}$")
+                return AskFiles()
+            if (Upd.req.ResponseText = Upd.seen)
+                return EndUpdate()
+            Upd.sha := Upd.req.ResponseText, Upd.step := "list", Fetch(RawUrl("latest.txt"))
+        }
         else if (Upd.step = "list")
             ReadList(Upd.req.ResponseText)
         else
@@ -94,10 +103,20 @@ ReadRefs(body) {
         if !NumGet(text, A_Index - 1, "uchar")
             NumPut("uchar", 32, text, A_Index - 1)
     if !RegExMatch(StrGet(text, size, "CP0"), "([0-9a-f]{40}) refs/heads/main\b", &m)
-        return AskFiles()
+        return AskApi()
     if (m[1] = Upd.seen)                ; nothing happened since last time
         return EndUpdate()
     Upd.sha := m[1], Upd.step := "list", Fetch(RawUrl("latest.txt"))
+}
+; Plan A was refused, which happens on some PCs. GitHub's own service tells the newest version too, 60 times an hour at most.
+AskApi() {
+    static last := 0
+    if (last && A_TickCount - last < 90000)
+        return AskFiles()
+    if !last
+        Log("Update check: the first way doesn't work here (" Upd.req.Status "), using another")
+    last := A_TickCount, Upd.step := "api"
+    Fetch("https://api.github.com/repos/" REPO "/commits/main?t=" A_TickCount, "application/vnd.github.sha")
 }
 AskFiles() {                            ; plan B: look at the files themselves, a few minutes late at worst
     Upd.sha := "main", Upd.step := "list", Fetch(RawUrl("latest.txt?" A_TickCount))
