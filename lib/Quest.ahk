@@ -379,7 +379,7 @@ QuestNow(list) {
     for one in list {
         if !one.complete
             out.complete := false
-        out.bars := out.bars || one.bars
+        out.bars := out.bars || one.bars && !one.tasks.Length    ; a bar without a task means it was misread. Tasks we can't do don't count
         for t in one.tasks
             if (t.kind != "")
                 out.tasks.Push(t)
@@ -410,8 +410,8 @@ QuestTick(force := false) {
         if (Foes.Length && !Foes[1].ghost)
             Quest.saw := true
         if !Quest.until
-            Quest.until := Max(A_TickCount, Quest.ready) + 18000    ; mobs show up within seconds, if they're there
-        else if (Foes.Length && A_TickCount - Quest.until < 180000)
+            Quest.until := Quest.first := Max(A_TickCount, Quest.ready) + 18000    ; mobs show up within seconds, if they're there
+        else if (Foes.Length && A_TickCount - Quest.first < 180000)
             Quest.until := Max(Quest.until, A_TickCount + 4000)     ; it's still alive, let the bees finish it
         else if (A_TickCount > Quest.until && Stat.field = Quest.field) {
             ; beaten: it takes a while to come back. Not there: somebody got it before us, look again in a few minutes
@@ -427,10 +427,19 @@ QuestTick(force := false) {
     if (Dirs != "")
         Steer("")                       ; stand still, reading takes a moment
     Quest.last := A_TickCount
-    list := ReadQuests(), q := QuestNow(list)
+    list := ReadQuests()
+    if (force && !list.Length) {        ; at the hive: something closed the quest list, so open it again
+        MenuTab(84, TabOff), list := ReadQuests()
+        if !list.Length
+            MenuTab(84, TabOff)
+    }
+    q := QuestNow(list)
     if !q {
-        if (list.Length && ++Quest.missing >= 8)
-            throw StopRun("I can't see the quest in your list any more")
+        if (list.Length && ++Quest.missing >= 8) {
+            if force
+                throw StopRun("I can't see the quest in your list any more")
+            return true                 ; sell first, then look once more from the hive
+        }
         return false
     }
     Quest.missing := 0
@@ -453,7 +462,7 @@ QuestTick(force := false) {
         Quest.newKeys := "", old := Quest.field
         Log("Quest tasks left: " now)
         if !PickJob()
-            throw StopRun("The rest needs you: " q.tasks[1].text)
+            return true                 ; nothing left for us. Sell first, FarmTrip stops at the hive
         return Quest.field != old
     }
     return false

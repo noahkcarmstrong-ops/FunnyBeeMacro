@@ -92,6 +92,10 @@ KeepFile(body) {
     NextFile()
 }
 TryNew() {                              ; does the new version load without errors?
+    if Running {                        ; the check holds everything up for a second, with the walking keys still down
+        SetTimer TryNew, -5000
+        return
+    }
     code := 1
     try code := RunWait('"' A_AhkPath '" /ErrorStdOut /validate "' A_ScriptDir '\update\FunnyBeeMacro.ahk"', , "Hide")
     if (code != 0) {

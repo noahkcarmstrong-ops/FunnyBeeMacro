@@ -82,9 +82,12 @@ Dodge(place) {
         if (S["Debug"] && DangerShots < 30 && !dodged)
             DangerShots++, Snapshot("danger-" Format("{:02}", DangerShots))
         Status(near[1].boss ? "Boss! Going around him" : near[1].ghost ? "Got hit! Moving away" : "Mob! Keeping away")
+        Brake(place, 0.35)              ; thinking takes a moment, don't run off the edge meanwhile
         best := BestEscape(near, place)
-        if (best = "")
+        if (best = "") {
+            Steer("")
             break
+        }
         Move(best, 1.3), dodged := true
         LookAround()
         if PromptBlue() > 20

@@ -11,7 +11,10 @@ LoadCode(text) {
     return code
 }
 LoadTokenCode() {
-    global ScanCode, EdgeCode, TokenBrain := LoadCode(FileRead(A_ScriptDir "\lib\tokens.txt"))   ; learned from real, labelled pictures
+    global ScanCode, EdgeCode, TokenBrain
+    try TokenBrain := LoadCode(FileRead(A_ScriptDir "\lib\tokens.txt"))   ; learned from real, labelled pictures
+    catch
+        Tell("lib\tokens.txt is missing. I'll farm, but I can't see tokens. Install again to fix it.")
     text := ""
     text .= "QVdEicBBVoPAA0FVQVRVV1ZTSIHsyAQAAEWFwEEPScBIiYwkEAUAAEiLtCQwBQAAiZQkGAUAAMH4AkSJhCQgBQAAQYnGRInIRImMJCgFAACDwANFhclB"
     text .= "jX4BQQ9JwYl8JFDB+AKJRCRgg8ABD6/HiceJhCSAAAAASJiNDD9Ii7wkMAUAAEiNFIUAAAAASMHgBEhjyUgDhCQwBQAASAHWSI08j0iJhCTYAAAAMcBI"
@@ -168,7 +171,7 @@ LookAround() {
         ; only look for tokens inside the field
         for v in [-Here.wide - PosX + 0.6, Here.wide - PosX - 0.6, -Here.long - PosY + 0.6, Here.long - PosY - 0.6, Lens.back]
             NumPut("int", Round(v * 1000), lim, (A_Index - 1) * 4)
-        n := DllCall(ScanCode, "ptr", scan0, "int", stride // 4, "int", windowWidth, "int", windowHeight
+        n := !TokenBrain ? 0 : DllCall(ScanCode, "ptr", scan0, "int", stride // 4, "int", windowWidth, "int", windowHeight
             , "ptr", work, "ptr", found, "ptr", Geo, "ptr", lim, "ptr", TokenBrain, "int", 0, "ptr", 0, "int")
         loop n {
             o := (A_Index - 1) * 20, x := NumGet(found, o, "int") * 4, y := NumGet(found, o + 4, "int") * 4
