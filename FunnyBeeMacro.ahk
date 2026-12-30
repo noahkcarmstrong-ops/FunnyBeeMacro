@@ -32,7 +32,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Mouse.ahk
 #Include lib\Update.ahk
 
-global VERSION := "0.31"
+global VERSION := "0.32"
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Figure 8", "Sweep"]
 global GOALS := ["Until I press Stop", "Honey", "Minutes", "Bags"]
@@ -1376,7 +1376,7 @@ StartMacro(here1 := false) {             ; here1: start in the zone you're stand
                 break
             }
             if GoalDone() {
-                why := Quest.done ? "Quest done! Go claim " Quest.title : "Goal done! " Stat.bags " bags"
+                why := Quest.done ? (Quest.all ? "Quests done! Go claim them." (Quest.skipped != "" ? " Left for you: " Quest.skipped : "") : "Quest done! Go claim " Quest.title) : "Goal done! " Stat.bags " bags"
                 if (S["Goal"] = HoneyGoal && !Quest.done)
                     why := "Goal done! You have " Commas(Stat.honey) " honey."
                 break
@@ -1462,7 +1462,7 @@ FarmTrip() {
     UpdateBoosts()
     if !Farm()
         return false
-    LearnSpeed()
+    ProvenField(Stat.field), LearnSpeed()
     Status(SellNow ? "Going to sell" : PollenPct() >= 90 ? "Bag full. Going home" : "Going home")
     GoHome()
     return Convert()

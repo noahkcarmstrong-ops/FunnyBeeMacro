@@ -1,7 +1,17 @@
 ; Quests: reads the quest list on the left of the screen, picks what to do next, and knows when
 ; the quest is finished. Finished tasks disappear from the list in the game.
-global Quest := {on: false, title: "", tasks: [], field: "", mob: "", until: 0, line: "", eta: -1, done: false}
+global Quest := {on: false, all: false, saw: false, skipped: "", title: "", tasks: [], field: "", mob: "", until: 0, line: "", eta: -1, done: false}
 global MobSeen := Map()                 ; when we last went after the mobs of each field
+global ALL_QUESTS := "All of them"
+; How much pollen of a color one swing gives: the share of flowers in that color times their size (a double
+; flower gives 2x, a triple 3x). Shares and sizes are from the wiki's field pages; Rose's and Cactus' sizes are close guesses.
+global YIELD := Map("White", Map("Coconut", 2.63, "Spider", 2.0, "Pineapple", 1.89, "Pumpkin", 1.62, "Dandelion", 0.98, "Sunflower", 0.76)
+    , "Red", Map("Pepper", 2.55, "Rose", 2.08, "Mountain Top", 1.5, "Strawberry", 1.4, "Cactus", 1.2, "Mushroom", 0.78)
+    , "Blue", Map("Stump", 2.27, "Pine Tree", 2.08, "Mountain Top", 1.5, "Bamboo", 1.39, "Cactus", 1.2, "Blue Flower", 0.77))
+; Where Blooms drop each petal color, the best field first
+global PETALS := Map("White", ["Spider", "Dandelion", "Coconut"], "Pink", ["Strawberry", "Mountain Top"], "Red", ["Strawberry", "Mushroom", "Rose"]
+    , "Blue", ["Blue Flower", "Bamboo", "Pine Tree", "Stump"], "Cyan", ["Stump", "Bamboo", "Blue Flower"], "Black", ["Cactus"], "Violet", ["Clover"]
+    , "Green", ["Clover"], "Scarlet", ["Pepper", "Rose"], "Yellow", ["Sunflower"], "Gray", ["Pumpkin", "Spider"], "Merigold", ["Stump"], "Marigold", ["Stump"])
 global MOBS := Map(                     ; where they live, minutes until they're back
     "Ladybug", {fields: ["Strawberry", "Mushroom", "Clover"], wait: 5.5},
     "Rhino", {fields: ["Clover", "Blue Flower", "Bamboo", "Pineapple"], wait: 5.5},
@@ -134,13 +144,21 @@ ReadTask(t) {
         t.pct := Min(100, t.have * 100 / t.need)
     if (Near(text, "Defeat") <= 1) {
         for mob, info in MOBS
-            if (Near(text, mob) <= (StrLen(mob) > 5 ? 2 : 1))
+            if (!RegExMatch(text, "i)\bants?\b") && Near(text, mob) <= (StrLen(mob) > 5 ? 2 : 1))
                 t.kind := "mob", t.mob := mob, t.fields := info.fields
         return
     }
-    strong := PLACES[S["Field"]].bees >= 15
     if (Near(text, "Nectar") <= 1)
         return
+    if RegExMatch(text, "i)petal|bloom") {
+        for color, where in PETALS
+            if (Near(text, color " ") <= (StrLen(color) > 5 ? 1 : 0))
+                t.kind := "pollen", t.fields := where
+        if (t.kind = "")                ; "Catch 50 Bloom Petals": any color, so any field
+            t.kind := "pollen"
+        t.petals := true
+        return
+    }
     if (Near(text, "Pollen") <= 1) {
         t.kind := "pollen"
         best := 2
@@ -151,18 +169,17 @@ ReadTask(t) {
         }
         if !t.fields.Length {
             if RegExMatch(text, "i)\bred\b")
-                t.fields := [strong ? "Rose" : "Mushroom"]
+                t.color := "Red"
             else if RegExMatch(text, "i)\bblue\b")
-                t.fields := [strong ? "Pine Tree" : "Blue Flower"]
+                t.color := "Blue"
             else if RegExMatch(text, "i)\bwhite\b")
-                t.fields := [strong ? "Pumpkin" : "Sunflower"]
+                t.color := "White"
             else if RegExMatch(text, "i)from|field|patch|forest")
                 t.kind := ""            ; it names a place we couldn't read, so don't guess
-            else
-                t.fields := [S["Field"]]
+            ; no field and no color: anywhere is fine
         }
-    } else if RegExMatch(text, "i)token|honey\b")
-        t.kind := "pollen", t.fields := [S["Field"]]
+    } else if RegExMatch(text, "i)token|honey\b") && !RegExMatch(text, "i)^\W*(use|feed|craft|buy|donate|talk|discover)")
+        t.kind := "pollen"              ; honey and ability tokens drop in every field
 }
 Digits(s) => Integer("0" RegExReplace(s, "\D"))
 ; How many letters are off between a word and the closest spot in a text. Forgives misread letters.
@@ -198,6 +215,8 @@ Minutes(q) {                            ; rough guess, only used to compare ques
     for t in q.tasks {
         if (t.kind = "mob")
             most := Max(most, Ceil((t.need - t.have) / t.fields.Length) * MOBS[t.mob].wait)
+        else if t.HasProp("petals")
+            sum += (t.need - t.have) * 2
         else
             sum += (t.need - t.have) / 200000
     }
@@ -215,8 +234,8 @@ FindQuest(list, title) {
 ; Called at the start of a run. Returns a message if it can't start.
 SetupQuest(skipIt := false) {
     global Quest
-    Quest := {on: false, title: "", tasks: [], field: "", mob: "", until: 0, line: "", eta: -1, done: false
-        , gone: 0, missing: 0, last: 0, changed: 0, newKeys: "", startKey: "", startHave: 0, startTime: 0}
+    Quest := {on: false, all: false, saw: false, skipped: "", title: "", tasks: [], field: "", mob: "", until: 0, line: "", eta: -1, done: false
+        , gone: 0, missing: 0, last: 0, changed: 0, all: false, saw: false, skipped: "", newKeys: "", startKey: "", startHave: 0, startTime: 0}
     if (S["Quest"] = "Off" || skipIt)
         return ""
     Sleep 400
@@ -237,7 +256,11 @@ SetupQuest(skipIt := false) {
         return "I can't read your quest list. Open it (the ? button at the top left) and press Start again."
     }
     pick := 0
-    if (S["Quest"] = "Fastest one") {
+    if (S["Quest"] = ALL_QUESTS) {
+        Quest.all := true, pick := QuestNow(list)
+        if !pick.tasks.Length
+            return pick.complete ? "All your quests are done! Go claim them." : "I can't do any of these quests by myself yet."
+    } else if (S["Quest"] = "Fastest one") {
         for q in list
             if (CanDo(q) && (!pick || Minutes(q) < Minutes(pick)))
                 pick := q
@@ -248,7 +271,7 @@ SetupQuest(skipIt := false) {
     if !pick.tasks.Length
         return pick.title " looks finished already. Go claim it!"
     Quest.on := true, Quest.title := pick.title, Quest.tasks := pick.tasks
-    Log("Quest: " pick.title)
+    Log("Quest: " pick.title (Quest.skipped != "" ? " (not these yet: " Quest.skipped ")" : ""))
     return PickJob() ? "" : "I can't do what's left of " pick.title " yet: " pick.tasks[1].text
 }
 HasTasks(list) {
@@ -261,33 +284,109 @@ LogQuests(list) {
     for q in list {
         Log("Quest list: " q.title)
         for t in q.tasks
-            Log("    " (t.kind = "" ? "(not yet) " : "") t.text " -> " Round(t.pct) "% " (t.fields.Length ? t.fields[1] : ""))
+            Log("    " (t.kind = "" ? "(not yet) " : "") t.text " -> " Round(t.pct) "% " (t.kind = "" ? "" : TaskPlace(t)))
     }
 }
 ; Mobs that are back come first, then pollen, then waiting where the next mob shows up.
 PickJob() {
-    now := A_TickCount, soon := 0, pollen := ""
+    SortFields()
+    now := A_TickCount, soon := 0, work := false
     for t in Quest.tasks {
-        if (t.kind = "pollen" && pollen = "")
-            pollen := t.fields[1]
+        if (t.kind = "pollen")
+            work := true
         if (t.kind != "mob")
             continue
         for f in t.fields {
-            ready := MobSeen.Has(t.mob f) ? MobSeen[t.mob f] + MOBS[t.mob].wait * 60000 : 0
+            if (PLACES[f].bees > MaxBees())
+                continue
+            ready := MobSeen.Has(t.mob f) ? MobSeen[t.mob f] : 0
             if (AvoidUntil.Has(f) && AvoidUntil[f] > ready)
                 ready := AvoidUntil[f]
             if (!soon || ready < soon.ready)
                 soon := {ready: ready, field: f, mob: t.mob}
         }
     }
-    if (soon && (soon.ready <= now || pollen = ""))
+    if (soon && (soon.ready <= now || !work))
         Quest.field := soon.field, Quest.mob := soon.mob, Quest.ready := soon.ready
-    else if (pollen != "")
-        Quest.field := pollen, Quest.mob := ""
+    else if work
+        Quest.field := BestQuestField(), Quest.mob := ""
     else
         return false
-    Quest.until := 0                    ; the clock for a mob starts when we get there
+    Quest.until := 0, Quest.saw := false        ; the clock for a mob starts when we get there
     return true
+}
+; One trip should help as many tasks as it can.
+BestQuestField() {
+    SortFields()
+    best := S["Field"], most := 0
+    for f in FIELDS {
+        if (PLACES[f].bees > MaxBees() || AvoidUntil.Has(f) && A_TickCount < AvoidUntil[f])
+            continue
+        score := f = Quest.field ? 0.15 : f = S["Field"] ? 0.1 : 0       ; don't change fields for nothing
+        for t in Quest.tasks {
+            if (t.kind != "pollen")
+                continue
+            if !t.fields.Length
+                score += 0.3 + (f = S["Field"] ? 0.15 : 0)
+            for i, name in t.fields
+                if (name = f)
+                    score += t.HasProp("color") ? YIELD[t.color][f] / YIELD[t.color][t.fields[1]] : i = 1 ? 1 : 0.7
+        }
+        if (score > most)
+            best := f, most := score
+    }
+    return best
+}
+; The most bees we can be sure you have: enough for the field you picked, a field you farmed before, or one a
+; quest sends you to. Quests that want millions only come to people who are far past the 15 bee gate.
+MaxBees() {
+    most := Max(PLACES[S["Field"]].bees, Integer(IniRead(INI, "App", "bees", 0)), 5)
+    for t in Quest.tasks {
+        if (t.kind = "pollen" && t.fields.Length = 1 && !t.HasProp("petals"))
+            most := Max(most, PLACES[t.fields[1]].bees)
+        if (t.kind = "pollen" && t.need >= 2000000)
+            most := Max(most, 15)
+    }
+    return most
+}
+ProvenField(field) {                    ; we really farmed here, so you have the bees for it
+    if (PLACES[field].bees > Integer(IniRead(INI, "App", "bees", 0)))
+        IniWrite PLACES[field].bees, INI, "App", "bees"
+}
+; The fields for each color task, best one first, out of the ones you can get into.
+SortFields() {
+    bees := MaxBees()
+    for t in Quest.tasks {
+        if !t.HasProp("color")
+            continue
+        list := []
+        for f, much in YIELD[t.color] {
+            if (PLACES[f].bees > bees)
+                continue
+            at := 1
+            while (at <= list.Length && YIELD[t.color][list[at]] >= much)
+                at++
+            list.InsertAt(at, f)
+        }
+        t.fields := list
+    }
+}
+; What's left to do, from the quest you picked or from all of them together.
+QuestNow(list) {
+    if !Quest.all
+        return FindQuest(list, Quest.title)
+    out := {title: "All quests", tasks: [], bars: false, complete: list.Length > 0}, Quest.skipped := ""
+    for one in list {
+        if !one.complete
+            out.complete := false
+        out.bars := out.bars || one.bars
+        for t in one.tasks
+            if (t.kind != "")
+                out.tasks.Push(t)
+            else if (t.pct < 100)
+                Quest.skipped .= (Quest.skipped = "" ? "" : ", ") Trim(RegExReplace(t.text, "[\d.,]*\s*/.*$"))
+    }
+    return list.Length ? out : 0
 }
 ; Back at the hive with nothing left in the quest: look again from here, so one bad background
 ; can't end it early.
@@ -308,12 +407,16 @@ QuestTick(force := false) {
     if !Quest.on
         return false
     if (Quest.mob != "") {
+        if (Foes.Length && !Foes[1].ghost)
+            Quest.saw := true
         if !Quest.until
-            Quest.until := Max(A_TickCount, Quest.ready) + 60000
+            Quest.until := Max(A_TickCount, Quest.ready) + 18000    ; mobs show up within seconds, if they're there
         else if (Foes.Length && A_TickCount - Quest.until < 180000)
             Quest.until := Max(Quest.until, A_TickCount + 4000)     ; it's still alive, let the bees finish it
         else if (A_TickCount > Quest.until && Stat.field = Quest.field) {
-            MobSeen[Quest.mob Quest.field] := A_TickCount, old := Quest.field
+            ; beaten: it takes a while to come back. Not there: somebody got it before us, look again in a few minutes
+            MobSeen[Quest.mob Quest.field] := A_TickCount + (Quest.saw ? MOBS[Quest.mob].wait : Min(MOBS[Quest.mob].wait, 5)) * 60000
+            Log(Quest.mob (Quest.saw ? " is beaten in " : " isn't here right now, in ") Quest.field), old := Quest.field
             PickJob()
             if (Quest.field != old)
                 return true
@@ -324,7 +427,7 @@ QuestTick(force := false) {
     if (Dirs != "")
         Steer("")                       ; stand still, reading takes a moment
     Quest.last := A_TickCount
-    list := ReadQuests(), q := FindQuest(list, Quest.title)
+    list := ReadQuests(), q := QuestNow(list)
     if !q {
         if (list.Length && ++Quest.missing >= 8)
             throw StopRun("I can't see the quest in your list any more")
@@ -339,7 +442,7 @@ QuestTick(force := false) {
     now := TaskKeys(q.tasks)
     if (now != TaskKeys(Quest.tasks)) { ; a task finished, or we misread one. Wait until it reads the same 4 times
         Quest.changed := now = Quest.newKeys ? Quest.changed + 1 : 1, Quest.newKeys := now
-        if (Quest.changed < 4) {
+        if (Quest.changed < (Quest.all ? 3 : 4)) {
             Quest.last -= 13500
             return false
         }
@@ -350,15 +453,24 @@ QuestTick(force := false) {
         Quest.newKeys := "", old := Quest.field
         Log("Quest tasks left: " now)
         if !PickJob()
-            throw StopRun("The rest of the quest needs you: " q.tasks[1].text)
+            throw StopRun("The rest needs you: " q.tasks[1].text)
         return Quest.field != old
     }
     return false
 }
+TaskPlace(t) => t.kind = "mob" ? t.mob : t.HasProp("color") ? t.color : t.fields.Length ? t.fields[1] : "any"
 TaskKeys(tasks) {
     out := ""
+    if Quest.all {                      ; many tasks, so only what they need counts, not every number
+        kinds := Map()
+        for t in tasks
+            kinds[t.kind TaskPlace(t)] := 1
+        for name, on in kinds
+            out .= name " "
+        return out
+    }
     for t in tasks
-        out .= t.kind (t.kind = "mob" ? t.mob : t.fields.Length ? t.fields[1] : "?") t.need " "
+        out .= t.kind TaskPlace(t) t.need " "
     return out
 }
 ShowQuest() {

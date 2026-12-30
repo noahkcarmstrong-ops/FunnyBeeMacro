@@ -183,13 +183,13 @@ RowText(row) {
 }
 Short(text) => StrLen(text) > 19 ? SubStr(text, 1, 18) ".." : text
 CycleQuest(step) {
-    names := ["Off", "Fastest one"]
+    names := ["Off", ALL_QUESTS, "Fastest one"]
     if UpdateWindow() {
         FindOffset()
         for q in ReadQuests()
             (q.tasks.Length && names.Push(q.title))
     }
-    if (names.Length = 2)
+    if (names.Length = 3)
         Tell("Open your quest list in Roblox (the ? button), then your quests show up here too.")
     Cycle("Quest", names, step)
 }
@@ -547,7 +547,7 @@ PaintMid(gfx, y, alpha) {
 PaintFoot(gfx, y, alpha) {
     need := PLACES[S["Field"]].bees
     Write_(gfx, S["Field"] (need ? " needs " need " bees" : " is open to everyone"), 16, y + 136, 328, 18, 12, 0x6B5E10, alpha)
-    Write_(gfx, S["BarY"] != "" ? (Speed_OK() ? "Movespeed " S["Speed"] " (automatic)" : "Movespeed: automatic") "   -   version " VERSION : "Ready. The rest gets found when you start", 16, y + 154, 328, 18, 12, 0x8A7A1C, alpha)
+    Write_(gfx, S["BarY"] != "" ? (Speed_OK() ? "Movespeed " Round(S["Speed"], 1) " (automatic)" : "Movespeed: automatic") "   -   version " VERSION : "Ready. The rest gets found when you start", 16, y + 154, 328, 18, 12, 0x8A7A1C, alpha)
 }
 ; The title bar: flowing honey with a drip, and the bee.
 Honey(gfx, t) {
