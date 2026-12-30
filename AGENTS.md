@@ -10,6 +10,12 @@ A public Bee Swarm Simulator (Roblox) farming macro in AutoHotkey v2. Two owners
 4. Raise `VERSION` at the top of FunnyBeeMacro.ahk, then `bash publish.sh "short note"`. That is the only way to release: it makes latest.txt with the file hashes. Don't write latest.txt by hand.
 5. Clock out: add a few lines to WORKLOG.md (what changed, what's untested, what's next). Push unfinished work to the `next` branch, never to `main`.
 
+## Is it picture perfect? (ask before every release, for every new feature)
+1. Can this mess anything up: stop farming, lose pollen, get stuck, cover the screen? If yes, make it safe or leave it out. It's not worth it.
+2. What if what it sees is wrong, late or missing? One bad look may never turn, stop or reset anything.
+3. Did I try it with the setting wrong, the camera turned, something solid in the way, and an update in the middle?
+4. `python3 test/zones.py`: a pretend field for all 17 zones with exactly that trouble (about 20 minutes). publish.sh refuses if not every zone passes. Never edit test/passed.txt by hand and never loosen the test to get a pass. A new kind of bug gets added to the test first.
+
 ## Hard rules
 - Resetting the character EMPTIES the pollen bag. Never reset with pollen in it.
 - Never spend tickets, royal jelly or items, and never replace an amulet, unless a setting that is off by default says so.
@@ -17,8 +23,9 @@ A public Bee Swarm Simulator (Roblox) farming macro in AutoHotkey v2. Two owners
 - It must work on every screen size: read the screen with Grab() and click with PointAt() (virtual 100% size, see lib/See.ahk).
 - Say honestly what was tested and what wasn't.
 - License is GPL-3.0 with credits to Natro Macro. Keep both.
+- Before building something hard, look how other open source macros do it, and rework that if it is a good base (Noah wants this). Only with a license that fits GPL-3.0, and always with credit in LICENSE.md and the file. No license in the repo means no.
 - Popups and menus: short plain words, game style, no clutter.
-- Every copy asks GitHub once a minute (lib/Update.ahk). Stopped: it updates right away. Running: after the next sell, then it goes on. Runs started with F2 wait until you stop. Change NEWS together with VERSION, people see it in a popup.
+- Every copy asks GitHub once a minute (lib/Update.ahk). Stopped: it updates right away. Running: at the next calm moment, also in the middle of a field. It writes down where it stands (InstallUpdate), the new version reads that and goes on right there (Resume, GoOnHere). Change NEWS together with VERSION, people see it in a popup.
 - Update files may only be FunnyBeeMacro.ahk, LICENSE.md and `lib/<name>.ahk|ini|txt`. The updater refuses anything else.
 
 ## Core parts
@@ -28,6 +35,8 @@ A public Bee Swarm Simulator (Roblox) farming macro in AutoHotkey v2. Two owners
 - lib/Map.ahk: routes, flights, ways home, field sizes. lib/Walk.ahk + Speed.ahk: live movespeed math.
 - lib/Quest.ahk: reads quests, picks the best field (YIELD table). lib/Honey.ahk: honey reader and goal.
 - lib/Menu.ahk, Popup.ahk: the UI. lib/Mouse.ahk: second monitor support. lib/See.ahk: screen capture and UI scale. lib/Update.ahk: auto-update.
+- lib/Solid.ahk: solid objects in a field. It notices when the picture stands still while keys are down, remembers the spot and walks around it.
+- test/: the pretend game and the zone test. Linux with wine, xvfb and openbox. It should run on Windows with AutoHotkey too, but nobody tried that yet.
 - lib/Know.ahk: which zone am I in (F2).
 - lib/Rejoin.ahk: reconnecting and getting out of trouble. lib/Claim.ahk: claiming a hive.
 - lib/Sight.ahk + lib/Eyes.ahk: the token AI. Eyes runs as its own process (ONNX Runtime, graphics card or processor) and gets pictures through shared memory. Its files are on the branch `eyes`, pinned by commit and SHA-256 in Sight.ahk, downloaded once into `eyes\`. lib/Tokens.ahk has the old detector as a backup, and the tracking.

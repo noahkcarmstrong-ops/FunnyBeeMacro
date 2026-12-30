@@ -1,0 +1,85 @@
+; Goes behind the real macro: stands in for the parts that need the real game.
+FieldNow() => Stat.field
+PromptBlue() => 0
+PollenPct() => Min(90, A_TickCount // 1000 - T00)
+BoostLine() => ""
+UpdateBoosts() {
+}
+RedMessage() => false
+FieldFromMessages() => ""
+WrongField() => false
+Snapshot(n) {
+}
+Truth() {
+    loop 20 {
+        try p := StrSplit(FileRead("truth.txt"), " ")
+        catch
+            p := []
+        if (p.Length = 7)
+            return p
+        Sleep 5
+    }
+    return [0, 0, 0, 0, 0, 0, 0]
+}
+Sim() {
+    global T00 := A_TickCount // 1000, Running := true, Froze := 0, errs := [], sp := 0, Errors := ""
+    Menu1.Hide()
+    S["Target"] := "FakeRoblox", S["Speed"] := 28.6, S["BarY"] := 27, S["Debug"] := 0, S["Chams"] := "Off", S["Field"] := EnvGet("ZONE"), S["Pattern"] := "Figure 8"
+    WinWait("FakeRoblox"), WinActivate("FakeRoblox"), Sleep(1500)
+    SetSpeed(), FindOffset(), UpdateWindow(), Stat.start := A_TickCount, Stat.field := EnvGet("ZONE")
+    global Tilt := 20, CameBy := "walk", LastSpeed := 28.6
+    if (A_Args[1] = "/start") {          ; this is the new version, taking over in the middle of the field
+        for v in StrSplit(IniRead(INI, "Test", "before", "0"), "|")
+            errs.Push(0), sp := Number(v)
+        SetTimer Watch, 200
+        SetTimer Done, -24000
+        try Resume(), ok := GoOnHere()
+        catch Error as e
+            FileAppend "ended: " e.Message " " e.Line "`n", "r.txt"
+        FileAppend "returned early`n", "r.txt"
+        return Done()
+    }
+    b := Truth()
+    ok := Arrive("walk"), a := Truth()
+    FileAppend EnvGet("ZONE") ": landed " b[1] "," b[2] " ok=" ok " now " a[1] "," a[2] " thinks " Round(PosX, 1) "," Round(PosY, 1) " tilt " a[6] "`n", "r.txt"
+    SetTimer Watch, 200
+    SetTimer Done, -42000
+    if EnvGet("LIVE")
+        SetTimer NewVersion, -20000
+    try Farm()
+    catch Error as e
+        FileAppend "ended: " e.Message " " e.Line "`n", "r.txt"
+    FileAppend "returned early`n", "r.txt"
+    Done()
+}
+NewVersion() {                          ; an update that just got downloaded
+    DirCreate "update\lib"
+    FileCopy "FunnyBeeMacro.ahk", "update\FunnyBeeMacro.ahk"
+    FileCopy "lib\*.*", "update\lib\"
+    IniWrite Round(sp, 1), INI, "Test", "before"
+    FileAppend "updating`n", "r.txt"
+    Upd.version := "9.99", Upd.got := true
+}
+Watch() {
+    global sp
+    Track(0), p := Truth(), errs.Push(Sqrt((p[1] - PosX) ** 2 + (p[2] - PosY) ** 2)), sp := Max(sp, errs[errs.Length])
+    static px := 0, py := 0, since := 0
+    if (!since || Abs(p[1] - px) + Abs(p[2] - py) > 0.4)
+        px := p[1], py := p[2], since := A_TickCount
+    global Froze := Max(Froze, A_TickCount - since)
+    try FileAppend FormatTime(, "HH:mm:ss") " real " Round(Number(p[1]), 1) "," Round(Number(p[2]), 1) " thinks " Round(PosX, 1) "," Round(PosY, 1) " yaw " StrSplit(FileRead("extra.txt"), " ")[3] " " Dirs " | " Stat.status "`n", "trace.txt"
+}
+Done() {
+    global Running := false
+    SetTimer Watch, 0
+    p := Truth(), n := Min(50, errs.Length), text := ""     ; the last 10 seconds: is it where it thinks? The middle value, because a push just before the end is fair
+    loop n
+        text .= (text = "" ? "" : "`n") Format("{:.3f}", errs[errs.Length - A_Index + 1])
+    late := n ? StrSplit(Sort(text, "N"), "`n")[(n + 1) // 2] : 99
+    walls := ""
+    for s1 in SolidsOf(Stat.field)
+        walls .= (walls = "" ? "" : ";") Round(s1.x, 1) "," Round(s1.y, 1)
+    try yaw := StrSplit(FileRead("extra.txt"), " ")
+    FileAppend "tokens=" p[3] " missed=" p[7] " outside=" p[4] " late=" Round(Number(late), 2) " max=" Round(sp, 1) " yaw=" yaw[3] " bumps=" yaw[4] " fps=" yaw[1] " still=" Round(Froze / 1000, 1) " live=" (A_Args[1] = "/start") " walls=" walls "`n", "r.txt"
+    ReleaseAll(), ExitApp()
+}

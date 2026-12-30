@@ -32,6 +32,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Danger.ahk
 #Include lib\Honey.ahk
 #Include lib\Zone.ahk
+#Include lib\Solid.ahk
 #Include lib\Know.ahk
 #Include lib\Claim.ahk
 #Include lib\Rejoin.ahk
@@ -40,8 +41,8 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Sight.ahk
 #Include lib\Chams.ahk
 
-global VERSION := "0.45"
-global NEWS := "Farm this zone works out where you are by itself."    ; the popup after an update says this. Change it with every VERSION
+global VERSION := "0.46"
+global NEWS := "It walks around big flowers and rocks, fixes a turned camera, and updates while farming."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Figure 8", "Sweep"]
 global GOALS := ["Until I press Stop", "Honey", "Minutes", "Bags"]
@@ -59,7 +60,7 @@ global FlewTo := "", LastSpeed := 0, CameBy := ""
 global Cam := 0, RouteCam := 0, Dirs := ""   ; where the camera and the route are facing, 0 = the hives
 global Here := 0, FixCount := 0, SpeedFix := 1, OdoX := 0, OdoY := 0, Patch := 0, FlyTime := 0, FlyDue := 0, HopAll := false
 global AtHome := false, ViewKnown := false      ; do we know which way the camera points?
-global FedAt := -999999, FarmedAt := -999999, SellNow := false, BoostText := "", BoostTime := 0, NameTime := 0
+global CamChecked := 0, FedAt := -999999, FarmedAt := -999999, SellNow := false, BoostText := "", BoostTime := 0, NameTime := 0
 global SELL_AT := 95
 global Held := Map()           ; keys we are holding down
 global Stat := {start: 0, bags: 0, tokens: 0, status: "Ready", pct: -1, field: "", honey: 0, honey0: 0, honeyTime: 0}
@@ -386,6 +387,8 @@ Steer(keys) {                           ; hold the real keys for a route directi
 ; where you're going. Keys shared with the last step stay held, so corners stay smooth.
 Move(keys, tiles, look := false) {
     global TurnGoal
+    if (Bump && FieldLocked && Here)
+        return Unstick()
     if (look && tiles >= 9)
         TurnGoal := Mod(Heading(keys) + RouteCam + 8, 8)    ; look there while running, no stopping
     Steer(keys)
@@ -848,15 +851,28 @@ GoToSpot(x, y, place, watch := false) {
         dx := x - PosX, dy := y - PosY, far := Sqrt(dx ** 2 + dy ** 2)
         if (far < Max(0.45, LastSpeed * SpeedFix / 60))
             return true
+        if FieldLocked {
+            if ((s1 := InSolid(x, y)) && far < s1.r + 1.6)
+                return true             ; as close as it gets
+            if !CamTime
+                return false            ; the camera may have been turned, that comes first
+            to := Around(x, y), dx := to[1] - PosX, dy := to[2] - PosY
+        }
         keys := TowardKeys(dx, dy)
         if (FieldLocked && Leaving(keys, place)) {
-            Steer("")
+            if Hidden(keys, place)
+                Past(keys, place)
+            else
+                Steer("")
             return false
         }
         Move(keys, Min(FieldStep(), Max(0.3, Abs(dx) > 0.3 && Abs(dy) > 0.3 ? Min(Abs(dx), Abs(dy)) * 1.414 : Max(Abs(dx), Abs(dy)))))
         LookAround()
         if Leaving(keys, place) {
-            FixEdge(keys, place)
+            if (FieldLocked && Hidden(keys, place))
+                Past(keys, place)
+            else
+                FixEdge(keys, place)
             return false
         }
         if Threats().Length
@@ -865,6 +881,29 @@ GoToSpot(x, y, place, watch := false) {
             return false
     }
     return false
+}
+; No grass that way, but we're nowhere near the end of the field: a giant flower or a rock hides it.
+Hidden(keys, place) {
+    x := PosX + (InStr(keys, "d") ? 3 : InStr(keys, "a") ? -3 : 0), y := PosY + (InStr(keys, "w") ? 3 : InStr(keys, "s") ? -3 : 0)
+    return EdgeAhead(keys) && Abs(x) < place.wide * 0.85 && Abs(y) < place.long * 0.85
+}
+; Walk past it: to one side, and keep that side for a while. Only where there is grass and room.
+Past(keys, place) {
+    static way := "", since := 0
+    Free(k) => Grass.Has(k) && Grass[k] >= 0.12 && !Leaving(k, place)
+    if (A_TickCount - since > 3000 || !Free(way)) {
+        sides := InStr(keys, "w") || InStr(keys, "s") ? (PosX > 0 ? ["a", "d"] : ["d", "a"]) : (PosY > 0 ? ["s", "w"] : ["w", "s"])
+        sides.Push(TowardKeys(InStr(keys, "a") ? 1 : InStr(keys, "d") ? -1 : 0, InStr(keys, "s") ? 1 : InStr(keys, "w") ? -1 : 0))
+        way := "", since := A_TickCount
+        for k in sides
+            if Free(k) {
+                way := k
+                break
+            }
+        if (way = "")
+            return Steer("")
+    }
+    Move(way, 1.3), LookAround()
 }
 ; True if the way we're going would take us out of the safe part of the field.
 Leaving(keys, place) {
@@ -999,10 +1038,13 @@ GetTokens(place) {
         }
         if t.at                         ; it was still there after running over it: a copy that floats higher. Stand under it this time
             t.at := 0, t.again := true
+        if !CamTime
+            break
+        to := Around(t.x, t.y), dx := to[1] - PosX, dy := to[2] - PosY, far := Sqrt(dx * dx + dy * dy)
         keys := TowardKeys(dx, dy)
         if Leaving(keys, place) {
             t.tries++
-            FixEdge(keys, place)
+            Hidden(keys, place) ? Past(keys, place) : FixEdge(keys, place)
             break
         }
         Move(keys, Min(FieldStep(), Max(0.25, Abs(dx) > 0.3 && Abs(dy) > 0.3 ? Min(Abs(dx), Abs(dy)) * 1.414 : far)))
@@ -1475,11 +1517,11 @@ StartRun(here1) {
     HideMenu()
     Log("--- Started" (here1 ? " right here" : ": " S["Field"]) ", " S["Pattern"] ", goal " S["Goal"])
     DllCall("SetThreadExecutionState", "uint", 0x80000003)      ; the PC and the screen stay awake while it runs
-    fails := 0, crashes := 0, why := "", zone := here1      ; zone: started with F2, only you can put it back there, so no update until you stop
+    fails := 0, crashes := 0, why := ""
     while Running {
         try {
             first := here1, here1 := false
-            if (first ? HereTrip() : FarmTrip())
+            if (GoOn ? GoOnHere() : first ? HereTrip() : FarmTrip())
                 fails := 0
             else if (++fails >= 4)
                 throw StopRun("4 failed trips in a row.")
@@ -1489,7 +1531,7 @@ StartRun(here1) {
                     why := "Goal done! You have " Commas(Stat.honey) " honey."
                 break
             }
-            if (Upd.got && !zone && AtHome && PollenPct() = 0)       ; just sold: the one safe moment to update in a run
+            if (Upd.got && AtHome && PollenPct() = 0)       ; just sold: the one safe moment to update in a run
                 InstallUpdate(true)
         } catch StopRun as e {
             if Rescue(e.Message) {
@@ -1656,6 +1698,11 @@ GoHome() {
     loop 4
         if GoToSpot(0, 0, Here)         ; every way home starts in the middle
             break
+    Steer(""), Wait(150)
+    if (KnownView(Stat.field) != "" && Alike(ViewNow(), KnownView(Stat.field)) <= 0.25 && RightWay(Here))
+        loop 3                          ; it did look another way, so the middle was somewhere else too
+            if GoToSpot(0, 0, Here)
+                break
     Steer(""), LetGo()
     field := Stat.field
     global Here := 0
@@ -1927,8 +1974,10 @@ FarmLoop(guessed) {
             if (Dirs = "" || A_TickCount - BoostTime > 8000)
                 Steer(""), UpdateBoosts()
             evading := Dodge(place)
-            if !evading
+            if (!evading || !CamTime)
                 CheckCamera(place)
+            if (Upd.got && !Quest.on && !Threats().Length && !Bump)
+                InstallUpdate(true, place)
             if (Lost() && !StillFarming(place, "no grass in sight")) {
                 while (recoveries.Length && A_TickCount - recoveries[1] > 30000)
                     recoveries.RemoveAt(1)

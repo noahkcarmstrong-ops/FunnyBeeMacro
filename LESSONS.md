@@ -22,7 +22,16 @@ Read this before changing anything, and add to it with every fix: what went wron
 - **Tokens lie still.** If they all seem to move, it was us.
 - **At night nobody can press Start.** A stop costs hours, a retry costs a minute. Rule: every new `throw StopRun` has to make sense to Rescue() in lib/Rejoin.ahk.
 
+- **Pushing against something solid looks like walking.** Under the giant flower in Blue Flower it believed it ran 28 flowers. Rule: if the picture stands still while keys are down, none of those steps were real. Compare with a picture from a third of a second ago, never the last one: on a slow PC two in a row are the same (that saw 18 walls that weren't there).
+- **The camera can get turned at any moment**, and nobody noticed for a whole run. Rule: check it every 2.5 seconds and before believing any big jump.
+- **A flower grid looks straight from 8 sides.** Diagonals fool the angle check, quarter turns look identical. What tells them apart: a straight field edge (diagonal), length against width (quarter), the known view from the middle (half).
+- **Behind something big there's no grass to see on any side.** It took that for cliffs all around and stood still for 20 seconds. Rule: no grass far from the end of the field means the view is blocked, so walk past it sideways.
+- **A weak hint may not hold up strong proof.** One shared waiting time did that. Give each its own.
+- **After a quarter turn the two ends of a field disagree**, and the position jumps back and forth by twice the difference between length and width.
+- **The camera is never farther than all the way out.** Something covering a field edge taught it a wrong zoom, and it stood 2 to 3 flowers off for 20 seconds.
+
 ## Code
+- **Timers cut in anywhere.** Two of them used the same list and it crashed. Rule: code that shares a list with a timer runs in Critical.
 - **The menu's animation holds up everything slower than 17 ms.** After an update the checker and F1 to F8 never got switched on. Rule: startup, popups and updating run in Critical.
 - **Never fail silently.** The updater hid its errors, so nobody could see why it stood still. Log the reason, once.
 - **GitHub's raw files can be 5 minutes old.** Ask git for the newest commit and download from exactly that commit.

@@ -123,7 +123,7 @@ LoadTokenCode() {
 }
 ; Where the camera is, in tiles, zoomed all the way out: it circles CamFar tiles around your head.
 ; Measured from the flower grid in real pictures, and kept exact by the known width of the field.
-global CamFar := 14.6
+global CamFar := 14.6, CAM_FAR := 14.6, CAM_MOST := 15.2       ; all the way out is as far as it goes, walls only push it closer
 SetGeometry() {
     a := Tilt * 0.0174533, c1 := Cos(a), s1 := Sin(a), up := 0.9 + CamFar * s1, back := CamFar * c1
     Lens.c := c1, Lens.s := s1, Lens.up := up, Lens.back := back, Lens.f := windowHeight * 0.71407
@@ -179,7 +179,11 @@ LookAround() {
     if !Here
         FindGrass(work, row)
     else {
+        if FieldLocked
+            WatchBump(scan0, stride)
         Relocate(see, seenX, seenY)
+        if FieldLocked
+            WatchView(), WatchEdges()
         LookForMobs(scan0, stride)
         ; only look for tokens inside the field
         for v in [-Here.wide - PosX + 0.6, Here.wide - PosX - 0.6, -Here.long - PosY + 0.6, Here.long - PosY - 0.6, Lens.back]
@@ -415,6 +419,8 @@ BestToken(place) {
             continue
         if (age > life * 2.5 + 5)       ; no token lies around this long, so it's something else
             continue
+        if InSolid(t1.x, t1.y, 0)       ; under something, can't get there
+            continue
         if (Abs(t1.x) > place.wide * part || Abs(t1.y) > place.long * part)
             continue
         if (Foes.Length && Risky(t1.x, t1.y))
@@ -450,13 +456,17 @@ SaveSamples(bmp, list) {
 }
 ; The edges of the field tell where you really are, however fast you run and whatever pushed you.
 Relocate(see, seenX, seenY) {
-    global Target, PosX, PosY, SpeedFix, FixCount, BearNew, CamFar
+    global Target, PosX, PosY, SpeedFix, FixCount, BearNew, CamFar, CamTime, BigOff
+    static same := 0, lastRatio := 0, ratioTime := 0
     ; A wall behind you pushes the camera closer, and then everything looks bigger. The field's known width tells how much.
     if (FieldLocked && see[1].lines >= 5 && see[2].lines >= 5 && see[1].off <= 0.5 && see[2].off <= 0.5) {
         ratio := 2 * Here.wide / Max(1, see[1].far + see[2].far)
-        if (ratio > 0.6 && ratio < 1.6 && Abs(ratio - 1) > 0.04)
-            CamFar := Max(7, Min(20, CamFar * (1 + 0.4 * (ratio - 1))))
-    }
+        ; Something standing on the edge makes the field look narrower too, but not by the same amount look after look.
+        same := Abs(ratio - lastRatio) < 0.06 ? same + 1 : 0, lastRatio := ratio, ratioTime := A_TickCount
+        if (same >= 3 && ratio > 0.6 && ratio < 1.6 && Abs(ratio - 1) > 0.04)
+            CamFar := Max(7, Min(CAM_MOST, CamFar * (1 + 0.4 * (ratio - 1)))), lastRatio /= 1 + 0.4 * (ratio - 1)
+    } else if (A_TickCount - ratioTime > 3000 && CamFar < CAM_FAR)
+        CamFar += (CAM_FAR - CamFar) * 0.03     ; no wall behind you anymore
     static far := [0, 0], anchor := [0, 0, 0, 0], heading := [0, 0], votes := [0, 0]
     ok := []
     for e in see
@@ -482,13 +492,21 @@ Relocate(see, seenX, seenY) {
                 votes[i] := 0, far[i] := 0
                 continue
             }
-            votes[i] := off * far[i] > 0 && Abs(off - far[i]) <= 0.65 ? votes[i]+1 : 1
+            votes[i] := off * far[i] > 0 && Abs(off - far[i]) <= (Abs(off) > 3 ? 1.3 : 0.65) ? votes[i]+1 : 1
             far[i] := off
             ; Far off is still true when look after look says the same. Ignoring that once left us 12 flowers off, at the cliff.
             big := Abs(off) > 3
-            if (votes[i] < (big ? 5 : paired ? 2 : 3))
+            ; The real end of a field shows in nearly every line of sight. A big flower in front of you covers only some.
+            whole := i = 1 ? Max(see[1].lines, see[2].lines) >= 9 : see[3].lines >= 8 || see[4].lines >= 6
+            if (votes[i] < (big ? (Abs(off) > 6 && !whole ? 15 : 5) : paired ? 2 : 3))
                 continue
+            if (big && A_TickCount - CamChecked > 1500) {         ; or did the camera get turned? Look at that first
+                CamTime := 0, BigOff := Abs(off)
+                continue
+            }
             votes[i] := 0
+            if big && Swapped(i, off)
+                continue
             if big
                 Log("Position was off by " Round(off, 1) (i = 1 ? " sideways" : " ahead") ", fixed"), Target := 0
             else
@@ -535,13 +553,28 @@ Relocate(see, seenX, seenY) {
             PosY += off * share
     }
 }
+; After a quarter turn of the camera the two ends of a field disagree, because length and width are swapped: the spot jumps
+; back and forth by about twice the difference. Nothing else does that.
+global Quarter := false, BigOff := 0
+Swapped(i, off) {
+    global Quarter, CamTime
+    static last := [0, 0], at := [0, 0]
+    jump := 2 * Abs(Here.long - Here.wide)
+    if (Abs(off) < Max(6, jump - 4) || jump < 5)
+        return false
+    again := last[i] * off < 0 && A_TickCount - at[i] < 12000, last[i] := off, at[i] := A_TickCount
+    if !again
+        return false
+    last := [0, 0], CamTime := 0
+    return Quarter := true
+}
 Middle(okPlus, plus, okMinus, minus, side, guess) {
     half := Here.%side%
     if (okPlus && okMinus && Abs(plus + minus - 2 * half) < 5) {
         global CamFar                   ; both edges in sight: the field's known size gives the exact zoom
         off := 2 * half / (plus + minus)
         if (!FieldLocked && off > 0.8 && off < 1.25)
-            CamFar := Max(10, Min(20, CamFar * (1 + 0.2 * (off - 1))))
+            CamFar := Max(10, Min(CAM_MOST, CamFar * (1 + 0.2 * (off - 1))))
         return (minus - plus) / 2
     }
     a1 := okPlus ? half - plus : "", b1 := okMinus ? minus - half : ""

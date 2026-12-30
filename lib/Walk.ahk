@@ -22,7 +22,14 @@ Walk(n)
 }
 ; Adds the ground covered since the last call to your position, in the direction being held.
 ; Everything that takes time between steps gets counted too, so nothing drifts.
+; Timers and keys can cut in at any moment, and both of these work on Trail. So one at a time.
 Track(speed)
+{
+	was := Critical("On")
+	try return TrackNow(speed)
+	finally Critical(was)
+}
+TrackNow(speed)
 {
 	global PosX, PosY, TrackTime, LastSpeed, OdoX, OdoY
 	static freq := 0, init := DllCall("QueryPerformanceFrequency", "Int64*", &freq)
@@ -57,6 +64,12 @@ NowMs() {
 }
 ; Where you were at that moment, and how fast you went, in tiles and tiles a second.
 PosAt(t)
+{
+	was := Critical("On")
+	try return PosThen(t)
+	finally Critical(was)
+}
+PosThen(t)
 {
 	i := Trail.Length
 	if !i

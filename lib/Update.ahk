@@ -18,10 +18,20 @@ StartUpdates() {
     if (old != "") {
         IniDelete INI, "App", "updated"
         Log("Updated from " old " to " VERSION)
-        SetTimer(() => Tell("Updated to " VERSION "! " NEWS), -900)
+        if (A_Args.Length && A_Args[1] = "/start")
+            SetTimer TellLater, 5000        ; in the middle of a run: no popup over the field, you see it when it's done
+        else
+            SetTimer(() => Tell("Updated to " VERSION "! " NEWS), -900)
     }
     SetTimer(() => CheckUpdate(), -2500)
     SetTimer UpdateClock, 2000
+}
+TellLater() {
+    static ran := false
+    if Running
+        ran := true
+    else if (ran || A_TickCount - Upd.last > 60000)
+        SetTimer(TellLater, 0), Tell("Updated to " VERSION "! " NEWS)
 }
 ; Every minute, and right away when you open the menu or stop.
 UpdateClock() {
@@ -157,8 +167,8 @@ ReadList(text) {
 NextFile() {
     if (++Upd.at > Upd.list.Length) {
         Upd.got := true, EndUpdate()
-        Log("Update: version " Upd.version " is here" (Running ? ", it goes in after the next sell" : ""))
-        Upd.state := Upd.version " goes in " (Running ? "after the next sell" : "now")
+        Log("Update: version " Upd.version " is here" (Running ? ", it goes in at the next calm moment" : ""))
+        Upd.state := Upd.version " goes in " (Running ? "in a moment" : "now")
         return
     }
     Upd.state := "getting " Upd.version ", " Round((Upd.at - 1) / Upd.list.Length * 100) "%"
@@ -172,15 +182,17 @@ KeepFile(body) {
     NextFile()
 }
 ; Puts the new version in and starts it. again: we're in the middle of a run, standing at the hive with an empty bag.
-InstallUpdate(again := false) {
+InstallUpdate(again := false, place := 0) {
     if (!Upd.got || !again && (Running || Ui.edit || Ui.anim))
         return
     if !again
         Critical
+    if place
+        Steer(""), Wait(60), Track(0), ReleaseAll()
     Upd.got := false, code := 1
     try code := RunWait(ENGINE ' /ErrorStdOut /validate "' A_ScriptDir '\update\FunnyBeeMacro.ahk"', , "Hide")
     if (code != 0) {
-        Upd.bad := Upd.version
+        Upd.bad := Upd.version, place && HoldMouse()
         return EndUpdate("version " Upd.version " doesn't start here, so I keep this one")
     }
     SetTimer SelfUpdate, 0
@@ -196,7 +208,10 @@ InstallUpdate(again := false) {
     IniWrite VERSION, INI, "App", "updated"
     if again {
         ReleaseAll()
-        IniWrite (A_TickCount - Stat.start) "|" Stat.bags "|" Stat.tokens, INI, "App", "resume"
+        text := (A_TickCount - Stat.start) "|" Stat.bags "|" Stat.tokens "|" ZoneField "|" ZoneSure "|"
+        if place                        ; in the middle of a field: where we stand and how the camera looks, so it goes on from right here
+            text .= Stat.field "|" Round(PosX, 2) "|" Round(PosY, 2) "|" Cam "|" RouteCam "|" Tilt "|" CameBy "|" NoWayHome
+        IniWrite text, INI, "App", "resume"
     }
     Restart(again)
 }
@@ -207,7 +222,11 @@ Resume() {
     IniDelete INI, "App", "resume"
     if (A_Args.Length && A_Args[1] = "/start") {
         p := StrSplit(was, "|"), Stat.start -= Integer(p[1]), Stat.bags := Integer(p[2]), Stat.tokens := Integer(p[3])
-        Log("Going on after the update")
+        if (p.Length >= 5)
+            global ZoneField := p[4], ZoneSure := p[5] = "1"
+        if (p.Length >= 13 && PLACES.Has(p[6]))
+            global GoOn := p
+        Log("Going on after the update" (GoOn ? ", right here in " p[6] : ""))
     }
 }
 FileHash(path) {                        ; SHA-256
@@ -221,4 +240,17 @@ FileHash(path) {                        ; SHA-256
     loop 32
         text .= Format("{:02x}", NumGet(out, A_Index - 1, "uchar"))
     return text
+}
+; The new version takes over in the middle of the field, exactly where the old one stood.
+global GoOn := 0
+GoOnHere() {
+    global GoOn, Here, PosX, PosY, Cam, RouteCam, Tilt, CameBy, NoWayHome, ViewKnown := true, AtHome := false, FixCount := -1, SpeedFix := SpeedFixes[OnBear]
+        , Tracks := [], Target := 0, Foes := [], CamTime := A_TickCount
+    p := GoOn, GoOn := 0
+    Stat.field := p[6], Here := PLACES[p[6]], PosX := Number(p[7]), PosY := Number(p[8]), Cam := Integer(p[9]), RouteCam := Integer(p[10])
+    Tilt := Integer(p[11]), CameBy := p[12], NoWayHome := p[13] = "1"
+    HoldMouse()
+    loop 4
+        LookAround(), Wait(40)
+    return FarmAndSell()
 }

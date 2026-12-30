@@ -1,7 +1,7 @@
 ; Starting right where you stand. The macro doesn't know how you got here, so it works everything out by
 ; looking: the flowers grow in straight rows, so their angle gives the camera angle. The game's messages
 ; give the zone. The edges give your spot. And what's around the field gives the way home.
-global YawCode := 0, DegPx := 0, NoWayHome := false, LastSee := [], CamTime := 0
+global FacedWas := false, SideVote := 0, YawCode := 0, DegPx := 0, NoWayHome := false, LastSee := [], CamTime := 0
 
 ; Angle of the camera against the flower rows, -45 to 45 degrees. sure: how much better than any other angle.
 ReadYaw() {
@@ -139,7 +139,7 @@ KnownView(field) {
 }
 SaveView(field) => IniWrite(ViewNow(), A_ScriptDir "\views.ini", "Views", field)
 ; Looks in all four directions and turns to the one it knows. False if it isn't sure.
-FaceKnownWay(field, halfOnly) {
+FaceKnownWay(field, halfOnly, least := 0.33) {
     if ((want := KnownView(field)) = "")
         return false
     loop 3 {
@@ -162,8 +162,9 @@ FaceKnownWay(field, halfOnly) {
         if (A_Index != best)
             next := Max(next, scores[A_Index])
     Log(Format("Looking around {}: {:.2f} {:.2f} {:.2f} {:.2f}", field, scores*))
-    if (scores[best] < 0.33 || scores[best] - next < (scores[best] < 0.45 ? 0.2 : 0.12) || (halfOnly && Mod(best, 2) = 0))
+    if (scores[best] < least || scores[best] - next < (scores[best] < 0.45 ? 0.2 : 0.12) || (halfOnly && Mod(best, 2) = 0))
         return false
+    global FacedWas := best = 1         ; it was right all along
     Turn(best = 4 ? -2 : (best - 1) * 2)
     Wait(250)
     return Straight() && Alike(ViewNow(), want) > 0.3       ; really facing it now?
@@ -268,6 +269,7 @@ Sideways(place) {
             if (A_Index = 4)
                 Turn(2), Wait(200)
         }
+        global SideVote := score
         Log("Field axes: " (score > 0 ? "keep" : score < 0 ? "quarter turn" : "uncertain, keeping angle") " (vote " score ")")
         return score < 0
     } finally {
@@ -338,30 +340,224 @@ WaitAtHive() {
 }
 ; Somebody bumped the camera while farming? Straighten it and find the right way again.
 CheckCamera(place) {
-    global CamTime, Cam, RouteCam, PosX, PosY, FixCount, NoWayHome
-    if (A_TickCount - CamTime < 7000)
+    global Checking := true
+    try CheckCam(place)
+    finally Checking := false
+}
+global Checking := false, OddView := false, ViewRest := 0, ViewPause := 30000
+; It looked around and nothing was wrong, or it can't tell (night, a boss in the way). Ask less often from now on.
+RestView() {
+    global ViewRest, ViewPause
+    ViewRest := A_TickCount + ViewPause, ViewPause := Min(600000, ViewPause * 2)
+}
+; With every picture, also while it runs from token to token: passing the middle, does it look the way it should?
+WatchView() {
+    global OddView, CamTime
+    static strange := 0, looked := 0, oddTime := 0, field := "", want := ""
+    out := Max(Abs(PosX), Abs(PosY))
+    if (Checking || !CamTime || out > 3 || A_TickCount - looked < 300 || A_TickCount < ViewRest)
         return
-    CamTime := A_TickCount
-    loop 2 {
+    looked := A_TickCount
+    if (field != Stat.field)
+        field := Stat.field, want := KnownView(field), strange := 0
+    if (want = "")
+        return
+    ; the known look is from the exact middle. The closer, the better it has to fit (turned around it still fits 0.36, the right way 0.56)
+    fits := Alike(ViewNow(), want), odd := fits < (out < 2.2 ? 0.42 : 0.2)
+    if (fits > 0.5)
+        strange := 0
+    else if (odd && A_TickCount - oddTime > 1200)       ; two odd looks with a second between them. Right after a push one look proves nothing
+        strange := oddTime && A_TickCount - oddTime < 30000 ? strange + 1 : 1, oddTime := A_TickCount
+    if (strange >= 2)
+        strange := 0, OddView := true, CamTime := 0
+}
+; It should be right at the edge, but there's grass going on. Once is a push. Again and again means the field lies differently
+; than we think: the camera got turned.
+WatchEdges() {
+    global BigOff, CamTime, Quarter
+    static swaps := 0, swapTime := 0
+    static n := 0, events := [], rest := 0, pause := 12000
+    if (Checking || !CamTime || A_TickCount < rest)
+        return n := 0
+    ; Both ends in sight, and together they make the width where the length should be (or the other way around): a quarter turn
+    ends := LastSee[1].lines >= 8 && LastSee[2].lines >= 8 && Max(LastSee[1].off, LastSee[2].off) <= 0.5 ? LastSee[1].far + LastSee[2].far : 0
+    tall := LastSee[3].lines >= 8 && LastSee[4].lines >= 8 && Max(LastSee[3].off, LastSee[4].off) <= 0.5 ? LastSee[3].far + LastSee[4].far : 0
+    if (Abs(Here.long - Here.wide) >= 2.5) {
+        swapped := ends && Abs(ends - 2 * Here.long) < 2.5 && Abs(ends - 2 * Here.wide) > 3.5 || tall && Abs(tall - 2 * Here.wide) < 2.5 && Abs(tall - 2 * Here.long) > 3.5
+        right := ends && Abs(ends - 2 * Here.wide) < 2 || tall && Abs(tall - 2 * Here.long) < 2
+        if (right || A_TickCount - swapTime > 8000)
+            swaps := 0
+        if (swapped && !right && ++swaps) {
+            swapTime := A_TickCount
+            if (swaps >= 6)
+                return (swaps := 0, Quarter := true, CamTime := 0, Log("Length and width are swapped, so the camera got turned"))
+        }
+    }
+    hit := false
+    for way, d in Map("d", Here.wide - PosX, "a", Here.wide + PosX, "w", Here.long - PosY - (Here.HasProp("shade") ? Here.shade : 0))
+        hit := hit || d < 1.7 && Grass.Has(way) && Grass[way] > 0.35
+    n := hit ? n + 1 : 0
+    if (n != 4)
+        return
+    while (events.Length && A_TickCount - events[1] > 20000)
+        events.RemoveAt(1)
+    if (!events.Length || A_TickCount - events[events.Length] > 1500)
+        events.Push(A_TickCount)
+    if (events.Length >= 3)
+        events := [], BigOff := 99, CamTime := 0, rest := A_TickCount + pause, pause := Min(600000, pause * 2), Log("The edges aren't where they should be")
+}
+CheckCam(place) {
+    global CamTime, Cam, RouteCam, PosX, PosY, FixCount, NoWayHome, Tracks, Target, Bump
+    if (A_TickCount - CamTime < 2500)
+        return
+    global OddView
+    if Quarter
+        return (CamTime := A_TickCount, Orient(place))
+    if OddView
+        return (OddView := false, CamTime := A_TickCount, RightWay(place, false, true))
+    asked := !CamTime, CamTime := A_TickCount, was := 999
+    global CamChecked := A_TickCount
+    loop 2 {                            ; two looks that say the same, so a bubble or a bee can't fool it
         y1 := ReadYaw()
-        if (y1.sure < 5 || Abs(y1.angle) < 4)
+        if (y1.sure >= 2.8 && Abs(y1.angle) < 4 && asked)
+            return BigOff > 6 || Quarter ? RightWay(place, true) : 0       ; a few flowers off is just a push
+        if (y1.sure < (asked ? 2.8 : 3.4) || Abs(y1.angle) < 4 || was != 999 && Abs(y1.angle - was) > 3)
             return
-        Steer(""), Wait(150)
+        was := y1.angle, Steer(""), Wait(120)
+    }
+    if (Abs(was) >= 10 && StraightEdge())   ; flowers line up along the diagonals too. A straight edge of the field knows better
+        return
+    if (Abs(was) > 38) {                ; that's what the diagonals look like, so it has to prove it: straight edges after half a turn?
+        static tried := 0
+        if (A_TickCount - tried < 10000)
+            return
+        tried := A_TickCount, Turn(1), Wait(200)
+        if !StraightEdge()
+            return (Turn(-1), Wait(150), CamTime := A_TickCount, HoldMouse())
+        Log("The camera was turned halfway to the side, fixed")
+        return Orient(place)
     }
     Log("The camera got turned (" y1.angle " degrees). Fixing it")
     Status("Straightening the camera")
     if !AlignCamera()
         return
-    square := Abs(place.long - place.wide) < 2
-    if !square && Sideways(place)
-        Turn(2), Wait(200)
-    FixCount := -1, PosX := PosY := 0, Settle()
-    if FaceKnownWay(Stat.field, !square)
-        FixCount := -1, PosX := PosY := 0, Settle()
-    else
-        NoWayHome := true
-    Cam := RouteCam := FieldCam(Stat.field), CamTime := A_TickCount
+    if (Abs(was) <= 30 && KnownView(Stat.field) = "") {      ; a small turn, so it still looks the same way as before
+        FixCount := -1, PosX := PosY := 0, Settle(), CamTime := CamChecked := A_TickCount, Tracks := [], Target := 0, Bump := 0
+        return HoldMouse()
+    }
+    Orient(place)
+}
+; Flowers stand in a grid, so a quarter turn looks just as straight. The walls behind the field give it away.
+; Only looks around when this direction doesn't look like the known one.
+; If nothing looks familiar (night, a boss in the way), nothing changes.
+RightWay(place, proof := false, odd := false) {        ; proof: the edges say so too, not just the look
+    global CamTime, CamChecked, PosX, PosY, FixCount, NoWayHome, Tracks, Target, Bump, Cam, RouteCam
+    static unsure := 0, tried := 0      ; one for each kind, so an odd look never holds up real proof
+    if Quarter
+        return Orient(place)
+    if ((want := KnownView(Stat.field)) = "" || !odd && A_TickCount - (proof ? tried : unsure) < (proof ? 8000 : 60000))
+        return true
+    if (!odd && Alike(ViewNow(), want) > 0.25)
+        return true
+    if (Abs(place.long - place.wide) >= 2)     ; the shape tells the most here. With length and width swapped, the middle isn't the middle
+        return (Orient(place, false) ? 0 : RestView(), tried := unsure := A_TickCount, true)
+    Status("Checking the direction"), ToMiddle(place)
+    if Quarter
+        return Orient(place)
+    if (Alike(ViewNow(), want) > 0.45)      ; all fine
+        return (RestView(), CamTime := CamChecked := A_TickCount, HoldMouse(), true)
+    if !FaceKnownWay(Stat.field, false, 0.45) {
+        if proof
+            Orient(place, false), tried := A_TickCount
+        else
+            unsure := A_TickCount, RestView()
+        CamTime := CamChecked := A_TickCount, HoldMouse()
+        return true
+    }
+    if FacedWas
+        return (RestView(), CamTime := CamChecked := A_TickCount, unsure := A_TickCount - 45000, HoldMouse(), true)
+    Log("The camera was turned around, fixed")
+    FixCount := -1, PosX := PosY := 0, Tracks := [], Target := 0, Bump := 0, Settle(), NoWayHome := false
+    Cam := RouteCam := FieldCam(Stat.field), CamTime := CamChecked := A_TickCount
     HoldMouse()
+    return true
+}
+ToMiddle(place) {
+    global CamTime, CamChecked
+    loop 7 {
+        CamTime := A_TickCount, CamChecked := A_TickCount + 6000
+        if (Abs(PosX) < 1 && Abs(PosY) < 1 || GoToSpot(0, 0, place) || Quarter)
+            break
+        ; Something big in the way looks like the end of the field. Go past it, on the side with more grass, and further every time
+        if (A_Index < 2 || Abs(PosX) < 2 && Abs(PosY) < 2)
+            continue
+        sides := Abs(PosX) > Abs(PosY) ? ["w", "s"] : ["d", "a"], way := (Grass.Has(sides[1]) ? Grass[sides[1]] : 0) >= (Grass.Has(sides[2]) ? Grass[sides[2]] : 0) ? sides[1] : sides[2]
+        loop 1 + A_Index {
+            if (EdgeAhead(way) || Quarter)
+                break
+            Move(way, 1), LookAround()
+        }
+    }
+    Steer(""), Wait(120), CamTime := CamChecked := A_TickCount
+}
+; Does an edge of the field run straight across or along the screen? Then the camera isn't turned (or by a quarter).
+StraightEdge() {
+    good := 0
+    loop 4 {
+        LookAround()
+        for i, e in LastSee
+            if (e.lines >= (i = 4 ? 4 : 6) && e.off <= 0.5) {
+                good++
+                break
+            }
+        Wait(40)
+    }
+    return good >= 3
+}
+; The camera is straight, but which of the four ways? First the shape of the field, then the look from the middle.
+Orient(place, turned := true) {          ; turned: do we know that it was?
+    global CamTime, CamChecked, PosX, PosY, FixCount, NoWayHome, Tracks, Target, Bump, Cam, RouteCam, Quarter, BigOff
+    Status("Checking the direction"), Steer("")
+    want := KnownView(Stat.field), known := false, long := Abs(place.long - place.wide) >= 2, turned := turned || Quarter
+    if (!Quarter && !StraightEdge()) {      ; lined up with the diagonals instead of the rows?
+        Turn(1), Wait(200)
+        if !StraightEdge()
+            Turn(-1), Wait(200)
+        else
+            turned := true, Log("It was lined up with the diagonals, fixed")
+    }
+    ; a jump as big as only swapped length and width can make counts too, when the edges can't tell
+    huge := BigOff > 9 && Abs(BigOff - 2 * Abs(place.long - place.wide)) < 4, BigOff := 0
+    if (Quarter || long && (Sideways(place) || huge && !SideVote))
+        Turn(2), Wait(200), turned := true
+    Quarter := false
+    Reset() => (FixCount := -1, PosX := PosY := 0, Tracks := [], Target := 0, Bump := 0, Settle())
+    Reset()
+    if (want != "")
+        loop 3 {
+            ToMiddle(place)             ; turned halfway or not, the middle stays the middle
+            if Quarter {
+                Quarter := false, Log("Length and width are swapped, so the camera is a quarter turn off")
+                Turn(2), Wait(200), Reset(), turned := true
+                continue
+            }
+            if known := Alike(ViewNow(), want) > 0.45
+                break
+            known := FaceKnownWay(Stat.field, false, 0.45), Reset()
+            if known
+                break
+            if (long && Sideways(place))        ; from this spot it may see more of it
+                Turn(2), Wait(200), Reset(), turned := true
+        }
+    if !turned
+        RestView()                      ; nothing was wrong
+    else if known
+        global ViewPause := 30000
+    if (known || turned)
+        NoWayHome := !known
+    Cam := RouteCam := FieldCam(Stat.field), CamTime := CamChecked := A_TickCount
+    HoldMouse()
+    return known
 }
 LoadYawCode() {
     global YawCode
