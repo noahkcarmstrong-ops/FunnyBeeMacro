@@ -21,7 +21,10 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Map.ahk
 #Include lib\Walk.ahk
 #Include lib\Tokens.ahk
+#Include lib\Places.ahk
 #Include lib\Quest.ahk
+#Include lib\Ants.ahk
+#Include lib\Givers.ahk
 #Include lib\Menu.ahk
 #Include lib\See.ahk
 #Include lib\Popup.ahk
@@ -32,7 +35,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Mouse.ahk
 #Include lib\Update.ahk
 
-global VERSION := "0.34"
+global VERSION := "0.35"
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Figure 8", "Sweep"]
 global GOALS := ["Until I press Stop", "Honey", "Minutes", "Bags"]
@@ -104,7 +107,7 @@ FileStamp() {
 LoadSettings() {
     defaults := Map("Field", "Strawberry", "Pattern", "Figure 8", "Speed", 28, "Goal", GOALS[1]
         , "GoalAmount", 10, "Quest", "Off", "MaxHours", 8, "SprinklerKey", 1, "ResetWait", 8, "ConvertMinutes", 10
-        , "Travel", "Smart", "Glider", "Glider", "Sprinkler", "Silver (2)", "StuckMinutes", 2, "Debug", 1, "BarLeft", "", "BarRight", "", "BarY", "", "HudCorner", "Bottom left"
+        , "Travel", "Smart", "Glider", "Glider", "Sprinkler", "Silver (2)", "StuckMinutes", 2, "Debug", 1, "BarLeft", "", "BarRight", "", "BarY", "", "HudCorner", "Bottom left", "Extras", "Off"
         , "Target", "ahk_exe RobloxPlayerBeta.exe")
     for key, def in defaults
         S[key] := IniRead(INI, "Settings", key, def)
@@ -1458,12 +1461,20 @@ FarmTrip() {
     if ((!Quest.on || S["Goal"] = HoneyGoal) && GoalDone())
         return true
     SellNow := false
+    if (Quest.on && Extras())            ; finished ones first: claim them and take the next
+        ClaimQuests(), AtHome := false
     if Quest.on {                       ; a fresh look before choosing where to go
         QuestTick(true)
         if (Quest.gone && ConfirmDone())
             return true
+        if VisitSpot()                  ; a free place a quest asks for, like the Wealth Clock
+            return true
         if !PickJob()
-            throw StopRun("The rest needs you: " Quest.tasks[1].text)
+            throw StopRun("The rest needs you: " Quest.tasks[1].text WhyNot(Quest.tasks[1]))
+        if AntsDue() {
+            AntTrip()
+            return true
+        }
     }
     Stat.field := FieldNow()
     want := Quest.on ? Quest.field : S["Field"]
