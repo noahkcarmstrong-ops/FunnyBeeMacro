@@ -51,6 +51,7 @@ MouseTick(now := false) {
     Click "Down"
     Holding := true
 }
+; On the way somewhere it's quicker, because there's nothing to steer by until it arrives.
 ; You clicked on something else. Roblox only listens to keys while it's in front, so go back to it right
 ; after your click. Only typing gets more time, so your words don't end up in the game.
 BackToGame() {
@@ -78,7 +79,7 @@ BackToGame() {
         } else if typed {
             if (A_TickCount - typed < 3500)
                 continue
-        } else if (A_TickCount - clicked < (text ? 4000 : 250))
+        } else if (A_TickCount - clicked < (text ? 4000 : Here ? 250 : 80))
             continue                    ; a text box: you probably want to type
         try WinActivate S["Target"]
         if WinWaitActive(S["Target"], , 0.4) {

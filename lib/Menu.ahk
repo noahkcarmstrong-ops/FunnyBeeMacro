@@ -83,18 +83,19 @@ Write_(gfx, text, x, y, w, h, size, rgb, alpha := 255, align := 1) {
 }
 
 ; ---- building
+NoQuest(*) => S["Quest"] = "Off"
 BuildMenu() {
     global Menu1, C := Map(), MENU_ROWS
     Menu1 := Gui("+AlwaysOnTop -Caption +MinimizeBox +SysMenu -DPIScale", "Funny Bee Macro")
     Menu1.BackColor := "EBD844"
     MENU_ROWS := [
-        {key: "Field", label: "Field", list: FIELDS},
-        {key: "Pattern", label: "Pattern", list: PATTERNS},
-        {key: "Travel", label: "Travel", list: ["Smart", "Walk only"]},
+        {key: "Quest", label: "Quest", list: 0},      ; on a quest it picks the fields itself, so the rows about that fold away
+        {key: "Field", label: "Field", list: FIELDS, show: NoQuest},
+        {key: "Pattern", label: "Pattern", list: PATTERNS, show: NoQuest},
+        {key: "Travel", label: "Travel", list: ["Smart", "Walk only"], show: NoQuest},
         {key: "Glider", label: "Glider", list: ["Glider", "Parachute", "None"]},
-        {key: "Quest", label: "Quest", list: 0},
-        {key: "Goal", label: "Goal", list: GOALS},
-        {key: "GoalAmount", label: "Goal number", hint: "", show: (*) => S["Goal"] != GOALS[1]},
+        {key: "Goal", label: "Goal", list: GOALS, show: NoQuest},
+        {key: "GoalAmount", label: "Goal number", hint: "", show: (*) => NoQuest() && S["Goal"] != GOALS[1]},
         {key: "Sprinkler", label: "Sprinkler", list: ["Basic (1)", "Silver (2)", "Golden (3)", "Diamond (4)", "Supreme (1)", "None"]},
         {key: "SprinklerKey", label: "Sprinkler key", hint: "hotbar slot"},
         {key: "MaxHours", label: "Stop after", hint: "hours"},
@@ -118,6 +119,8 @@ BuildMenu() {
     Ui.test := AddBtn("Test every field (about 30 min)", 0, 0, () => TestAllFields())
     Ui.min := AddBtn("–", 0, 0, () => ToggleMenu())
     Ui.close := AddBtn("×", 0, 0, () => ExitApp(), "", 0xFC4B3C, 0xA92E24)
+    Ui.go.tool := Ui.here.tool := Ui.test.tool := true
+    Ui.tools := Spring(NoQuest() ? 1 : 0, 300, 26)
     Ui.h := Spring(TargetHeight(), 300, 26)
     Menu1.OnEvent("Close", (*) => ExitApp())
     OnMessage(0x200, MenuMove), OnMessage(0x201, MenuDown), OnMessage(0x203, MenuDown), OnMessage(0x202, MenuUp)
@@ -139,7 +142,7 @@ TargetHeight() {
     n := 0
     for row in Ui.rows
         n += row.open.to
-    return 64 + n * RowGap() + 8 + 54 + 42 + 42 + 66
+    return 64 + n * RowGap() + 8 + 54 + 84 * Ui.tools.to + 66
 }
 ShapeMenu() {
     w := P(Ui.w), h := P(Ui.h.v)
@@ -168,7 +171,12 @@ SlideTo(key, value, step := 1) {
     SetTimer(SaveSettings, -700)
     if (key = "Goal")
         GoalSwitched()
-    if (key = "Goal")
+    if (key = "Quest") {
+        if (!NoQuest() && S["Goal"] != GOALS[1])
+            S["Goal"] := GOALS[1], GoalSwitched()       ; a quest ends when it's done, a hidden goal shouldn't end it sooner
+        Ui.tools.to := NoQuest() ? 1 : 0
+    }
+    if (key = "Goal" || key = "Quest")
         for r in Ui.rows
             if r.d.HasProp("show")
                 r.open.to := r.d.show() ? 1 : 0
@@ -310,7 +318,7 @@ MenuCommand(w, l, msg, hwnd) {
 At(l) => [(l << 48 >> 48) * 96 / A_ScreenDPI, (l << 32 >> 48) * 96 / A_ScreenDPI]
 BtnAt(x, y) {
     for b in Ui.btns
-        if (b.w && x >= b.x && x < b.x + b.w && y >= b.y - 2 && y < b.y + b.h + 5 && (!b.row || b.row.open.v > 0.7))
+        if (b.w && x >= b.x && x < b.x + b.w && y >= b.y - 2 && y < b.y + b.h + 5 && (!b.row || b.row.open.v > 0.7) && (!b.HasProp("tool") || Ui.tools.v > 0.7))
             return b
     return 0
 }
@@ -425,6 +433,8 @@ OneFrame(lazy := false) {
         for sp in [b.hot, b.press, b.wob]
             if (sp.v != sp.to || sp.s)
                 moving := StepSpring(sp, dt) || moving
+    if (Ui.tools.v != Ui.tools.to || Ui.tools.s)
+        moving := StepSpring(Ui.tools, dt) || moving
     if StepSpring(Ui.h, dt)
         ShapeMenu(), moving := true
     i := Ui.sparks.Length
@@ -499,9 +509,13 @@ PaintMenu(gfx, all := false) {
     alpha := 255 * Max(0, Min(1, e)), base := y " " alpha " "
     glow := Running ? 0 : Round(0.5 + 0.5 * Sin(t * 2.6), 2)
     parts.Push({id: "big", a: y - 8, b: y + 51, sig: base glow Looks(Ui.start) Looks(Ui.stop), draw: PaintBig.Bind(gfx, y, alpha, glow)})
-    parts.Push({id: "mid", a: y + 47, b: y + 94, sig: base Looks(Ui.go) Looks(Ui.here), draw: PaintMid.Bind(gfx, y, alpha)})
-    parts.Push({id: "test", a: y + 90, b: y + 135, sig: base Looks(Ui.test), draw: PaintBtn.Bind(gfx, Ui.test, 16, y + 96, 328, 30, 13, alpha)})
-    parts.Push({id: "foot", a: y + 134, b: H1 + 4, sig: base H1 S["Field"] S["BarY"] S["Speed"], draw: PaintFoot.Bind(gfx, y, alpha)})
+    open := Max(0, Min(1, Ui.tools.v)), fade := alpha * open ** 2, base .= Round(open, 3) " " S["Quest"] " "
+    if (open > 0.02) {
+        parts.Push({id: "mid", a: y + 47, b: y + 94, sig: base Looks(Ui.go) Looks(Ui.here), draw: PaintMid.Bind(gfx, y - 20 * (1 - open), fade)})
+        parts.Push({id: "test", a: y + 90, b: y + 135, sig: base Looks(Ui.test), draw: PaintBtn.Bind(gfx, Ui.test, 16, y + 96 - 50 * (1 - open), 328, 30, 13, fade)})
+    }
+    y -= 84 * (1 - open)
+    parts.Push({id: "foot", a: y + 134, b: H1 + 4, sig: base H1 S["Field"] S["BarY"] SpeedText(), draw: PaintFoot.Bind(gfx, y, alpha)})
     parts.Push({id: "top", a: 0, b: 61, sig: t, draw: Honey.Bind(gfx, t)})     ; last, the honey hangs over the rows
     redo := []
     for part in parts {
@@ -544,10 +558,16 @@ PaintBig(gfx, y, alpha, glow) {
 PaintMid(gfx, y, alpha) {
     PaintBtn(gfx, Ui.here, 16, y + 54, 190, 30, 13, alpha), PaintBtn(gfx, Ui.go, 216, y + 54, 128, 30, 13, alpha)
 }
+SpeedText() {                           ; "Speed 46 = 29.7 + Haste x4 + Bear"
+    if !Speed_OK()
+        return "Speed gets read when you start"
+    base := Round(S["Speed"], 1)
+    return Running && SpeedNow && SpeedWhy != "" ? "Speed " Round(SpeedNow) " = " base SpeedWhy : "Speed " base
+}
 PaintFoot(gfx, y, alpha) {
     need := PLACES[S["Field"]].bees
-    Write_(gfx, S["Field"] (need ? " needs " need " bees" : " is open to everyone"), 16, y + 136, 328, 18, 12, 0x6B5E10, alpha)
-    Write_(gfx, S["BarY"] != "" ? (Speed_OK() ? "Movespeed " Round(S["Speed"], 1) " (automatic)" : "Movespeed: automatic") "   -   version " VERSION : "Ready. The rest gets found when you start", 16, y + 154, 328, 18, 12, 0x8A7A1C, alpha)
+    Write_(gfx, !NoQuest() ? "It picks the best fields for your quests" : S["Field"] (need ? " needs " need " bees" : " is open to everyone"), 16, y + 136, 328, 18, 12, 0x6B5E10, alpha)
+    Write_(gfx, S["BarY"] != "" ? SpeedText() (Running && SpeedWhy != "" ? "" : "   -   version " VERSION) : "Ready. The rest gets found when you start", 16, y + 154, 328, 18, 12, 0x8A7A1C, alpha)
 }
 ; The title bar: flowing honey with a drip, and the bee.
 Honey(gfx, t) {

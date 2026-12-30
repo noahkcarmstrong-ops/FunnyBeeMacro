@@ -51,14 +51,14 @@ MondoSeen() {
     minute := Integer(FormatTime(A_NowUTC, "m"))
     looks := A_TickCount - last < 3000 ? looks + 1 : 1, last := A_TickCount
     if (looks >= 4 && minute < 16 && A_TickCount > MondoUntil)
-        MondoUntil := A_TickCount + (16 - minute) * 60000, Log("Mondo Chick is here")
+        MondoUntil := A_TickCount + (16 - minute) * 60000, Tell("Mondo Chick is here! Farming around him.")
 }
 ; Mobs that are too close. The weaker you are, the more room you get.
 Threats() {
     near := []
     for foe in Foes {
         side := foe.x - PosX, ahead := foe.y - PosY
-        if (Sqrt(side ** 2 + ahead ** 2) < (foe.boss ? 14 : 5.2 + (1 - Health) * 6))
+        if (Sqrt(side ** 2 + ahead ** 2) < (foe.boss ? 9 + (1 - Health) * 4 : 5.2 + (1 - Health) * 6))
             near.Push({side: side, ahead: ahead, boss: foe.boss, ghost: foe.ghost})
     }
     return near
@@ -68,7 +68,7 @@ Risky(x, y) {
     if (Health < 0.35 && Foes.Length)
         return true
     for foe in Foes
-        if (Sqrt((foe.x - x) ** 2 + (foe.y - y) ** 2) < (foe.boss ? 13 : 4.6))
+        if (Sqrt((foe.x - x) ** 2 + (foe.y - y) ** 2) < (foe.boss ? 8.5 : 4.6))
             return true
     return false
 }
@@ -81,7 +81,7 @@ Dodge(place) {
             break
         if (S["Debug"] && DangerShots < 30 && !dodged)
             DangerShots++, Snapshot("danger-" Format("{:02}", DangerShots))
-        Status(near[1].boss ? "Boss! Keeping away" : near[1].ghost ? "Got hit! Moving away" : "Mob! Keeping away")
+        Status(near[1].boss ? "Boss! Going around him" : near[1].ghost ? "Got hit! Moving away" : "Mob! Keeping away")
         best := BestEscape(near, place)
         if (best = "")
             break

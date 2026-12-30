@@ -1,26 +1,60 @@
 ; Your real movespeed, read from the game's own System page (the cog). Boots, amulets, Hasty Bee:
-; whatever you wear is already in that number. It's only read while no speed boost is on, because
-; boosts like Haste and bear form get added on top afterwards. The field edges check it all the time.
+; whatever you wear is already in that number. The rest is math, redone many times a second from the icons at
+; the top: +10% for each Haste, +4 for bear form, +24 for Gummy, x2 for Haste+, x1.2 for Oil, x1.25 for Smoothie.
+; The field edges measure how far you really got. Only when that doesn't fit the math any more it reads the page again.
 global TabOff := 0, SpeedTime := 0, SpeedTries := 0  ; when it was last read, and how often that failed
 
-CheckSpeed() {                          ; called at the hive, before running somewhere
-    global SpeedTime, SpeedTries, ViewKnown
-    if ((SpeedTime && A_TickCount - SpeedTime < 1200000) || SpeedTries >= 3 || SpeedBoosted())
+global SpeedDoubt := "", DoubtAt := 1, SpeedNow := 0, SpeedWhy := ""
+LiveSpeed(v, why) {
+    global SpeedNow := v, SpeedWhy := why
+}
+; Does what we measure in the field still fit the math? New boots or a new Hasty Bee show up here.
+DoubtSpeed(why := "") {
+    global SpeedDoubt
+    if (why = "" && !OnBear && FixCount >= 12 && Abs(SpeedFix - DoubtAt) > 0.07)
+        why := "you move " Round(SpeedFix * 100) "% of what the math says"
+    if (why != "")
+        SpeedDoubt := why
+}
+; Before leaving the hive: read the base speed again, but only when there's a reason to.
+; It remembers how far down the page the movespeed was, so it's quick.
+CheckSpeed() {
+    static row := 0
+    global SpeedDoubt, DoubtAt
+    DoubtSpeed()
+    if (SpeedTime && SpeedDoubt = "" && A_TickCount - SpeedTime < 1800000 || SpeedBoosted())    ; Haste would be in the number too
         return
+    if (SpeedDoubt != "")
+        Log("Checking your base speed again: " SpeedDoubt)
+    loop 3 {
+        if ReadSpeed(&row, A_Index = 1) {
+            SpeedDoubt := "", DoubtAt := OnBear ? 1 : SpeedFix
+            return
+        }
+        if SpeedBoosted()
+            return
+        row := 0, Wait(300)
+    }
+}
+ReadSpeed(&row, quick) {
+    global SpeedTime, SpeedTries
     Status("Reading your movespeed")
     list := SeesQuests()
     if !OpenSystemPage(list) {
-        SpeedTries := 3
         Log("Couldn't open the System page (window " RealW "x" RealH ", buttons x" UiSize ", top " offsetY "). Using " S["Speed"])
         Snapshot("no-system-page")
-        return
+        return false
     }
-    v := 0, before := "", votes := Map(), about := ""
+    v := 0, before := "?", same := 0, votes := Map(), about := ""
     PointAt(150, windowHeight // 2)
     loop 8                              ; start at the top of the page
         Click("WheelUp 5"), Wait(30)
+    skip := quick ? Max(0, row - 1) : 0
+    loop skip
+        Click("WheelDown 1"), Wait(35)
     Wait(250)
-    loop 24 {
+    loop 26 {
+        at := A_Index
         UpdateWindow()
         bmp := Grab(windowX "|" windowY "|" Min(windowWidth, 420) "|" windowHeight)
         reads := []
@@ -46,7 +80,10 @@ CheckSpeed() {                          ; called at the hive, before running som
         if (v || page ~= "i)sp[ec]{2}d")
             Gdip_SaveBitmapToFile(bmp, A_ScriptDir "\logs\speed-page.jpg")
         Gdip_DisposeImage(bmp)
-        if (v || page = before)         ; found it, or this is the bottom
+        if v
+            row := skip + at - 1
+        same := page = before ? same + 1 : 0
+        if (v || same >= 2)             ; found it, or this really is the bottom
             break
         before := page
         PointAt(150, windowHeight // 2)
@@ -57,17 +94,18 @@ CheckSpeed() {                          ; called at the hive, before running som
     if (list && !SeesQuests())
         MenuTab(84, TabOff)             ; and put your quest list back
     if SpeedBoosted()                   ; a boost started while reading, so don't trust it
-        return
+        return false
     if !v {
         SpeedTries++
         Log("Couldn't find the movespeed on the System page. Using " S["Speed"] " (saw: " SubStr(about, 1, 300) ")")
-        return
+        return false
     }
     if (v != S["Speed"])
         Log("Movespeed changed from " S["Speed"] " to " Format("{:g}", v))
     Log("Movespeed from the game: " Format("{:g}", v))
     S["Speed"] := Format("{:g}", v), SpeedTime := A_TickCount, SpeedTries := 0
     SaveSettings(), SetSpeed()
+    return true
 }
 ; Clicks the cog and checks that its page came up. If the button isn't exactly there, looks around a bit.
 OpenSystemPage(list) {

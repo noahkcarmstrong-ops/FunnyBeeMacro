@@ -66,28 +66,30 @@ DetectMovespeed(&s, &f, hasteCap:=0)
 	haste_plus := (Gdip_ImageSearch(pBMArea, bitmaps["pBMHastePlus"], , , 25, , 27, blur, , 2) = 1) ; SearchDirection 2 is faster for on/off
 	oil := (Gdip_ImageSearch(pBMArea, bitmaps["pBMOil"], , , 25, , 27, 4 + blur, , 2) = 1)
 	smoothie := (Gdip_ImageSearch(pBMArea, bitmaps["pBMSmoothie"], , , 25, , 27, 4 + blur, , 2) = 1)
-	bear := 0
+	bear := 0		; what the form adds to your speed
 	Loop 14		; Black Bear's face: tan muzzle, dark eyes, gray fur
 	{
 		x := (A_Index - 1) * 38
 		c1 := Rgb(Gdip_GetPixel(pBMArea, x + 17, 28) & 0xFFFFFF), c2 := Rgb(Gdip_GetPixel(pBMArea, x + 14, 18) & 0xFFFFFF), c3 := Rgb(Gdip_GetPixel(pBMArea, x + 24, 18) & 0xFFFFFF), c4 := Rgb(Gdip_GetPixel(pBMArea, x + 4, 22) & 0xFFFFFF)
 		if (c1[1] > 165 && c1[1] - c1[3] > 40 && c1[1] > c1[2] && Max(c2*) < 75 && Max(c3*) < 75 && Max(c4*) < 130 && Max(c4*) > 70 && Max(c4*) - Min(c4*) < 25)
-			bear := 1
+			bear := 4
 	}
 	for v in ["Brown","Black","Panda","Polar","Gummy","Science","Mother"]
 	{
 		if (Gdip_ImageSearch(pBMArea, bitmaps["pBMBear" v], , , 25, , 27, 8 + blur, , 2) = 1)
 		{
-			bear := 1
+			bear := v = "Gummy" ? 24 : 4
 			break
 		}
 	}
 	Gdip_DisposeImage(pBMArea)
-	BearForm(bear)
+	BearForm(bear > 0)
 	
 	; use movespeed formula on obtained values
-	v := ((base_movespeed + (coconut_haste ? 10 : 0) + (bear ? 4 : 0)) * (hasty_guard ? 1.1 : 1) * (gifted_hasty ? 1.15 : 1) * (1 + max(0, haste-hasteCap)*0.1) * (haste_plus ? 2 : 1) * (oil ? 1.2 : 1) * (smoothie ? 1.25 : 1))
+	v := ((base_movespeed + (coconut_haste ? 10 : 0) + bear) * (hasty_guard ? 1.1 : 1) * (gifted_hasty ? 1.15 : 1) * (1 + max(0, haste-hasteCap)*0.1) * (haste_plus ? 2 : 1) * (oil ? 1.2 : 1) * (smoothie ? 1.25 : 1))
 	
+	if !hasteCap
+		LiveSpeed(v, (haste ? " + Haste x" haste : "") (coconut_haste ? " + Coconut" : "") (bear ? bear = 24 ? " + Gummy" : " + Bear" : "") (haste_plus ? " + Haste+" : "") (oil ? " + Oil" : "") (smoothie ? " + Smoothie" : ""))
 	DllCall("QueryPerformanceCounter", "Int64*", &f := 0)
 	static looks := 0, spent := 0
 	if (looks < 500 && ++looks) {

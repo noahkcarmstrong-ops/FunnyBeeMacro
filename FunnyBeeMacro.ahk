@@ -32,7 +32,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Mouse.ahk
 #Include lib\Update.ahk
 
-global VERSION := "0.32"
+global VERSION := "0.33"
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Figure 8", "Sweep"]
 global GOALS := ["Until I press Stop", "Honey", "Minutes", "Bags"]
@@ -173,7 +173,7 @@ UpdateHud() {
         return
     }
     SetText(H.title, Quest.on && Quest.line != "" ? Quest.line : Stat.field)
-    SetText(H.boost, BoostText)
+    SetText(H.boost, Running && SpeedNow ? "Speed " Round(SpeedNow) BoostText : BoostText)
     SetText(H.status, Stat.status)
     width := Max(1, P(266 * Max(0, Stat.pct) / 100))
     if (width != H.width)
@@ -704,7 +704,7 @@ UpdateBoosts() {
     global BoostText, BoostTime
     if (A_TickCount - BoostTime < 3000)
         return
-    BoostTime := A_TickCount, line := "Speed " Round(DetectMovespeed(&a, &b) * SpeedFix), others := 0
+    BoostTime := A_TickCount, line := "", others := 0, DetectMovespeed(&a, &b)
     for x in ReadBoosts()
         if (x.name = "")
             others++
@@ -927,14 +927,12 @@ PlaceSprinklers(place) {                ; false only if this really isn't a fiel
     }
     return !RedMessage() || OnGrass()
 }
-; Mondo Chick is on Mountain Top for up to 15 minutes from the start of every hour. Fields where
+; Fields where
 ; you keep dying get a 10 minute break too.
-; The field to farm right now. It's always the one you picked, unless Mondo Chick is really standing on
-; it, or you died there twice in the last minutes.
+; The field to farm right now. It's always the one you picked, unless
+; you died there twice in the last minutes.
 FieldNow() {
     field := Quest.on ? Quest.field : S["Field"]
-    if (field = "Mountain Top" && A_TickCount < MondoUntil)
-        return SAFE_FIELD
     if (AvoidUntil.Has(field) && A_TickCount < AvoidUntil[field])
         return SAFE_FIELD
     return field
@@ -1360,7 +1358,9 @@ StartMacro(here1 := false) {             ; here1: start in the zone you're stand
         return (ShowMenu(), Tell(problem))
     if (problem := SetupQuest(here1))
         return (ShowMenu(), Tell(problem))
-    global SellNow := false, BoostText := ""
+    global SellNow := false, BoostText := "", SpeedNow := 0
+    if (SpeedTime && A_TickCount - SpeedTime > 120000)
+        DoubtSpeed("new start, maybe new gear")
     Running := true
     Stat.start := A_TickCount, Stat.bags := 0, Stat.tokens := 0, Stat.field := S["Field"], Stat.pct := PollenPct()
     HideMenu()
@@ -1452,13 +1452,14 @@ FarmTrip() {
     Stat.field := FieldNow()
     want := Quest.on ? Quest.field : S["Field"]
     if (Stat.field != want)
-        Tell(want = "Mountain Top" && A_TickCount < MondoUntil ? "Mondo Chick is on Mountain Top! I'll farm " Stat.field " until he's gone."
-            : "You died in " want " twice! I'll farm " Stat.field " for a few minutes, then go back.")
+        Tell("You died in " want " twice! I'll farm " Stat.field " for a few minutes, then go back.")
     if (Stat.field = Quest.field)
         Quest.until := 0
     Status("Running to " Stat.field)
-    if (!FollowRoute(Stat.field) || !Arrive(CameBy))
+    if (!FollowRoute(Stat.field) || !Arrive(CameBy)) {
+        DoubtSpeed("missed " Stat.field)
         return false
+    }
     UpdateBoosts()
     if !Farm()
         return false
@@ -1633,11 +1634,16 @@ Farm() {
     }
     loop {
         for spot in path {
+            if (Foes.Length && Risky(spot[1], spot[2]))     ; a mob is standing there, so farm the other side
+                spot := [-spot[1], -spot[2]]
             if !evading && !GetTokens(place) {
-                Status("Farming")
-                GoToSpot(spot[1], spot[2], place, true)
+                Status(Foes.Length && Foes[1].boss ? "Farming around the boss" : "Farming")
+                if (Foes.Length && Risky(spot[1], spot[2]))
+                    Steer(""), Wait(120), LookAround()
+                else
+                    GoToSpot(spot[1], spot[2], place, true)
             }
-            if (SprinklersDue && !Foes.Length && A_TickCount - FoeTime > 4000)
+            if (SprinklersDue && !Threats().Length && (Foes.Length ? Foes[1].boss && !Risky(0, -4.7) && !Risky(0, 4.7) && !Risky(4.7, 0) && !Risky(-4.7, 0) : A_TickCount - FoeTime > 4000))
                 PlaceSprinklers(place), HoldMouse()
             if (PromptBlue() > 20 && !OnGrass()) {    ; a prompt only shows outside the field
                 Steer(""), Wait(150)

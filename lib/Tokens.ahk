@@ -1,6 +1,6 @@
 ; Eyes for the field: finds tokens and measures how far the edges of the field are. The scans run as
 ; compiled C so a look takes a few milliseconds. The source is at the bottom of this file (gcc -O2, 64-bit).
-global ScanCode := 0, EdgeCode := 0
+global ScanCode := 0, EdgeCode := 0, TokenBrain := 0
 global Tilt := 20, Geo := Buffer(24, 0), Lens := {}
 LoadCode(text) {
     size := 0
@@ -11,46 +11,84 @@ LoadCode(text) {
     return code
 }
 LoadTokenCode() {
-    global ScanCode, EdgeCode
+    global ScanCode, EdgeCode, TokenBrain := LoadCode(FileRead(A_ScriptDir "\lib\tokens.txt"))   ; learned from real, labelled pictures
     text := ""
-    text .= "QVeJ0EmJz0FWQVVBVFVXVlNIgeyoAAAARImEJAABAACLvCQAAQAARYnIhf+NVwMPSdfB+gJFhcmJ1UGNUQNBD0nRwfoCideJVCQYjVUBRI1PAU"
-    text .= "QPr8pFhcl+TEiLjCQQAQAAR41Uyf9MjVkET40Uk0yJ00gpy4PjBHQWSIu8JBABAABMidnHBwAAAABNOdp0FscBAAAAAEiDwQjHQfwAAAAASTnK"
-    text .= "depNY8lMi6QkEAEAAESNLIUAAAAARTH2So08jQAAAAABwEiJfCQgQYP4Aw+OeAcAAIlUJBCJRCQwTIm8JPAAAABEiYQkCAEAAESJbCQcTYnlZi"
-    text .= "4PH4QAAAAAAESLZCQwMclFMdJFieMPHwBBg8IBg7wkAAEAAAMPjk4FAABIi7wk8AAAAEljw0UxyTHbRIkUJE2J70iNNIdIY8FEiVwkCE2NZIUA"
-    text .= "i0QkEAHBSGPBiUwkDEmNfIUA6Y4AAAAPH4AAAAAARI1YLUQ52Q+P+wAAAESNWBJEOdkPjs4BAABEjWoSRTHbRDnpfzqD+E4Phz4BAABEOcBBuw"
-    text .= "cAAABBD0/AOdAPT8JBKcJBg/oXfxZFMds9zQAAAEEPn8NBg8MCZg8fRAAAMcBFOd4PlMBIg8YQAcNDi0SMBAHYQolEjwRJg8EBRDnND46RAQAA"
-    text .= "i1YIidAPts4PttLB6BBBicpBicgPtsA5yEQPTdBBOdJED0zSgfnDAAAAD4dJ////RI1YEkQ52X4MRI1qEkUx20Q56X+Ug/hOD4f7AAAAQbsBAA"
-    text .= "AAQYP6Vw+Oe////0Q5wEEPT8A50A9PwkUx20EpwkGD+hhBD5zDQYPDB+lY////RI1qLUG7BQAAAEQ56Q+PRf///0SNWBJEOdkPjngDAABEjWoS"
-    text .= "RTHbQTnND4wo////g/hOdqhEOcB8FmvKZEG7BAAAAERr6DJEOekPjAj///9BuwEAAABBg/pXD474/v//g/hUdhZEjVoaRDnYfg1EjVr8RTnYD4"
-    text .= "1VAwAARDnAQbsHAAAAQQ9PwDnQD0/CQSnCQYP6Fw+Pvv7//0G7AwAAAD3NAAAAD4+t/v//PYoAAABBuwgAAAC4AgAAAEQPT9jplP7//w8fQABF"
-    text .= "a+hkRGvYRkU53Q+Od////+lX////ZpCD+E4Phs8CAAA5yA+NSf///0G7AQAAAEGD+lcPj2T////pUv7//2YuDx+EAAAAAABEixQkRItcJAhNif"
-    text .= "2LTCQMi0QkHEEBw0Q5VCQYD49u/f//SItEJCBBg8YBSQHFQYP+CQ+FSP3//4tUJBBEi4QkCAEAAEFryGRFaciEAwAASGPBSGnAwyLngUjB6CAB"
-    text .= "yMH5H8H4CynIicFJY8FIacDDIueBSMHoIEQByEHB+R/B+AtEKciJRCQ4iceLhCQAAQAAwegfA4QkAAEAANH499iJRCRYRInAwegfRAHARI0EjQ"
-    text .= "AAAADR+E1jwPfYSJhJAcA5+Q+NFAcAAMdEJAgAAAAAx0QkMAAAAABMiQQkTYnGQYnJQYnIiWwkDItsJDiJVCQ86coAAABp0FQGAAC+XwAAAEhj"
-    text .= "wonTSGnAH4XrUcH7H0jB+CUp2AWIEwAASGPYwfgfSGnbrYvbaEjB+ywpw0GJ3EGNWQGB+l/jFgB+c0i4z/dT46WbxCBID6/PSIu8JCgBAABI9+"
-    text .= "lIwfk/SMH6B0gp0UqNBClIacDoAwAASJlJ9/tIY1cQSInHSIuEJCgBAABIKddIY0AISIl8JChIOfh/H0iLhCQoAQAASGNADEg5+A+NlgEAAGYu"
-    text .= "Dx+EAAAAAABIgwQkBEGJ2TnrD4Q7AQAASIuEJCABAABBjVkBSGNIDExjWARMY1AQSIsEJEkPr8NIacDoAwAASJlJ9/pIjTQISIH+xwAAAH63SI"
-    text .= "uEJCABAABIY3gUSGnH6AMAAEiZSPf+SYnFSI2ASPT//0g9SHEAAHeNS40EkotcJAhIjQSASJlJ9/2JRCQcSYnChdsPhbP+//9p0BAOAAC+PgAA"
-    text .= "AEhjwonTSGnAH4XrUcH7H0jB+CUp2AWIEwAASGPYwfgfSGnbrYvbaEjB+ywpw0GJ3Omu/v//Dx9EAACD+E4Phob7//9EjVoaRDnYD455+///6c"
-    text .= "j8//8PH0QAAEG7AQAAAEGD+lcPj7P8///pi/v//w8fAEVr6GREa9hYRTndD4+a/P//a8gtQbsGAAAAQTnND47q+///6WD7//8PH4QAAAAAAItE"
-    text .= "JBABwekV/f//g3wkCAFEicGLVCQ8TYnwi2wkDHQUi0QkOMdEJAgBAAAAOcEPjLT9//+LRCQwSIHEqAAAAFteX11BXEFdQV5BX8NBD6/yx0QkEA"
-    text .= "IAAACNBPbB4AI9X+MWAH4rSGPQwfgfSGnSH4XrUUjB+iUpwo2CiBMAALpZF7fRSA+vwkjB6C1IiUQkEGmEJAABAACJAAAAQY1ZAUhjyMH4H0hp"
-    text .= "ydNNYhBIwfkoKcFphCQAAQAAigMAAEhj0MH4H0hp0tNNYhBIwfooKcKJVCRAOdEPjeT9//+LfCQQi0QkWEGNWQGJyot0JDxEKeJEiUQkXESNHI"
-    text .= "iNBDuJbCRoD6/GTIl0JGCJXCRsRI08EESJyCn4D6/GRI0UEEKNBA+LfCRATIlsJECJRCQ0ZpBEOeF4e0GNBAw5RCQMfnGLRCQQQTnBfGiLdCQY"
-    text .= "OXQkNH1eSIt0JEBJY8NID6/GSIu0JCABAABMY0YQSIu0JCgBAABIacDoAwAASJlJ9/hIYxZIOcJ/KkhjVgRIOcJ8IUgFgwMAAEg9BgcAAHdcSI"
-    text .= "tEJChIBYMDAABIPe4KAAB3SYPBAUGDwwRBg8cBQYPCATn5D4Vp////RItEJFyLbCRoTIt0JGCLXCRs6eL8//9Ii3wkIEGDxgFJAfxBg/4JD4Vo"
-    text .= "+P//6Vv7//+LRCQQQ41UJAFNY+9JY+pBjRwSTI1EJHCNdAABQY0EF0hj2w+v8kiLlCQQAQAASJhMjbQklAAAAEgpw0kpxUgpxUiNFIKJdCRISI"
-    text .= "t0JCBmDx+EAAAAAACLAisEmkmDwARCKwSqAwSqSAHyQYlA/E05xnXka0QkcGSLdCRIiUQkUInDa8YOOcMPjyr///9rhCSAAAAAZESLdCR4mff+"
-    text .= "icVrhCSEAAAAZJn3/kGJwGtEJHRkmff+icOLRCR8iUQkTGuEJIgAAABkmff+i1QkCEGJxYuEJJAAAACJRCRUhdJ0YIP9Qw+P5gAAAEGD+Cx/No"
-    text .= "P7JQ+Ov/7//0KNRC0Ag/gPD46x/v//Ro0EK0EB6EGD+E8PjqD+//9Bg+gZuwMAAADpsgAAAEEB2EGD+EUPjoX+//9Bg+gZuwIAAADplwAAAIP9"
-    text .= "Mw+PLQIAAEFrxmSZ9/6JRCRIa0QkTGSZ9/6JRCRMa0QkVGSZ9/6LVCRMQYnGi0QkSAHQRAHwQYP4FX4ZQQHAQQHYQYP4PX4Ng/pPfwi7AgAAAO"
-    text .= "tBkIP7HQ+OgQEAAEKNVC0Ag/oND45SAQAAQQHdRY1ELQBDjRQwg/pHD449AQAAuwMAAADrDQ8fRAAAi1wkCESNReeLRCRQmff+jRSFAAAAACnQ"
-    text .= "Qo0sgItEJDCFwA+OhAAAAItEJBxMi4QkGAEAAIlcJEgx9o0EwI0UhYgTAABIY8LB+h9IacCti9toSMH4LCnQRGvoGkRr8BZBiwCJy0GLUAQpwy"
-    text .= "nID0jDRInLKdNEKcqNBIAPSNMBwEQ56H0KjQSSAcBEOfB8T4tEJDCDxgFJg8AUOcZ1woN8JDBPi1wkSA+PPP3//4t0JDBIi5QkGAEAAI0EtkiY"
-    text .= "SI0EgokIRIlIBESJYAiJWAyJaBCNRgGJRCQw6Qv9//+NFLZMi4QkGAEAAItcJEhIY9JIjQSVEAAAAEkBwEE5KA+N5fz//0iLtCQYAQAAiQyWRI"
-    text .= "lMBvREiWQG+IlcBvxBiSjpxPz//8dEJDAAAAAA6Sf7//+D+zsPj4cAAABEjQQDQYP4Uw+OoPz//4P4Nn8s6Zb8//9EjQQDQYP4Uw+OiPz//4P4"
-    text .= "Ng+Of/z//4N8JEgXfwmD+wgPjm/8//9EAfOD+wgPjmP8//+DfCRMUQ+PWPz//0GNQPSDfCRIGLsFAAAARA9MwOlh/v//RYnouwEAAABBwegfRQ"
-    text .= "HoQdH4QQHo6Uf+//9Bidi7BAAAAOk6/v//"
+    text .= "QVdEicBBVoPAA0FVQVRVV1ZTSIHsyAQAAEWFwEEPScBIiYwkEAUAAEiLtCQwBQAAiZQkGAUAAMH4AkSJhCQgBQAAQYnGRInIRImMJCgFAACDwANFhclB"
+    text .= "jX4BQQ9JwYl8JFDB+AKJRCRgg8ABD6/HiceJhCSAAAAASJiNDD9Ii7wkMAUAAEiNFIUAAAAASMHgBEhjyUgDhCQwBQAASAHWSI08j0iJhCTYAAAAMcBI"
+    text .= "iXwkQEgB10iJdCQ4SIl8JEhBg/j9fDxIi7wkMAUAAMcEhwAAAABIi3wkOMcEhwAAAABIi3wkQMcEhwAAAABIi3wkSMcEhwAAAABIg8ABQTnGfcSDvCQo"
+    text .= "BQAAAw+OwAIAAEhjRCRQMe1FMdJIjQyFAAAAAEiLhCQwBQAASAHISIlEJBBIi0QkOEgByEiJRCQISItEJEBMjTwISItEJEhMjSwIi4QkGAUAAESNDIUA"
+    text .= "AAAARI0EAIt8JFBIY8VBg8IBAf1Ii3wkEIO8JCAFAAADxwcAAAAASIt8JAjHBwAAAABBxwcAAAAAQcdFAAAAAAAPjgwCAABIweACSWPQRIlUJFgx20iL"
+    text .= "tCQwBQAAiWwkZEUx20Ux5EiLvCQQBQAARIlMJGhIAcZEiUQkbEiJdCQwSIt0JDhIjTyXMdJIiUwkcEgBxkiJdCQoSIt0JEBIAcZIiXQkIEiLdCRISAHw"
+    text .= "MfZIiUQkGOnsAAAAjUESRDnID40VAQAAQYH5wwAAAA+HDwEAAEGDxAG9AQAAALgBAAAAQYH6zQAAAH8mRTnIRInIQQ9NwDnID0zBPc0AAAAPn8BBg/p9"
+    text .= "QQ+fwkUPttJEIdBBgfilAAAAD47tAAAAQYP5Xg+P4wAAAIP5Xg+WwUUxwA+2yUGJyUEJwUEBwwnoRAHOSIPHEEQJwAnISItMJDCD8AEBw4tEkQRIi0wk"
+    text .= "EEQB4IlEkQRIi0wkKItEkQRIi0wkCEQB2IlEkQRIi0wkIItEkQRIi0wkGAHYQYlElwSLRJEEAfBBiUSVBEiDwgFBOdYPjpUAAACLTwhBicgPtsUPtslB"
+    text .= "wegQQYnCQYnBRQ+2wEE5wEGNQBJFD07QQTnKRA9P0UQ5yA+M3/7//zHt6fr+//9BjUAtRDnID4w1DgAAQYPEAb0BAAAAQYH6zQAAAA+O5f7//7gBAAAA"
+    text .= "gfmvAAAAD44iDgAAQYP4cg+PGA4AAEGDwTJFMcBBOclBicFBD5zAMclFCcHp/v7//0SLVCRYi2wkZESLTCRoRItEJGxIi0wkcItEJGBIAUwkEEkBz0kB"
+    text .= "zUgBTCQIRQHIQTnCD4yU/f//i3wkYI0U/QAAAABIY8LB+h9IacAfhetRSMH4JSnQa9dcicFIY8LB+h9IacAfhetRSMH4JSnQQYnAOcEPjZENAACNBI0C"
+    text .= "AAAARIl0JGREi1wkUEUx7Uhj0IuEJCgFAABMi6QkMAUAAMHoHwOEJCgFAADR+PfYSJhIjSwCi0QkYEiJbCRYSItsJECJw0QpwImEJKAAAAApy0iLhCRA"
+    text .= "BQAAjXv/SGNIDExjUARMY0gQSItEJFhJD6/CSGnA6AMAAEiZSff5SI00CEiB/scAAAAPjkUBAABIi4QkQAUAAItAFESNgET9//+JRCQITWPASWnA6AMA"
+    text .= "AEiZSPf+SImEJJgAAABIicZILbgLAABIPUhxAAAPhwMBAABIuM/3U+Olm8QgSQ+vyEj36UiJyEiJ8UjB+D9IwfoHSCnQSAHwSGnA6AMAAEiZSff6SIuU"
+    text .= "JEgFAACJxityEIl0JGg5cggPj7gAAAA5cgwPjK8AAABLjQSJSI0EgEiZSPf5RGvAHomEJIQAAABBgfiXOgAAD44xEQAAa8gugfmnYQAAD44iEQAAQYHA"
+    text .= "iBMAAIHBiBMAAElj0EHB+B9IadKti9toSMH6LEQpwkGJwEHB4ARBgcCIEwAASWPwQcH4H0hp9q2L22hIwf4sRCnGQbhZF7fRSQ+vyEjB6S1Ei3QkYI17"
+    text .= "/0WJ90Ep30WJ+kEpykSJVCQIeA1GjQw5RTnxD4zfCwAASINEJFgEifs5vCSgAAAAD4Vp/v//i4QkKAUAAESLtCQoBQAAx4Qk9AAAAEYAAADHhCTUAAAA"
+    text .= "AAAAAIPoAYmEJNAAAABFhe0PjncLAABIi5Qk2AAAADHARTHSQbn/////SInRDx9EAABEiwJFOdB+BkWJwkGJwYPAAUiDwhBEOeh15kSJlCTsAAAARYXJ"
+    text .= "D4gxCwAAQo0EjQAAAABMi5wk2AAAAEUx0kiYSIPAAUiNFIUAAAAAQYscg0GLRBMIQYt0EwSJnCTgAAAAiYQk6AAAAGvAPom0JOQAAABMY8DB+B9NacAf"
+    text .= "hetRScH4JUEpwEi4S1mGONbFbTRNY8BND6/ASffoScH4P0jB+gtBidFFKcFFMcAPH0QAAItBBItRCCnYKfIPr8APr9IB0EQ5yH48RTnCdDOLEUKNBJUA"
+    text .= "AAAASJhBiRSDi3kESIPAAUiNFIUAAAAAQYk8g4tBCEGJRBMEi0EMQYlEEwhBg8IBQYPAAUiDwRBFOeh1oESJlCTwAAAAMdJMjawkQAEAAEyNpCRwAQAA"
+    text .= "Zg8fRAAAx4QkFAEAAAAAAABIY8JEi4QkFAEAAEiNDMUAAAAASCnBSAHJQYP4DX85Zg8fRAAASGOEJBQBAABIAcjHhIRQAgAAAAAAAIuEJBQBAACDwAGJ"
+    text .= "hCQUAQAAi4QkFAEAAIP4DX7NQcdElQAAAAAAQccElAAAAABIg8IBSIP6C3WCi4Qk4AAAALlD+f//RIuMJEABAABBuGMAAACLrCRwAQAAjQSFAgAAAIlE"
+    text .= "JBCLhCTkAAAAjRyFAgAAAIuEJOgAAACNPIUAAAAAi4QkTAEAAImEJMAAAACLhCR8AQAAiYQkxAAAAIuEJEgBAACJhCS0AAAAi4QkeAEAAImEJLgAAACL"
+    text .= "hCREAQAAiYQkrAAAAIuEJHQBAACJhCSkAAAAi4QkVAEAAIlEJFiLhCSEAQAAiUQkYIuEJFgBAACJRCQoi4QkiAEAAIlEJGSLhCRoAQAAiYQkkAAAAIuE"
+    text .= "JJgBAACJhCSgAAAAi4QkZAEAAImEJIQAAACLhCSUAQAAiWwkOImEJIwAAACLhCRgAQAARIlMJDCJRCR4i4QkkAEAAMaEJJQAAAAAiYQkgAAAAIuEJFwB"
+    text .= "AADGhCSIAAAAAIlEJGiLhCSMAQAAxkQkfACJRCRwi4QkIAUAAMZEJGwAg+gBxkQkSADGRCRQAMaEJMgAAAAAxoQksAAAAADGhCSoAAAAAMZEJEAAiUQk"
+    text .= "GImcJMwAAABEiYwk+AAAAImsJPwAAABEibQkKAUAAEyJrCQAAQAATImkJAgBAAAPH0QAAInKifiJjCS8AAAAQQ+28MHqH0G6Q/n//wHK0foPr8JBiddM"
+    text .= "Y+jB+B9Nae2JtfgUScH9LUEpxYuEJMwAAABBAcW4AAAAAEQPSOhED6/6idD32A9Iwj3zAQAAQQ+exD3bAAAAQA+exYH5Q/3//w+cRCQIgfm9AgAAD59E"
+    text .= "JCA9XQEAAA+ehCSYAAAARDusJCgFAABED02sJNAAAABFMdtED6+sJBgFAADptgAAAA8fRAAATGPKAUwkMEKDhIxQAgAAAYNEJDgBxkQkQAE9nwAAAEEP"
+    text .= "nsFFIOF0GUhj2gFMJFiDhJxoAwAAAYNEJGABRIhMJFA98wEAAEEPnsFBIOl0GUhj2gFMJCiDhJygAwAAAYNEJGQBRIhMJEg9XQEAAEQPtkwkCA+ewEEg"
+    text .= "wQ+EMQIAAEhj0gFMJGiDhJTYAwAAAYNEJHABRIhMJGxBg8MBQYHClgAAAEGD+xgPhCsEAABBD7bwRInQifmLXCQQwegfRAHQ0fgPr8hIY9HB+R9IadKJ"
+    text .= "tfgUSMH6LSnKuQAAAAAB2kiLnCQQBQAAD0jRO5QkIAUAAA9NVCQYRAHqSGPSixSTidEPtt4PttLB6RBBidlBidgPtsk52UQPTclBOdFED0zKgfvDAAAA"
+    text .= "dhiNWS1BOdh+EI1aLUE52A+PzAIAAA8fQACNWRJBOdh+DI1aEkE52A+PFAIAAEGD+TYPjvIBAABEOcFEicNFic4PTtk50w9P2kEp3kGD+V5/CkGD/icP"
+    text .= "jiYCAABBg/4ZD57DQYH5lQAAAH8IhNsPhVYCAABBgfnMAAAAfwiE2w+FbQIAAEGB+esAAAB/CITbD4X0AgAAQYP+Ew+OAgMAAIP5fQ+GqQEAAERryT5B"
+    text .= "a9hkRDnLD46YAQAAa9pkQTnZD46MAQAARDnBD40TBQAAQYH4lgAAAH4UgfqWAAAAfgyB+ZUAAAAPhuYEAABBg8AeRDnBD46xBAAAZg8fhAAAAAAAg8Ie"
+    text .= "OdEPn8JBD5/AD7bSR41EAAuNVBILDx+EAAAAAAAxyUWF23QHMck51g+VwUGJwYnDRA+vyEUB+ffbD0nDQYH5j34AAA+OjP3//0GB+T/6AQAPj5cAAABM"
+    text .= "Y8oBjCSsAAAAQoOEjIgCAAABg4QkpAAAAAHGhCSoAAAAAelx/f//Dx+AAAAAACJEJCB1QkGB+t/8//8PnMAihCSYAAAAD4R7CQAASGPSAYwkhAAAAIOE"
+    text .= "lEgEAAABg4QkjAAAAAGIhCSIAAAA6aX9//8PH0QAAEhj0gFMJHiDhJQQBAAAAYOEJIAAAAABiEQkfOmA/f//QYH5D3MEAA+PkwAAAExjygGMJLQAAABC"
+    text .= "g4SMwAIAAAGDhCS4AAAAAcaEJLAAAAAB6c38//8PHwBBuAIAAAC6AgAAAOno/v//Dx+EAAAAAABFMcAx0unW/v//Zg8fRAAAgfmWAAAAD46kAAAAQYP4"
+    text .= "Yw+PmgAAAIP6Yw+Hkf7//0G4CQAAALoJAAAA6aH+//+QQbgDAAAAugMAAADpkP7//0GB+f/oBwAPj7sAAABMY8oBjCTAAAAAQoOEjPgCAAABg4QkxAAA"
+    text .= "AAHGhCTIAAAAAekt/P//Dx8AQbgEAAAAugQAAADpSP7//w8fhAAAAAAAQbgBAAAAugEAAADpMP7//0G4BQAAALoFAAAA6SD+//+B+qUAAAAPjsH9//+B"
+    text .= "+YEAAAAPj7X9//9FjUgjRDnKD4+bAgAAQYH4lgAAAA+GdgIAAIH5lgAAAEUZwEH30EGDwAyB+ZYAAAAZ0vfSg8IM6cz9//8PH0AAQYH5D1wMAA+Pjfv/"
+    text .= "/0xjygGMJFABAABCg4SMMAMAAAGDhCSAAQAAAelt+///Dx8AQbgGAAAAugYAAADpiP3//w8fhAAAAAAAQbgHAAAAugcAAADpcP3//4uMJLwAAACBwZYA"
+    text .= "AACB+VMHAAAPhV/6//+AvCSUAAAAAIucJMwAAABEi4wk+AAAAIusJPwAAABEi7QkKAUAAEyLrCQAAQAATIukJAgBAAB0HIuEJKAAAACJhCSYAQAAi4Qk"
+    text .= "kAAAAImEJGgBAACAvCSIAAAAAHQci4QkjAAAAImEJJQBAACLhCSEAAAAiYQkZAEAAIB8JHwAdBmLhCSAAAAAiYQkkAEAAItEJHiJhCRgAQAAgHwkbAB0"
+    text .= "FotEJHCJhCSMAQAAi0QkaImEJFwBAACAfCRIAHQWi0QkZImEJIgBAACLRCQoiYQkWAEAAIB8JFAAdBaLRCRgiYQkhAEAAItEJFiJhCRUAQAAgLwkyAAA"
+    text .= "AAB0HIuEJMQAAACJhCR8AQAAi4QkwAAAAImEJEwBAACAvCSwAAAAAHQci4QkuAAAAImEJHgBAACLhCS0AAAAiYQkSAEAAIC8JKgAAAAAdByLhCSkAAAA"
+    text .= "iYQkdAEAAIuEJKwAAACJhCREAQAAgHwkQAAPRWwkOEyNvCR0AQAARA9FTCQwTI2cJFACAAAx9kyNlCSgAQAAQYnoDx+AAAAAADHJZg8fRAAAQYsUi4nQ"
+    text .= "weAIKdCZQff4QYgECkiDwQFIg/kOdeODxg5Jg8M4SYPCDoH+mgAAAA+EwQUAAEWLB0mDxwTruw8fAEG4CwAAALoLAAAA6Wj7//8PH4QAAAAAAEG4CgAA"
+    text .= "ALoKAAAA6VD7//9BuAwAAAC6DAAAAOlA+///QbgIAAAAuggAAADpMPv//41BLTHtRDnIQA+dxUEB7OnA8f//QYnBMclFMcDp9PD//8eEJNQAAAAAAAAA"
+    text .= "i4Qk1AAAAEiBxMgEAABbXl9dQVxBXUFeQV/DacCWAAAATGPAwfgfTWnArYvbaEnB+CxBKcCNRBIBRTn4RQ9Px0E52EWJwkSNRDYBRA9N1w+vwImEJIgA"
+    text .= "AACNBAmNWP+DwAEPr8BED6/DiUQkEItEJGREiYQkjAAAACnIjVj/iZwkkAAAADnZD42v8///i5wkIAUAAEUPr8uJvCTMAAAARImcJMgAAACNBFtEjQSD"
+    text .= "RIlMJCBFAdlJY8BBwfgfRIlMJDBBiclIacAfhetRSMH4JUQpwERrw12JRCRsSWPAQcH4H0hpwB+F61FIwfglRCnARY1HAYlEJHBCjQQCicNEifgp0EEP"
+    text .= "r9tBicaLRCQIRQ+v84PAAUEPr8OJhCSUAAAARCnYiUQkKEONRBIBiUQkeEONBAJBicCLhCQgBQAARQ+vw0SJRCR8RYn4RSnQRQ+vw0yLXCRIRIlEJAhE"
+    text .= "i4QkIAUAAEHB6B9EAcDR+PfYRI1EiAKNQgFEiUQkQESNBAMp00SJhCSoAAAARY0EBkEp1otUJDCJnCSwAAAAi1wkKI1BAQHCRIm0JLQAAABEjXYBAcOL"
+    text .= "RCQgRImEJKwAAABEibQkuAAAAEQB8ImUJLwAAACJnCTAAAAAiYQkxAAAAEKNBI0AAAAAOUQkbA+NxgIAADlEJHAPjrwCAABIi7wkmAAAAEhjRCRASA+v"
+    text .= "x0iLvCRABQAATGNHEEiLvCRIBQAASGnA6AMAAEiZSff4SGMXSDnCD49/AgAASGNXBEg5wg+McgIAAEgFgwMAAEg9BgcAAHcUi0QkaAWDAwAAPV4JAAAP"
+    text .= "hlACAACLvCSsAAAAi4QkqAAAAEKNFA9EAciLvCSwAAAASGPSSJiLRIUAK0SVAEKNFA+LvCS0AAAASGPSK0SVAEKNFA9IY9IDRJUAacDoAwAAmfe8JIgA"
+    text .= "AABBicCLhCS8AAAARo00CIuEJMAAAABNY/ZCjRwIi0QkMEhj2ynIRAHISGPQi0QkKEiJVCQYKchEAchIY/hDiwS0QSsEnEErBJRBAwS8acDoAwAAmfd8"
+    text .= "JBBIi1QkOIlEJFBCiwSyKwSaSInTSItUJBgrBJMDBLtpwOgDAACLfCRQmfd8JBBEjTQHi4QkxAAAAIu8JJQAAACLnCS4AAAARAHIjRQfSJgp90QByotE"
+    text .= "hQBIY9IrRJUAi1QkICnyRAHKSGPSK0SVAIn6RAHKSGPSA0SVAGnA6AMAAJn3vCSMAAAAjVjORDnDQQ9M2EGD/mMPj0oBAABBgfjIAAAAD449AQAAuNAC"
+    text .= "AABEKfA5ww9M2It8JGREicpHjQQKuAAAAABEKdIPSNBEOcdDjUQKAQ9Ox4t8JHhBicBBKdBED6/Hi3wkfESNNAdEiUQkGESLRCQITWP2RAHATGPAjQQX"
+    text .= "SGP4i0QkCEiJfCRQAcJDiwSzQysEg0hj+kiLVCRQQSsEk0EDBLtrwGSZ93wkGEiLVCRQiYQkpAAAAEOLBLRDKwSEQSsElEEDBLyLvCSkAAAAa8Bkmfd8"
+    text .= "JBiD/xF+RIP4Cn4/AceD/zR+OEQ5rCSAAAAAfi5Ii7wk2AAAAEKNBK0AAAAAQYPFAUiYSI0Eh4u8JIQAAACJGESJSAREiXgIiXgMi4QkkAAAAEGDwQGD"
+    text .= "RCRABEE5wQ+FD/3//0SLnCTIAAAAi7wkzAAAAOlZ7///vgEAAAC6AgAAALkDAAAA6R3v//+B+2wCAAB+t+nD/v//QYH6IQMAAA+fwCKEJJgAAAAPhDn0"
+    text .= "//9IY9IBjCSQAAAAg4SUgAQAAAGDhCSgAAAAAYiEJJQAAADpE/T//zHJTI2EJDoCAADrEA8fgAAAAABFi0yNAEGLLIxEicjB4AhEKciZ9/1BiAQISIPB"
+    text .= "AUiD+Qt13YuEJFgFAACFwA+FEwEAAMeEJBwBAAAAAAAAi4QkHAEAAIP4Bn8wSGOEJBwBAADHhIQgAQAAAAAAAIuEJBwBAACDwAGJhCQcAQAAi4QkHAEA"
+    text .= "AIP4Bn7QSIuEJFAFAABFMcBED7cQRA+3WAJIjUgERYXSdHQPtlECRA+3CUiNQQKA+v91IeszDx+AAAAAAA+3QAKNBECNRAACSJhIAcgPthCA+v90FA+2"
+    text .= "vBSgAQAAQDh4AXPaD7dABOvYD7ZQAQGUJCABAABBg8ABD7ZQAg+2QAMBhJQgAQAAQ41ESQFImEiNDEFFOcJ1jGuEJCABAABkRInRweEIRCnRmff5QYnB"
+    text .= "QTnDD47JAAAAg6wk9AAAAAEPhHT5//9Ei6wk8AAAAOnn7f//x4QkGAEAAAAAAACLhCQYAQAAaYwk1AAAAKUAAABMi4QkYAUAAD2kAAAAfz5IY5QkGAEA"
+    text .= "AIuEJBgBAAAPtpQUoAEAAAHISJhBiBQAi4QkGAEAAIPAAYmEJBgBAACLhCQYAQAAPaQAAAB+wou0JNQAAABIi4wkOAUAAI0EtkiYSI0EgYtMJBCJeAiL"
+    text .= "vCTsAAAAiQiJWATHQAwAAAAAiXgQjUYBiYQk1AAAAOk3////uAIAAAC6AQAAAEyNhCQgAQAASGPKi7yMIAEAAEE5PIAPT9BIg8ABSIP4B3Xli7wk1AAA"
+    text .= "AIP/Tw+P+v7//0iLtCQ4BQAAjQS/SJhIjQSGi7Qk4AAAAIlQDIkwi7Qk5AAAAESJSBCJcASLtCToAAAAjQz2RI0EjYgTAABJY8hBwfgfSGnJrYvbaEjB"
+    text .= "+SxEKcGJSAiNRwGJhCTUAAAA6Zb+//8="
     ScanCode := LoadCode(text), text := ""
     text .= "QVdEichBVkFVQVRVV4nXVlNBjVgDSIHs6AAAAEWFwEEPSdiDwANIiYwkMAEAAEyLrCRQAQAARImEJEABAABMi7wkYAEAAMH7AkWFyUSJjCRIAQAAQQ9J"
     text .= "wcH4AkGJxo1DAYlEJBxJY8FIiUQkSEGD+P18T4naQcdFAAAAAAC4AQAAAIPiAYP7AXw4hdJ0GkHHRIUAAAAAALgCAAAAg/sCfCEPH4AAAAAAQcdEhQAA"
@@ -131,7 +169,7 @@ LookAround() {
         for v in [-Here.wide - PosX + 0.6, Here.wide - PosX - 0.6, -Here.long - PosY + 0.6, Here.long - PosY - 0.6, Lens.back]
             NumPut("int", Round(v * 1000), lim, (A_Index - 1) * 4)
         n := DllCall(ScanCode, "ptr", scan0, "int", stride // 4, "int", windowWidth, "int", windowHeight
-            , "ptr", work, "ptr", found, "ptr", Geo, "ptr", lim, "int")
+            , "ptr", work, "ptr", found, "ptr", Geo, "ptr", lim, "ptr", TokenBrain, "int", 0, "ptr", 0, "int")
         loop n {
             o := (A_Index - 1) * 20, x := NumGet(found, o, "int") * 4, y := NumGet(found, o + 4, "int") * 4
             if (!SawThrough && S["HudCorner"] = "Bottom left" && x < 330 && y > windowHeight - 160)     ; that's our own card
@@ -178,9 +216,9 @@ FindGrass(work, row) {
     }
 }
 ; ---------------------------------------------------------------- the token brain
-; What each kind is worth. Tabby Love is permanent, so it always wins. Kinds are told apart by color.
-global KINDS := ["Honey", "Focus", "Tabby", "Bomb", "Haste"]
-global WORTH := Map("Honey", 1.2, "Focus", 2.2, "Tabby", 6, "Bomb", 2, "Haste", 2)
+; What each kind is worth. Tabby Love is permanent, so it always wins. Kinds come from the token brain.
+global KINDS := ["Honey", "Focus", "Tabby", "Bomb", "Haste", "Ability"]
+global WORTH := Map("Honey", 1.2, "Focus", 2.2, "Tabby", 6, "Bomb", 2, "Haste", 2, "Ability", 2)
 global Tracks := [], Lives := Map(), Target := 0
 ; How long a kind stays on the ground, in seconds. Starts as a guess and learns from watching.
 LifeOf(kind) {
@@ -196,7 +234,7 @@ Remember(list) {
     for t1 in Tracks
         t1.here := false
     for spot in list {
-        best := 0, near := 1.1
+        best := 0, near := 0.9
         for t1 in Tracks {
             d := Sqrt((t1.x - spot.x) ** 2 + (t1.y - spot.y) ** 2)
             if (d < near && !t1.here)
@@ -257,7 +295,7 @@ BestToken(place) {
         for t2 in Tracks
             if (t2 != t1 && t2.hits >= 2 && !t2.tries && Abs(t2.x - t1.x) + Abs(t2.y - t1.y) < 4)
                 gain += WORTH[t2.kind] * 0.3
-        score := gain / (time + 0.35) * (t1 = Target ? 1.5 : 1)    ; don't keep changing its mind
+        score := gain / (time + 0.35) * (t1 = Target ? 2 : 1)    ; don't keep changing its mind
         if (score > bestScore)
             best := t1, bestScore := score
     }
@@ -370,40 +408,55 @@ __attribute__((ms_abi,section(".text.b"))) int edges(const unsigned *px,int pitc
     out[d*3]=n?list[n/2]:0;out[d*3+1]=n;out[d*3+2]=n?list[(n*3)/4<n?(n*3)/4:n-1]-list[n/4]:0;
   }
   return 0;}
-#define SUM(c,x0,y0,x1,y1) ((c)[(y1)*S+(x1)]-(c)[(y0)*S+(x1)]-(c)[(y1)*S+(x0)]+(c)[(y0)*S+(x0)])
-(* classes per cell: 0 grass 1 dark 2 neutral-mid gray 3 white 4 gold 5 lime 6 orange-brown 7 other *)
-(* 0 grass 1 dark 2 light gray 3 white 4 gold 5 lime 6 brown/orange 7 other 8 mid gray *)
-static inline __attribute__((always_inline)) int cls(unsigned c){int R=c>>16&255,G=c>>8&255,B=c&255,mx=R>G?R:G,mn=R<G?R:G;if(B>mx)mx=B;if(B<mn)mn=B;
- if(G>195&&G>R+45&&G>B+45)return 5;
- if(G>R+18&&G>B+18)return 0;
- if(R>78&&G*100>R*70&&G<=R&&B*100<R*50&&R>=G)return 4;
- if(mx<88)return 1;
- if(R>84&&R>B+26&&G>=B-4&&G*100<=R*88&&G*100>R*45)return 6;
- if(mx-mn<24)return mn>205?3:mn>138?2:8;
- return 7;}
-(* Tokens: discs that cover the grass between flowers. out: x,y,radius (in 4 px cells),kind,score. c: work buffer. *)
-__attribute__((ms_abi,section(".text.c"))) int det(const unsigned*px,int pitch,int W,int H,int*c,int*out,const int*g,const int*lim){
- const int K=36,greenmax=14;
- int w=W/4,h=H/4,S=w+1,n=0;
- for(int i=0;i<9*(h+1)*S;i++)c[i]=0;
- for(int k=0;k<9;k++){int*q=c+k*(h+1)*S;for(int y=0;y<h;y++){int row=0;for(int x=0;x<w;x++){row+=cls(px[(y*4+2)*pitch+x*4+2])==k;q[(y+1)*S+x+1]=q[y*S+x+1]+row;}}}
- int P=(h+1)*S;
- for(int pass=0;pass<2;pass++)
- for(int y=100*H/4036;y<900*H/4036;y++){
-  long long den=g[3]+(y*4-H/2)*1000LL*g[1]/g[4];if(den<200)continue;long long z=g[5]*1000LL/den;if(z>32000||z<3000)continue;
-  int t=g[4]*25LL/z; (* cells per tile, x100 *) int rx=(t*(pass?K*45:K*100)/100+5000)/10000,ry=(t*K*(pass?95:62)/100+5000)/10000;if(rx<2)continue; long long ah=(z-(long long)g[5]*g[3]/1000)*1000/g[1]-lim[4]; if(ah<lim[2]||ah>lim[3])continue;if(ry<2)ry=2;
-  for(int x=W*137/4000;x<W*906/4000;x++){ if(x-rx<0||x+rx+1>w||y-ry<0||y+ry+1>h)continue; {long long sd=(x*4-W/2)*z*1000/g[4];if(sd<lim[0]||sd>lim[1])continue;if(sd>-900&&sd<900&&ah>-900&&ah<1900)continue;}
-   int a=(2*rx+1)*(2*ry+1),v[9];for(int k=0;k<9;k++)v[k]=SUM(c+k*P,x-rx,y-ry,x+rx+1,y+ry+1);
-   if(v[0]*100>greenmax*a)continue;
-   int gold=v[4]*100/a,lime=v[5]*100/a,dark=v[1]*100/a,lg=v[2]*100/a,white=v[3]*100/a,org=v[6]*100/a,mg=v[8]*100/a,kind=0,sc=0,neu=lg+white+mg;
-   if(pass){if(gold>=68)kind=1,sc=gold-25;else if(lime>=45&&lime+dark>=70)kind=2,sc=lime+dark-25;else if(dark>=38&&org+gold>=16&&dark+org+gold>=80)kind=3,sc=dark+org+gold-25;}
-   else if(gold>=52)kind=1,sc=gold+org/2; else if(lime>=22&&lime+neu+dark>=62&&white<80)kind=2,sc=lime+neu+dark;
-   else if(dark>=30&&org+gold>=14&&dark+org+gold+mg>=72)kind=3,sc=dark+org+gold; else if(dark>=60)kind=4,sc=dark;
-   else if(neu+dark>=84&&neu>=55&&(lg>=24||dark>=9)&&mg+dark>=9&&white<82)kind=5,sc=neu+dark-(lg<24?12:0);
-   if(!kind)continue; sc=sc*4-v[0]*100/a*3;
-   int i,hit=-1;for(i=0;i<n;i++){int dx=out[i*5]-x,dy=out[i*5+1]-y;if(dx<0)dx=-dx;if(dy<0)dy=-dy;int R0=(t*K+5000)/10000;if(dx*10<26*R0&&dy*10<22*R0){hit=i;break;}}
-   if(hit>=0){if(sc>out[hit*5+4]){out[hit*5]=x;out[hit*5+1]=y;out[hit*5+2]=rx;out[hit*5+3]=kind;out[hit*5+4]=sc;}}
-   else if(n<80){int*o=out+5*n++;o[0]=x;o[1]=y;o[2]=rx;o[3]=kind;o[4]=sc;}
-  }}
+(* The token eyes. 1: find things that stand out from the flowers. 2: look at the colors in rings around the middle of
+   each one. 3: a small forest of decision trees, trained on real labelled pictures, says if it's a token and which kind.
+   out: x, y, radius (in 4 px cells), kind, score. c: work buffer, 9 x cells ints. mode 1 (training): out features only. *)
+typedef unsigned char u8; typedef unsigned short u16; typedef long long ll;
+#define S1(Q,x0,y0,x1,y1) ((Q)[(y1)*S+(x1)]-(Q)[(y0)*S+(x1)]-(Q)[(y1)*S+(x0)]+(Q)[(y0)*S+(x0)])
+static inline __attribute__((always_inline)) int cl(unsigned c){int r=c>>16&255,g=c>>8&255,b=c&255,mx=r>g?r:g,mn=r<g?r:g,s;if(b>mx)mx=b;if(b<mn)mn=b;s=mx-mn;
+ if(g>195&&g>r+45&&g>b+45)return 1; if(g>r+18&&g>b+18)return 0; if(mx<55)return 2; if(mx<95&&s<40)return 3;
+ if(s<26&&mx<150)return 4; if(s<26&&mx<205)return 5; if(s<26&&mx<236)return 6; if(s<20)return 7;
+ if(r>125&&g*100>r*62&&b*100<r*62&&r>=g)return 8; if(r>150&&g<100&&b<100)return 9; if(b>165&&r<130&&b>g+35)return 10;
+ if(g>150&&b>150&&r<150)return 12; if(r>g+30&&r>b+30)return 13; return 11;}
+__attribute__((ms_abi,section(".text.t"))) int tok(const unsigned*px,int pitch,int W,int H,int*c,int*out,const int*g,const int*lim,const u8*model,int mode,u8*fout){
+ int w=W/4,h=H/4,S=w+1,P=(h+1)*S,n=0,m=0; int*I=c,*J=c+P,*O=c+2*P,*Fl=c+3*P; int*L=c+4*P; int cap=(4*P)/4; (* list: score,x,y,t *)
+ for(int x=0;x<=w;x++){I[x]=0;J[x]=0;O[x]=0;Fl[x]=0;}
+ for(int y=0;y<h;y++){int a=0,b=0,d=0,e=0;int q=(y+1)*S;I[q]=0;J[q]=0;O[q]=0;Fl[q]=0;
+  for(int x=0;x<w;x++){unsigned v=px[(y*4+2)*pitch+x*4+2];int R=v>>16&255,G=v>>8&255,B=v&255,mx=R>G?R:G,mn=R<G?R:G;if(B>mx)mx=B;if(B<mn)mn=B;
+   int grass=G>R+18&&G>B+18&&!(G>195&&G>R+45&&G>B+45),white=mn>205&&mx-mn<40,pale=mx>205&&mn>125&&!white,red=R>165&&G<95&&B<95,blue=B>175&&R<115&&B>G+50;
+   a+=grass;b+=white||pale;d+=!(grass||white||pale||red||blue);e+=red||blue||pale||white;
+   I[q+x+1]=I[q-S+x+1]+a;J[q+x+1]=J[q-S+x+1]+b;O[q+x+1]=O[q-S+x+1]+d;Fl[q+x+1]=Fl[q-S+x+1]+e;}}
+ for(int y=h*8/100;y<h*92/100;y++){
+  ll den=g[3]+(y*4+2-H/2)*1000LL*g[1]/g[4];if(den<200)continue;ll z=(g[5]-700)*1000LL/den;if(z>32000||z<3000)continue;
+  int t=g[4]*25LL/z; (* cells per tile, x100 *) int ah=(z-(ll)(g[5]-700)*g[3]/1000)*1000/g[1]-lim[4]; if(ah<lim[2]||ah>lim[3])continue;
+  int r=(30*t+5000)/10000,nn=(16*t+5000)/10000,b=(46*t+5000)/10000,q=150*t/10000; if(r<2)r=2;if(nn<1)nn=1;if(b<3)b=3;
+  if(y-b<0||y+b+1>h)continue; if(q>y)q=y;if(q>h-y-1)q=h-y-1;
+  int a1=(2*r+1)*(2*r+1),a2=(2*nn+1)*(2*b-1),a3=(2*b+1)*(2*b+1);
+  for(int x=b;x<w-b-1;x++){ if(x*4<=W*13/100||x*4>=W*93/100)continue;
+   ll sd=(x*4+2-W/2)*z*1000/g[4];if(sd<lim[0]||sd>lim[1])continue;if(sd>-900&&sd<900&&ah>-900&&ah<1500)continue;
+   int d1=S1(O,x-r,y-r,x+r+1,y+r+1)*1000/a1,d2=S1(O,x-nn,y-b+1,x+nn+1,y+b)*1000/a2-50,gr=S1(I,x-b,y-b,x+b+1,y+b+1)*1000/a3+S1(J,x-b,y-b,x+b+1,y+b+1)*1000/a3;
+   int sc=d1>d2?d1:d2; if(gr<100&&d1>200&&sc<720-gr)sc=720-gr; if(sc<=620)continue;
+   int xl=x-q<0?0:x-q,xr=x+q+1>w?w:x+q+1,ar=(2*q+1)*(xr-xl),f=S1(Fl,xl,y-q,xr,y+q+1)*100/ar,i=S1(I,xl,y-q,xr,y+q+1)*100/ar;
+   if(f<=17||i<=10||f+i<=52)continue; if(m<cap){int*o=L+4*m++;o[0]=sc;o[1]=x;o[2]=y;o[3]=t;}}}
+ for(int k=0;k<70;k++){int best=-1,bs=0;for(int i=0;i<m;i++)if(L[i*4]>bs)bs=L[i*4],best=i;if(best<0)break;
+  int X=L[best*4+1],Y=L[best*4+2],t=L[best*4+3];int rr=(62*t/100)*(ll)(62*t/100)/10000;int j=0;
+  for(int i=0;i<m;i++){int dx=L[i*4+1]-X,dy=L[i*4+2]-Y;if(dx*dx+dy*dy>rr){if(j!=i){L[j*4]=L[i*4];L[j*4+1]=L[i*4+1];L[j*4+2]=L[i*4+2];L[j*4+3]=L[i*4+3];}j++;}}m=j;
+  (* colors in 11 areas around it *)
+  int cnt[11][14],eg[11],ar[11];for(int i=0;i<11;i++){for(volatile int j2=0;j2<14;j2++)cnt[i][j2]=0;eg[i]=0;ar[i]=0;}
+  int cx=X*4+2,cy=Y*4+2,T=t*4;u8 prev=99;
+  for(int v=0;v<24;v++)for(int u=0;u<24;u++){int U=(2*u-23)*75/2,V=(2*v-23)*75/2; (* thousandths of a tile *) int xx=cx+U*T/100000,yy=cy+V*T/100000;
+   if(xx<0)xx=0;if(xx>=W)xx=W-1;if(yy<0)yy=0;if(yy>=H)yy=H-1;int k2=cl(px[yy*pitch+xx]),ed=u&&k2!=prev;prev=k2;
+   int d=U*U+V*V,au=U<0?-U:U,av=V<0?-V:V;
+   #define PUT(i) {cnt[i][k2]++;eg[i]+=ed;ar[i]++;}
+   if(d<32400)PUT(0) else if(d<129600)PUT(1) else if(d<291600)PUT(2) else if(d<518400)PUT(3) else if(d<810000)PUT(4)
+   if(au<160&&av<500)PUT(5) if(au<500&&av<220)PUT(6) if(V<-350&&au<350)PUT(7) if(V>350&&au<350)PUT(8) if(U<-400&&av<350)PUT(9) if(U>400&&av<350)PUT(10)}
+  u8 F[168];int p=0;for(int i=0;i<11;i++)for(int j2=0;j2<14;j2++)F[p++]=cnt[i][j2]*255/ar[i];for(int i=0;i<11;i++)F[p++]=eg[i]*255/ar[i];
+  if(mode){for(volatile int i=0;i<165;i++)fout[n*165+i]=F[i];int*o=out+5*n++;o[0]=cx;o[1]=cy;o[2]=T;o[3]=0;o[4]=bs;continue;}
+  (* model: u16 trees, then for every tree u16 nodes and its nodes: feature, limit, left, right. A leaf has feature 255 *)
+  int sum[7];for(volatile int i=0;i<7;i++)sum[i]=0;const u16*M=(const u16*)model;int nt=M[0],thr=M[1];const u16*Q=M+2;
+  for(int a=0;a<nt;a++){int cntn=Q[0];const u8*N=(const u8*)(Q+1);int i=0;for(;;){const u8*e=N+i*6;if(e[0]==255){sum[0]+=e[1];sum[e[2]]+=e[3];break;}i=F[e[0]]<=e[1]?*(const u16*)(e+2):*(const u16*)(e+4);}Q+=1+cntn*3;}
+  int score=sum[0]*100/(nt*255); if(score<thr)continue; int kind=1;for(int i=2;i<7;i++)if(sum[i]>sum[kind])kind=i;
+  if(n<80){int*o=out+5*n++;o[0]=X;o[1]=Y;o[2]=(36*t+5000)/10000;o[3]=kind;o[4]=score;}
+ }
  return n;}
 */
