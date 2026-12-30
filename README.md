@@ -1,0 +1,60 @@
+<p align="center"><img src="pictures/banner.png" alt="Funny Bee Macro. Farms Bee Swarm Simulator for you."></p>
+
+<p align="center"><a href="https://github.com/noahkcarmstrong-ops/FunnyBeeMacro/releases/latest/download/Install-Funny-Bee-Macro.bat"><img src="pictures/download.png" width="360" alt="Download"></a></p>
+
+<p align="center"><b>Windows 10 and 11. Free. Updates itself.</b></p>
+
+## How to get it
+
+1. Click the green button.
+2. Double-click the file you downloaded.
+3. If Windows warns you, click **More info**, then **Run anyway**.
+
+The macro opens by itself, and there's a shortcut on your desktop for next time.
+
+## First time only
+
+Open Bee Swarm Simulator, point at the **empty gray part** of the Pollen bar and press **F7**.
+
+<table>
+<tr>
+<td><img src="pictures/menu.png" width="300" alt="The menu"></td>
+<td>
+
+### Keys
+
+**F1** Start farming the field you picked<br>
+**F2** Farm the zone you're standing in<br>
+**F3** Stop<br>
+**F4** Show or hide the menu
+
+### What it does
+
+- Flies to the field and farms it
+- Picks up tokens
+- Runs from mobs and keeps an eye on your health
+- Walks home, sells and goes again
+- Works on pollen and mob quests
+- Stops at a honey goal, like 150 million
+
+</td>
+</tr>
+</table>
+
+## Good to know
+
+- It only looks at your screen and presses keys. It never touches Roblox itself.
+- Macros can be against a game's rules, so use it at your own risk.
+- It isn't made by or connected to Onett or Roblox.
+
+<details>
+<summary>Remove it</summary>
+
+Delete the desktop shortcut. Then press Windows + R, type `%LOCALAPPDATA%` and delete the folder **FunnyBeeMacro**.
+</details>
+
+<details>
+<summary>Credits and license</summary>
+
+Free software under the [GNU GPL v3](LICENSE.md). Uses routes, images and Haste detection from [Natro Macro](https://github.com/NatroTeam/NatroMacro) by the Natro Team (GPL v3), and [OCR](https://github.com/Descolada/OCR) by Descolada (MIT). Runs on [AutoHotkey](https://www.autohotkey.com).
+</details>

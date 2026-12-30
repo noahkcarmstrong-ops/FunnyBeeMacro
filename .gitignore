@@ -1,0 +1,6 @@
+settings.ini
+views.ini
+!lib/views.ini
+logs/
+update/
+app/

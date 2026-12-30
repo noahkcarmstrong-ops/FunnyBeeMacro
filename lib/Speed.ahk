@@ -1,0 +1,146 @@
+; Your real movespeed, read from the game's own System page (the cog). Boots, amulets, Hasty Bee:
+; whatever you wear is already in that number. It's only read while no speed boost is on, because
+; boosts like Haste and bear form get added on top afterwards. The field edges check it all the time.
+global SpeedTime := 0, SpeedTries := 0  ; when it was last read, and how often that failed
+
+CheckSpeed() {                          ; called at the hive, before running somewhere
+    global SpeedTime, SpeedTries, ViewKnown
+    if ((SpeedTime && A_TickCount - SpeedTime < 1200000) || SpeedTries >= 3 || SpeedBoosted())
+        return
+    Status("Reading your movespeed")
+    list := SeesQuests()
+    MenuTab(252)
+    v := 0, before := "", votes := Map(), about := ""
+    MouseMove 150, windowHeight // 2, 0
+    loop 8                              ; start at the top of the page
+        Click("WheelUp 5"), Wait(30)
+    Wait(250)
+    loop 24 {
+        UpdateWindow()
+        bmp := Grab(windowX "|" windowY "|" Min(windowWidth, 420) "|" windowHeight)
+        reads := []
+        for mode in [85, 0, 100] {      ; two looks have to agree
+            lines := PageText(bmp, mode)
+            if (n := FindSpeed(lines)) {
+                key := Format("{:.2f}", n), votes[key] := votes.Get(key, 0) + 1
+                if (votes[key] >= 2)    ; also counts when the second look is one scroll further
+                    v := n
+                reads.Push(n)
+            }
+            for l in lines
+                if (l.text ~= "i)sp[ec]{2}d")
+                    about .= l.text "|"
+            if (A_Index = 1) {
+                page := ""
+                for l in lines
+                    page .= l.text "|"
+            }
+            if (v || (A_Index = 2 && !reads.Length))
+                break
+        }
+        if (v || page ~= "i)sp[ec]{2}d")
+            Gdip_SaveBitmapToFile(bmp, A_ScriptDir "\logs\speed-page.jpg")
+        Gdip_DisposeImage(bmp)
+        if (v || page = before)         ; found it, or this is the bottom
+            break
+        before := page
+        MouseMove 150, windowHeight // 2, 0
+        Click "WheelDown 1"             ; small steps, so nothing gets skipped
+        Wait(180)
+    }
+    MenuTab(252)                        ; close it again
+    if (list && !SeesQuests())
+        MenuTab(84)                     ; and put your quest list back
+    if SpeedBoosted()                   ; a boost started while reading, so don't trust it
+        return
+    if !v {
+        SpeedTries++
+        Log("Couldn't find the movespeed on the System page. Using " S["Speed"] " (saw: " SubStr(about, 1, 300) ")")
+        return
+    }
+    if (v != S["Speed"])
+        Log("Movespeed changed from " S["Speed"] " to " Format("{:g}", v))
+    Log("Movespeed from the game: " Format("{:g}", v))
+    S["Speed"] := Format("{:g}", v), SpeedTime := A_TickCount, SpeedTries := 0
+    SaveSettings(), SetSpeed()
+}
+SpeedBoosted() {
+    now := DetectMovespeed(&a, &b)
+    return now > base_movespeed * (hasty_guard ? 1.1 : 1) * (gifted_hasty ? 1.15 : 1) * 1.01
+}
+MenuTab(x) {
+    UpdateWindow()
+    MouseMove x, offsetY + 120, 0
+    Wait(60)
+    Click
+    Wait(150)
+    MouseMove 440, offsetY + 100, 0
+    Wait(650)
+}
+SeesQuests() => HasTasks(ReadQuests())
+PageText(bmp, mode) {
+    y0 := offsetY + 145, w := 330, h2 := Min(760, windowHeight - 60 - y0)
+    big := Gdip_CreateBitmap(w * 3, h2 * 3), gfx := Gdip_GraphicsFromImage(big)
+    Gdip_SetInterpolationMode(gfx, 7)
+    Gdip_DrawImage(gfx, bmp, 0, 0, w * 3, h2 * 3, 0, y0, w, h2)
+    Gdip_DeleteGraphics(gfx)
+    lines := []
+    try lines := OcrLines(big, mode)
+    catch Error as e
+        Log("Couldn't read text: " e.Message)
+    Gdip_DisposeImage(big)
+    return lines
+}
+; Finds "Movespeed 28.6" in text lines, also when the number ended up in its own piece.
+FindSpeed(lines) {
+    for l in lines {
+        if (!(l.text ~= "i)(m?ove|walk)\s*-?\s*sp[ec]{2}d") || l.text ~= "i)\bbees?\b")
+            continue
+        if (n := SpeedNumber(RegExReplace(l.text, "i)^.*sp[ec]{2}d")))
+            return n
+        for o in lines
+            if (o != l && o.x > l.x && Abs(o.y - l.y) < 24 && (n := SpeedNumber(o.text)))
+                return n
+    }
+    return 0
+}
+SpeedNumber(text) {
+    text := RegExReplace(StrReplace(text, ",", "."), "(\d)\s*\.\s*(\d)", "$1.$2")
+    if (InStr(text, "%") || !RegExMatch(text, "\d+(\.\d+)?", &m))
+        return 0
+    n := Number(m[0])
+    return n >= 14 && n <= 80 ? n : 0
+}
+; If the page can't be read, learn it from how fast the field really goes by.
+LearnSpeed() {
+    global SpeedFix
+    if (SpeedTime || FixCount < 8 || Abs(SpeedFix - 1) < 0.04 || SpeedBoosted())
+        return
+    S["Speed"] := Format("{:.1f}", S["Speed"] * (1 + (SpeedFix - 1) / 2)), SpeedFix := 1 + (SpeedFix - 1) / 2
+    Log("Learned movespeed: " S["Speed"])
+    SaveSettings(), SetSpeed()
+}
+; Turning into a bear changes your speed in the middle of a run. The macro keeps one correction for normal
+; and one for bear form, both learned from how fast the field really goes by, and swaps them at once.
+global OnBear := 0, BearNew := 0, SpeedFixes := Map(0, 1, 1, 1)
+BearForm(on) {
+    global OnBear, BearNew, SpeedFix, SpeedFixes
+    static maybe := 0, loaded := false
+    if !loaded
+        SpeedFixes[1] := Max(0.7, Min(2.2, Number(IniRead(INI, "Speed", "bear", 1)))), loaded := true
+    if (on = OnBear)
+        return maybe := 0
+    if (++maybe < 2)                    ; two looks in a row, so a flicker doesn't count
+        return
+    maybe := 0
+    KeepFix()
+    OnBear := on, SpeedFix := SpeedFixes[on], BearNew := 6
+    Log(on ? "Bear form! Speed x" Round(SpeedFix, 2) : "Back to normal form")
+}
+KeepFix() {
+    if (!Here || FixCount < 6 || BearNew > 0)
+        return
+    SpeedFixes[OnBear] := OnBear ? SpeedFix : Max(0.9, Min(1.12, SpeedFix))
+    if OnBear
+        IniWrite Round(SpeedFix, 2), INI, "Speed", "bear"
+}
