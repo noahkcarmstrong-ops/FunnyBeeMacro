@@ -1,0 +1,353 @@
+diff -ruN /tmp/sw/base/FunnyBeeMacro.ahk /tmp/sw/home/src/FunnyBeeMacro.ahk
+--- /tmp/sw/base/FunnyBeeMacro.ahk	2026-12-30 00:19:14.337726791 -0600
++++ /tmp/sw/home/src/FunnyBeeMacro.ahk	2026-12-30 00:25:09.225551036 -0600
+@@ -30,6 +30,7 @@
+ #Include lib\Honey.ahk
+ #Include lib\Zone.ahk
+ #Include lib\Mouse.ahk
++#Include lib\Home.ahk
+ #Include lib\Update.ahk
+ 
+ global VERSION := "0.33"
+@@ -278,26 +279,32 @@
+         throw StopRun("stopped")
+     if (A_TickCount - Stat.start > S["MaxHours"] * 3600000)
+         throw StopRun("Time limit reached")
+-    if !WinActive(S["Target"])
++    if (!WinActive(S["Target"]) || LostAt)      ; also when you were gone and back in a blink
+         PauseUntilBack()
++    PressAgain()
+     MouseTick()
+ }
+ ; You clicked something else: let go of everything, then carry on from the same spot when you return.
+ PauseUntilBack() {
+-    global PausedMs, TrackTime, Dirs
++    global PausedMs, Dirs
+     going := Dirs, keys := Held.Clone(), hold := WantHold, t0 := A_TickCount
++    StopCounting()                      ; only count the steps up to the moment Roblox lost the keyboard
++    jumped := t0 - JumpTime < 600
+     ReleaseAll()
+     BackToGame()
+-    Sleep 30
++    Sleep 60                            ; Roblox needs a few frames before it listens again
++    for k in keys
++        Send "{" KEYMAP[k] " up}"       ; the first "up" went to the other window
+     for k in keys {
+         if (k = "comma" || k = "period" || k = "space")
+             continue                    ; pressing these again would turn or jump twice
+         Send "{" KEYMAP[k] " down}"
+         Held[k] := true
+     }
++    Track(0), Dirs := going             ; walking again from right now
++    CountAgain(keys, jumped)
+     if hold
+         HoldMouse()
+-    TrackTime := 0, Dirs := going
+     PausedMs += A_TickCount - t0
+ }
+ Wait(ms) {
+@@ -311,8 +318,13 @@
+     }
+ }
+ KeyDown(k) {
+-    Guard()
+-    Send "{" KEYMAP[k] " down}"
++    loop {
++        Guard()
++        Send "{" KEYMAP[k] " down}"
++        if (WinActive(S["Target"]) || InStr("wasd", k))     ; walking keys get pressed again by themselves
++            break
++        Send "{" KEYMAP[k] " up}"       ; you clicked away at that very moment, so press it again when we're back
++    }
+     Held[k] := true
+ }
+ KeyUp(k) {
+@@ -447,10 +459,14 @@
+         KeyDown("space"), Walk(LastSpeed / 4 * 0.06), KeyUp("space")
+         Walk(LastSpeed / 4 * 0.30)
+         KeyDown("space"), Sleep(40), KeyUp("space")
+-        Track(0), normal := LastSpeed, t0 := A_TickCount
++        Track(0), normal := LastSpeed, t0 := A_TickCount, paused := PausedMs
+         glide := S["Glider"] = "Glider" ? 66 : Max(30, normal)     ; the parachute is only a bit faster than running
+-        while (A_TickCount - t0 < 430)
++        while (A_TickCount - t0 < 430 && PausedMs = paused)     ; after a pause we're on the ground again
+             Guard(), TurnTick(), Track(glide), Sleep(5)
++        if (PausedMs != paused) {
++            Track(0), LastSpeed := normal, left -= Sqrt((PosX - x0) ** 2 + (PosY - y0) ** 2)
++            continue
++        }
+         KeyDown("space"), Sleep(30), KeyUp("space")
+         Track(glide), LastSpeed := normal
+         Walk(LastSpeed / 4 * 0.22)
+@@ -1273,7 +1289,7 @@
+             case "down": Steer(Dirs n)
+             case "up": Steer(RegExReplace(Dirs, "[" n "]"))
+             case "go": Walk(Number(n))
+-            case "jump": Tap("space", Integer(n))
++            case "jump": KeyDown("space"), JumpNow(), Wait(Integer(n)), KeyUp("space")
+             case "wait":
+                 if FlyDue
+                     FlyDue += Integer(n), WaitUntil(FlyDue)
+@@ -1471,7 +1487,7 @@
+ ; Resetting empties your bag, so with pollen in it we walk home instead. Returns true if we got there.
+ GoHome() {
+     global AtHome := false
+-    if (PollenPct() < 1) {
++    if EmptyBag() {
+         global NoWayHome := false
+         ResetToHive()
+         return AtHome := true
+@@ -1481,20 +1497,15 @@
+     if !ViewKnown
+         throw StopRun("There's pollen in your bag. Press F2 if you're standing in a zone, or walk to your hive and press Start.")
+     if (!Here && !FindMyself()) {
++        if HomeAgain()
++            return AtHome := true
+         Snapshot("lost-with-pollen")
+         throw StopRun("Lost with pollen in your bag. I stopped so you don't lose it. Walk home and sell, then press Start")
+     }
+-    Status("Walking home to sell")
+-    loop 4
+-        if GoToSpot(0, 0, Here)         ; every way home starts in the middle
+-            break
+-    Steer(""), LetGo()
+-    field := Stat.field
+-    global Here := 0
+-    RunSteps(HOMES[field])
+-    FinishTurn(), Steer("")
+-    LookToward(RouteCam)
+-    if FindHive()
++    CheckWay()
++    if NoWayHome
++        return WaitAtHive()
++    if (WalkHome(HOMES[Stat.field]) || HomeAgain())
+         return AtHome := true
+     Snapshot("no-hive-walking")
+     throw StopRun("Couldn't find the hive on foot. I stopped so you keep your pollen. Walk to your hive and press Start")
+diff -ruN /tmp/sw/base/lib/Home.ahk /tmp/sw/home/src/lib/Home.ahk
+--- /tmp/sw/base/lib/Home.ahk	1969-12-31 18:00:00.000000000 -0600
++++ /tmp/sw/home/src/lib/Home.ahk	2026-12-30 00:25:09.225907873 -0600
+@@ -0,0 +1,163 @@
++﻿; Getting home with a full bag, also when you click on your second monitor halfway. The way home is walked
++; blind, so every step and every camera turn has to count. A bag with pollen is never reset.
++global LostAt := 0, PauseGone := 0, JumpTime := 0, AgainAt := 0
++
++; Windows tells the exact moment another window comes to the front. Checking now and then would be too late:
++; Roblox already stopped walking by then, and the steps would still be counted.
++WatchFocus() {
++    static hook := 0
++    if !hook
++        hook := DllCall("SetWinEventHook", "uint", 3, "uint", 3, "ptr", 0, "ptr", CallbackCreate(FocusMoved, , 7), "uint", 0, "uint", 0, "uint", 0, "ptr")
++}
++FocusMoved(hook, event, hwnd, obj, child, thread, time) {
++    global LostAt
++    if (Running && !LostAt && hwnd && hwnd != WinExist(S["Target"]))
++        LostAt := A_TickCount - ((A_TickCount - time) & 0xFFFFFFFF)
++}
++SetTimer WatchFocus, -100
++
++; Count our steps up to the moment of the click, not up to the moment we noticed it.
++StopCounting() {
++    global TrackTime, PauseGone
++    Sleep -1                            ; lets the message from Windows come in
++    late := LostAt ? A_TickCount - LostAt : 0
++    if (late < 0 || late > 400)         ; can't be right
++        late := 0
++    if (TrackTime && Dirs != "") {
++        DllCall("QueryPerformanceFrequency", "Int64*", &freq := 1)
++        TrackTime += Round(late / 1000 * freq)
++        PauseGone += Track(0)           ; Walk adds this to what it already walked
++    }
++}
++CountAgain(keys, jumped) {
++    global LostAt := 0, AgainAt := A_TickCount + 130
++    if (jumped && keys.Count) {         ; that jump ended early, so do it again
++        Send "{" KEYMAP["space"] " down}"
++        Sleep 100
++        Send "{" KEYMAP["space"] " up}"
++    }
++}
++JumpNow() {
++    global JumpTime := FlyDue ? 0 : A_TickCount
++}
++; A slow Roblox can miss the first press after coming back. Pressing a held key again changes nothing.
++PressAgain() {
++    global AgainAt
++    if (!AgainAt || A_TickCount < AgainAt)
++        return
++    AgainAt := 0
++    for k in Held
++        if InStr("wasd", k)
++            Send "{" KEYMAP[k] " down}"
++}
++
++; Really empty? A reset throws the pollen away, so one wrong look at the bar must never be enough.
++EmptyBag() {
++    loop 3 {
++        Guard()
++        p := PollenPct()
++        if (p < 0)
++            throw StopRun("I can't see your pollen bar, so I stopped to keep your pollen safe.")
++        if (p >= 1)
++            return false
++        Wait(150)
++    }
++    return true
++}
++; Before leaving: is the camera really facing the way we think?
++CheckWay() {
++    global CamTime := 0, Cam, RouteCam, FixCount, PosX, PosY
++    Steer(""), CheckCamera(Here)
++    field := Stat.field, place := Here
++    loop 4
++        if GoToSpot(0, 0, place)
++            break
++    Steer(""), Wait(200)
++    if (NoWayHome || (want := KnownView(field)) = "" || (fit := Alike(ViewNow(), want)) > 0.3)
++        return
++    Log("The view from here doesn't look right (" Round(fit, 2) "), so looking around first")
++    LetGo()
++    if FaceKnownWay(field, Abs(place.long - place.wide) >= 2)
++        FixCount := -1, PosX := PosY := 0, Settle(), Cam := RouteCam := FieldCam(field)
++    else
++        LookToward(RouteCam)
++}
++; From the middle of the field to your hive. True if we got there.
++WalkHome(steps) {
++    Status("Walking home to sell")
++    loop 4
++        if GoToSpot(0, 0, Here)         ; every way home starts in the middle
++            break
++    Steer(""), LetGo()
++    global Here := 0
++    RunSteps(steps)
++    FinishTurn(), Steer("")
++    LookToward(RouteCam)
++    return FindHive()
++}
++; No hive on foot. Find a field, find out which one it is, and walk home from there. Two more tries.
++HomeAgain() {
++    global ViewKnown
++    tried := Stat.field
++    loop 2 {
++        Snapshot("no-hive-try-" A_Index)
++        Status("Took a wrong turn. Finding my way, try " A_Index " of 2")
++        found := FindField()
++        if (found = "hive") {           ; only half sure where the camera looks now, so the next trip starts fresh
++            ViewKnown := false
++            return true
++        }
++        if (found = "")
++            continue
++        try
++            name := FindZone(true)
++        catch StopRun as e {
++            if !(e.Message ~= "^(You're not in a zone|I can't read the flowers|I can't tell)")
++                throw e                 ; you pressed Stop, or Roblox was closed
++            Log("Not sure where this is: " e.Message)
++            continue
++        }
++        if NoWayHome {
++            Log("This is " name ", but I can't tell which way to go from here")
++            continue
++        }
++        if WalkHome(HOMES2.Has(name) && name = tried && A_Index = 1 ? HOMES2[name] : HOMES[name])
++            return true
++    }
++    return false
++}
++; Looks around for flowers and walks to them. If there are none, it hops somewhere else and looks again.
++; Returns "field", "hive" when it walks into your hive on the way, or "".
++FindField() {
++    global RouteCam, Here := 0
++    LetGo(), Steer(""), Zoom("zoomout"), SetTilt(50)
++    for way in ["s", "wa", "s", "a", "s", ""] {     ; the hives are ahead, the fields are behind us
++        front := Cam, best := 0
++        loop 4 {
++            RouteCam := Cam, Wait(200)
++            if SeesField()
++                return "field"
++            if (Patch && (!best || Patch.dist < best.dist))
++                best := {dist: Patch.dist, cam: Cam}
++            Turn(2)
++        }
++        if best {
++            LookToward(best.cam), RouteCam := Cam
++            if WalkToGrass()
++                return "field"
++        }
++        LookToward(front), RouteCam := Cam
++        if (way = "")
++            break
++        loop 4 {
++            Steer(way), Tap("space", 80), Walk(3)
++            if (PromptBlue() > 20 || MakingHoney()) {
++                Steer(""), Wait(300)
++                if AtHive()
++                    return "hive"
++            }
++        }
++        Steer("")
++    }
++    return ""
++}
+diff -ruN /tmp/sw/base/lib/Map.ahk /tmp/sw/home/src/lib/Map.ahk
+--- /tmp/sw/base/lib/Map.ahk	2026-12-30 00:19:14.338048296 -0600
++++ /tmp/sw/home/src/lib/Map.ahk	2026-12-30 00:24:18.505456076 -0600
+@@ -59,7 +59,7 @@
+ ; Ways home, from the middle of each field to the ramp side of the hives. Resetting would be faster,
+ ; but it empties your bag, so a bag with pollen always gets walked home. "portal" presses E and waits.
+ global HOMES := Map(
+-    "Sunflower", ["turn -2", "d 13.5", "w 45", "s 2.25", "wa 25", "w 13.5", "s 1.5", "d 10", "s 2.7"],
++    "Sunflower", ["turn -2", "a 2", "w 28", "wa 9", "w 18", "s 1.5", "d 14", "s 2.7"],       ; the way there, backwards
+     "Dandelion", ["turn 2", "w 13.5", "d 42", "w 28", "s 1.5", "d 35", "s 2.7"],
+     "Mushroom", ["w 13.5", "a 27", "turn -4", "a 11.5", "w 72", "s 1.5", "d 35", "s 2.7"],
+     "Blue Flower", ["d 18", "a 8", "w 65", "d 10", "s 4", "a 3", "turn 2", "portal", "d 5", "a 2", "sa 5", "a 22", "d 3", "s 8", "a 10", "d 10", "w 5", "s 4"],
+@@ -77,3 +77,7 @@
+     "Coconut", ["d 20.25", "down s", "go 22.5", "jump 50", "go 31.5", "up s", "a 33.75", "w 13.5", "s 1.5", "d 10", "s 2.7"],
+     "Pepper", ["d 42", "turn -4", "w 45", "a 50", "w 49", "turn 2", "w 13.5", "s 1.5", "d 10", "s 2.7"]
+ )
++; Another way, for when the first one didn't get there (this one is Natro's, along the far side of the field).
++global HOMES2 := Map(
++    "Sunflower", ["turn -2", "d 13.5", "w 45", "s 2.25", "wa 25", "w 13.5", "s 1.5", "d 10", "s 2.7"]
++)
+diff -ruN /tmp/sw/base/lib/Walk.ahk /tmp/sw/home/src/lib/Walk.ahk
+--- /tmp/sw/base/lib/Walk.ahk	2026-12-30 00:19:14.337966100 -0600
++++ /tmp/sw/home/src/lib/Walk.ahk	2026-12-30 00:24:18.504452919 -0600
+@@ -2,13 +2,14 @@
+ ; Distances are in flower tiles (4 studs).
+ Walk(n)
+ {
++	global PauseGone := 0
+ 	Track(0)
+ 	walked := 0
+ 	while (walked < n)
+ 	{
+ 		Guard()    ; stops at once if you press Stop, waits if you leave Roblox
+ 		TurnTick() ; the camera can turn while we run
+-		walked += Track(DetectMovespeed(&s, &f))
++		walked += Track(DetectMovespeed(&s, &f)) + PauseGone, PauseGone := 0
+ 	}
+ }
+ ; Adds the ground covered since the last call to your position, in the direction being held.
+diff -ruN /tmp/sw/base/lib/Zone.ahk /tmp/sw/home/src/lib/Zone.ahk
+--- /tmp/sw/base/lib/Zone.ahk	2026-12-30 00:19:14.338183979 -0600
++++ /tmp/sw/home/src/lib/Zone.ahk	2026-12-30 00:24:18.505018925 -0600
+@@ -173,7 +173,7 @@
+     return y1.sure < 2.8 || Abs(y1.angle) < 8
+ }
+ ; Works out the zone, the camera and your spot. Returns the zone's name, or throws with what's wrong.
+-FindZone() {
++FindZone(sure := false) {                ; sure: no guessing from the menu
+     global Here := 0, Cam := 0, RouteCam := 0, Tracks := [], Target := 0, PosX, PosY, FixCount, SpeedFix, ViewKnown, NoWayHome, Foes := [], CamTime
+     Status("Looking at this zone")
+     Steer("")
+@@ -203,6 +203,8 @@
+     t0 := A_TickCount
+     while (name = "" && A_TickCount - t0 < 14000)
+         Wait(700), name := FieldFromMessages()
++    if (name = "" && sure)
++        throw StopRun("I can't tell which field this is.")
+     if (name = "") {
+         name := S["Field"]
+         Log("No sign of the zone's name, so going with " name " from the menu")

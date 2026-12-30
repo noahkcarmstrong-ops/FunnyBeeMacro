@@ -1,0 +1,285 @@
+diff -ruN /tmp/sw/base/FunnyBeeMacro.ahk /tmp/sw/review/src/FunnyBeeMacro.ahk
+--- /tmp/sw/base/FunnyBeeMacro.ahk	2026-12-30 00:19:14.337726791 -0600
++++ /tmp/sw/review/src/FunnyBeeMacro.ahk	2026-12-30 00:30:23.018103676 -0600
+@@ -76,7 +76,7 @@
+ StartUpdates()
+ 
+ Hotkey "F1", (*) => StartMacro()
+-Hotkey "F2", (*) => Running ? StopMacro("Stopped") : StartMacro(true)
++Hotkey "F2", (*) => Running ? StopMacro("Stopped") : StartMacro(true), "T2"     ; T2: so a second F2 can stop what the first one started
+ Hotkey "F3", (*) => StopMacro("Stopped")
+ Hotkey "F4", (*) => ToggleMenu()
+ Hotkey "F7", (*) => Calibrate()
+@@ -773,6 +773,8 @@
+         static ways := [["w", 0, 1], ["wd", 0.707, 0.707], ["d", 1, 0], ["sd", 0.707, -0.707]
+             , ["s", 0, -1], ["sa", -0.707, -0.707], ["a", -1, 0], ["wa", -0.707, 0.707]]
+         for way in ways {
++            if (depth = 1 && EdgeAhead(way[1]))         ; no grass that way: that's the edge, whatever our position says
++                continue
+             nx := x + way[2] * 1.8, ny := y + way[3] * 1.8
+             if (Abs(nx) > place.wide * 0.62 || Abs(ny) > place.long * 0.62) {
+                 ; already outside the safe part: only allow moves that come back in
+@@ -1322,8 +1324,8 @@
+         return Tell("Sell your pollen first. Going there starts with a reset, and that empties your bag.")
+     ResetToHive()
+     Status("Running to " S["Field"])
+-    FollowRoute(S["Field"])
+-    Arrive(CameBy)
++    if (!FollowRoute(S["Field"]) || !Arrive(CameBy))
++        return Tell("Missed " S["Field"] " this time. Try again.")
+     Snapshot("arrived-" S["Field"])
+     Tell("Made it! This should be the middle of " S["Field"] ".")
+ }
+@@ -1341,6 +1343,15 @@
+ }
+ Speed_OK() => IsNumber(S["Speed"]) && S["Speed"] >= 10 && S["Speed"] <= 150
+ StartMacro(here1 := false) {             ; here1: start in the zone you're standing in
++    static busy := false                ; a second press while it's still starting would make two runs on top of each other
++    if busy
++        return
++    busy := true
++    try StartRun(here1)
++    finally
++        busy := false
++}
++StartRun(here1) {
+     global Running
+     if Running
+         return
+@@ -1358,7 +1369,7 @@
+         return (ShowMenu(), Tell(problem))
+     if (problem := SetupQuest(here1))
+         return (ShowMenu(), Tell(problem))
+-    global SellNow := false, BoostText := "", SpeedNow := 0
++    global SellNow := false, BoostText := "", SpeedNow := 0, SpeedTries := 0
+     if (SpeedTime && A_TickCount - SpeedTime > 120000)
+         DoubtSpeed("new start, maybe new gear")
+     Running := true
+@@ -1384,6 +1395,10 @@
+         } catch StopRun as e {
+             why := e.Message = "stopped" ? "" : e.Message
+             break
++        } catch Error as e {            ; never leave keys held and "Running" on after a crash
++            Log("Error: " e.Message " (" e.What ", line " e.Line ")")
++            why := "Something went wrong. " e.Message
++            break
+         }
+     }
+     if (why != "")
+@@ -1433,7 +1448,7 @@
+ FarmTrip() {
+     global SellNow, AtHome
+     Status("Heading to the hive")
+-    if (PollenPct() >= 1 && AtHive() && !Convert())
++    if (PollenPct() >= 1 && AtHive() && !Convert(0.99))     ; also the last few percent, or GoHome thinks we're lost with pollen
+         return false
+     if (!AtHome || !ViewKnown || !AtHive())
+         GoHome()
+@@ -1447,7 +1462,8 @@
+         QuestTick(true)
+         if (Quest.gone && ConfirmDone())
+             return true
+-        PickJob()
++        if !PickJob()
++            throw StopRun("The rest needs you: " Quest.tasks[1].text)
+     }
+     Stat.field := FieldNow()
+     want := Quest.on ? Quest.field : S["Field"]
+@@ -1536,14 +1552,21 @@
+         if (name = "")
+             continue
+         Log("The game says this is " name)
+-        Stat.field := name, LookFromAbove()
+-        global PosX := 0, PosY := 0, FixCount := -1, SpeedFix := SpeedFixes[OnBear], Here := PLACES[name]
+-        loop 4
+-            LookAround(), Wait(40)
++        LookFromAbove(), NowIn(name)
+         return true
+     }
+     return false
+ }
++; We ended up in this field some other way. Look the way you'd look after coming from the hive, because
++; the field's size and its way home are written for that direction, and find our spot in it.
++NowIn(name) {
++    global RouteCam := FieldCam(name), Here := 0
++    LookToward(RouteCam)
++    Stat.field := name
++    global PosX := 0, PosY := 0, FixCount := -1, SpeedFix := SpeedFixes[OnBear], Here := PLACES[name], Tracks := [], Target := 0
++    loop 4
++        LookAround(), Wait(40)
++}
+ ResetToHive() {
+     ReleaseAll()
+     global Here := 0, Foes := [], Health := 1
+@@ -1665,7 +1688,7 @@
+                 wrongName := said != "" && said != Stat.field ? wrongName + 1 : said != "" ? 0 : wrongName
+                 if (wrongName >= 3) {
+                     Snapshot("wrong-field"), Log("The game says this is " said ", not " Stat.field)
+-                    Stat.field := said, Here := PLACES[said], FixCount := -1      ; now we know the way home from here
++                    NowIn(said)         ; now we know the way home from here
+                     Status("This is " said ". Going home from here")
+                     ReleaseAll()
+                     return false
+@@ -1688,7 +1711,7 @@
+                 return true
+             }
+             if (FieldNow() != Stat.field) {
+-                Status("Danger coming. Leaving")
++                Status(Stat.field = SAFE_FIELD ? "Going back to " FieldNow() : "Danger coming. Leaving")
+                 ReleaseAll()
+                 return true
+             }
+diff -ruN /tmp/sw/base/lib/Danger.ahk /tmp/sw/review/src/lib/Danger.ahk
+--- /tmp/sw/base/lib/Danger.ahk	2026-12-30 00:19:14.338115296 -0600
++++ /tmp/sw/review/src/lib/Danger.ahk	2026-12-30 00:24:03.896655355 -0600
+@@ -82,9 +82,12 @@
+         if (S["Debug"] && DangerShots < 30 && !dodged)
+             DangerShots++, Snapshot("danger-" Format("{:02}", DangerShots))
+         Status(near[1].boss ? "Boss! Going around him" : near[1].ghost ? "Got hit! Moving away" : "Mob! Keeping away")
++        Brake(place, 0.35)              ; thinking takes a moment, don't run off the edge meanwhile
+         best := BestEscape(near, place)
+-        if (best = "")
++        if (best = "") {
++            Steer("")
+             break
++        }
+         Move(best, 1.3), dodged := true
+         LookAround()
+         if PromptBlue() > 20
+diff -ruN /tmp/sw/base/lib/Quest.ahk /tmp/sw/review/src/lib/Quest.ahk
+--- /tmp/sw/base/lib/Quest.ahk	2026-12-30 00:19:14.338287278 -0600
++++ /tmp/sw/review/src/lib/Quest.ahk	2026-12-30 00:24:03.897502501 -0600
+@@ -379,7 +379,7 @@
+     for one in list {
+         if !one.complete
+             out.complete := false
+-        out.bars := out.bars || one.bars
++        out.bars := out.bars || one.bars && !one.tasks.Length    ; a bar without a task means it was misread. Tasks we can't do don't count
+         for t in one.tasks
+             if (t.kind != "")
+                 out.tasks.Push(t)
+@@ -410,8 +410,8 @@
+         if (Foes.Length && !Foes[1].ghost)
+             Quest.saw := true
+         if !Quest.until
+-            Quest.until := Max(A_TickCount, Quest.ready) + 18000    ; mobs show up within seconds, if they're there
+-        else if (Foes.Length && A_TickCount - Quest.until < 180000)
++            Quest.until := Quest.first := Max(A_TickCount, Quest.ready) + 18000    ; mobs show up within seconds, if they're there
++        else if (Foes.Length && A_TickCount - Quest.first < 180000)
+             Quest.until := Max(Quest.until, A_TickCount + 4000)     ; it's still alive, let the bees finish it
+         else if (A_TickCount > Quest.until && Stat.field = Quest.field) {
+             ; beaten: it takes a while to come back. Not there: somebody got it before us, look again in a few minutes
+@@ -427,10 +427,19 @@
+     if (Dirs != "")
+         Steer("")                       ; stand still, reading takes a moment
+     Quest.last := A_TickCount
+-    list := ReadQuests(), q := QuestNow(list)
++    list := ReadQuests()
++    if (force && !list.Length) {        ; at the hive: something closed the quest list, so open it again
++        MenuTab(84, TabOff), list := ReadQuests()
++        if !list.Length
++            MenuTab(84, TabOff)
++    }
++    q := QuestNow(list)
+     if !q {
+-        if (list.Length && ++Quest.missing >= 8)
+-            throw StopRun("I can't see the quest in your list any more")
++        if (list.Length && ++Quest.missing >= 8) {
++            if force
++                throw StopRun("I can't see the quest in your list any more")
++            return true                 ; sell first, then look once more from the hive
++        }
+         return false
+     }
+     Quest.missing := 0
+@@ -453,7 +462,7 @@
+         Quest.newKeys := "", old := Quest.field
+         Log("Quest tasks left: " now)
+         if !PickJob()
+-            throw StopRun("The rest needs you: " q.tasks[1].text)
++            return true                 ; nothing left for us. Sell first, FarmTrip stops at the hive
+         return Quest.field != old
+     }
+     return false
+diff -ruN /tmp/sw/base/lib/Speed.ahk /tmp/sw/review/src/lib/Speed.ahk
+--- /tmp/sw/base/lib/Speed.ahk	2026-12-30 00:19:14.338084184 -0600
++++ /tmp/sw/review/src/lib/Speed.ahk	2026-12-30 00:24:03.898171760 -0600
+@@ -20,21 +20,23 @@
+ ; It remembers how far down the page the movespeed was, so it's quick.
+ CheckSpeed() {
+     static row := 0
+-    global SpeedDoubt, DoubtAt
++    global SpeedDoubt, DoubtAt, SpeedTries
+     DoubtSpeed()
+-    if (SpeedTime && SpeedDoubt = "" && A_TickCount - SpeedTime < 1800000 || SpeedBoosted())    ; Haste would be in the number too
++    if (SpeedTime && SpeedDoubt = "" && A_TickCount - SpeedTime < 1800000 || SpeedTries >= 2 || SpeedBoosted())    ; Haste would be in the number too
+         return
+     if (SpeedDoubt != "")
+         Log("Checking your base speed again: " SpeedDoubt)
++    was := S["Speed"]
+     loop 3 {
+         if ReadSpeed(&row, A_Index = 1) {
+-            SpeedDoubt := "", DoubtAt := OnBear ? 1 : SpeedFix
++            SpeedDoubt := "", DoubtAt := OnBear || S["Speed"] != was ? 1 : SpeedFix     ; a new speed: the old correction is gone
+             return
+         }
+         if SpeedBoosted()
+             return
+         row := 0, Wait(300)
+     }
++    SpeedTries++                        ; can't be read here. Twice is enough, or every trip would lose a minute
+ }
+ ReadSpeed(&row, quick) {
+     global SpeedTime, SpeedTries
+@@ -91,12 +93,11 @@
+         Wait(180)
+     }
+     MenuTab(252, TabOff)                ; close it again
+-    if (list && !SeesQuests())
++    if ((list || Quest.on) && !SeesQuests())
+         MenuTab(84, TabOff)             ; and put your quest list back
+     if SpeedBoosted()                   ; a boost started while reading, so don't trust it
+         return false
+     if !v {
+-        SpeedTries++
+         Log("Couldn't find the movespeed on the System page. Using " S["Speed"] " (saw: " SubStr(about, 1, 300) ")")
+         return false
+     }
+diff -ruN /tmp/sw/base/lib/Tokens.ahk /tmp/sw/review/src/lib/Tokens.ahk
+--- /tmp/sw/base/lib/Tokens.ahk	2026-12-30 00:19:14.338064521 -0600
++++ /tmp/sw/review/src/lib/Tokens.ahk	2026-12-30 00:24:03.899513421 -0600
+@@ -11,7 +11,10 @@
+     return code
+ }
+ LoadTokenCode() {
+-    global ScanCode, EdgeCode, TokenBrain := LoadCode(FileRead(A_ScriptDir "\lib\tokens.txt"))   ; learned from real, labelled pictures
++    global ScanCode, EdgeCode, TokenBrain
++    try TokenBrain := LoadCode(FileRead(A_ScriptDir "\lib\tokens.txt"))   ; learned from real, labelled pictures
++    catch
++        Tell("lib\tokens.txt is missing. I'll farm, but I can't see tokens. Install again to fix it.")
+     text := ""
+     text .= "QVdEicBBVoPAA0FVQVRVV1ZTSIHsyAQAAEWFwEEPScBIiYwkEAUAAEiLtCQwBQAAiZQkGAUAAMH4AkSJhCQgBQAAQYnGRInIRImMJCgFAACDwANFhclB"
+     text .= "jX4BQQ9JwYl8JFDB+AKJRCRgg8ABD6/HiceJhCSAAAAASJiNDD9Ii7wkMAUAAEiNFIUAAAAASMHgBEhjyUgDhCQwBQAASAHWSI08j0iJhCTYAAAAMcBI"
+@@ -168,7 +171,7 @@
+         ; only look for tokens inside the field
+         for v in [-Here.wide - PosX + 0.6, Here.wide - PosX - 0.6, -Here.long - PosY + 0.6, Here.long - PosY - 0.6, Lens.back]
+             NumPut("int", Round(v * 1000), lim, (A_Index - 1) * 4)
+-        n := DllCall(ScanCode, "ptr", scan0, "int", stride // 4, "int", windowWidth, "int", windowHeight
++        n := !TokenBrain ? 0 : DllCall(ScanCode, "ptr", scan0, "int", stride // 4, "int", windowWidth, "int", windowHeight
+             , "ptr", work, "ptr", found, "ptr", Geo, "ptr", lim, "ptr", TokenBrain, "int", 0, "ptr", 0, "int")
+         loop n {
+             o := (A_Index - 1) * 20, x := NumGet(found, o, "int") * 4, y := NumGet(found, o + 4, "int") * 4
+diff -ruN /tmp/sw/base/lib/Update.ahk /tmp/sw/review/src/lib/Update.ahk
+--- /tmp/sw/base/lib/Update.ahk	2026-12-30 00:19:14.338128129 -0600
++++ /tmp/sw/review/src/lib/Update.ahk	2026-12-30 00:24:03.898933507 -0600
+@@ -92,6 +92,10 @@
+     NextFile()
+ }
+ TryNew() {                              ; does the new version load without errors?
++    if Running {                        ; the check holds everything up for a second, with the walking keys still down
++        SetTimer TryNew, -5000
++        return
++    }
+     code := 1
+     try code := RunWait('"' A_AhkPath '" /ErrorStdOut /validate "' A_ScriptDir '\update\FunnyBeeMacro.ahk"', , "Hide")
+     if (code != 0) {
