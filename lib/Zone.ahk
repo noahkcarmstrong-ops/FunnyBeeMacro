@@ -173,13 +173,18 @@ Straight() {
     return y1.sure < 2.8 || Abs(y1.angle) < 8
 }
 ; Works out the zone, the camera and your spot. Returns the zone's name, or throws with what's wrong.
-FindZone() {
+FindZone(&guessed) {
     global Here := 0, Cam := 0, RouteCam := 0, Tracks := [], Target := 0, PosX, PosY, FixCount, SpeedFix, ViewKnown, NoWayHome, Foes := [], CamTime
     Status("Looking at this zone")
     Steer("")
     Zoom("zoomout"), SetTilt(50), Wait(250)
-    if !SeesField()
+    if !SeesField() {
+        if S["Debug"] {
+            Log("F2: camera down=" IniRead(INI, "Camera", "down", "lookdown") ", grass=" Round(GrassTotal(), 2))
+            Snapshot("f2-no-field")
+        }
         throw StopRun("You're not in a zone. Stand in the middle of the flowers and press F2 again.")
+    }
     if !AlignCamera()
         throw StopRun("I can't read the flowers here. Move to a spot with more flowers and press F2 again.")
     Status("Finding out which zone this is")
@@ -203,10 +208,15 @@ FindZone() {
     t0 := A_TickCount
     while (name = "" && A_TickCount - t0 < 14000)
         Wait(700), name := FieldFromMessages()
-    if (name = "") {
+    guessed := name = ""
+    if guessed {
         name := S["Field"]
         Log("No sign of the zone's name, so going with " name " from the menu")
     }
+    return SettleZone(name)
+}
+SettleZone(name) {
+    global Here, Cam, RouteCam, PosX, PosY, FixCount, SpeedFix, ViewKnown, NoWayHome, CamTime
     place := PLACES[name], square := Abs(place.long - place.wide) < 2
     if !square && Sideways(place)
         Turn(2), Wait(200)
@@ -221,6 +231,12 @@ FindZone() {
     return name
 }
 Settle() {                              ; find your exact spot and go to the middle
+    global FieldLocked
+    locked := FieldLocked, FieldLocked := false
+    try SettlePosition()
+    finally FieldLocked := locked
+}
+SettlePosition() {
     global RouteCam := Cam              ; forward is where the camera looks now
     loop 4
         LookAround(), Wait(40)
@@ -238,51 +254,84 @@ Settle() {                              ; find your exact spot and go to the mid
             break
     Steer("")
 }
-; Does the field lie across the picture instead of along it? Looks both ways and takes the better fit.
-; Leaves the camera where it was.
+; A missing edge isn't evidence for a quarter turn. Compare complete spans against
+; BOTH dimensions. If the back edge is off screen, look forward from the other side.
 Sideways(place) {
-    one := FitsHere(place)
-    Turn(2), Wait(250)
-    two := FitsHere(place)
-    Turn(-2), Wait(200)
-    Log(Format("Field fits {:.1f} this way, {:.1f} across", one, two))
-    return two > one
-}
-FitsHere(place) {
-    fit := 0
-    loop 3 {
-        LookAround(), Wait(50)
-        for pair in [[1, 2, place.wide, 17], [3, 4, place.long, 16]] {      ; both sides, then front and back
-            e1 := LastSee[pair[1]], e2 := LastSee[pair[2]], full := pair[3] * 2
-            if (e1.lines >= 4 && e2.lines >= 3)
-                off := Abs(e1.far + e2.far - full), fit += off < 1.5 ? 2 : off < 3 ? 0.5 : -2
-            else if (full <= pair[4] + 1)
-                fit -= 1                ; so narrow that both edges should be in sight
-            else if (e1.lines >= 4 && e1.far > full + 1.5 || e2.lines >= 3 && e2.far > full + 1.5)
-                fit -= 2
+    global Here
+    before := Here, Here := 0       ; don't relocate or chase tokens while the axes are changing
+    try {
+        views := [], score := 0
+        loop 4 {
+            if A_Index > 1
+                Turn(2), Wait(250)
+            view := FitsHere(), views.Push(view)
+            sign := Mod(A_Index, 2) ? 1 : -1
+            score += sign * (SpanVote(place, view[1], view[2]) - SpanVote(place, view[3], view[4]))
+            if (A_Index = 2 && score) {
+                Turn(-2), Wait(200)
+                break
+            }
+            if (A_Index > 2)
+                score -= sign * SpanVote(place, view[3], views[A_Index-2][3])
+            if (A_Index = 4)
+                Turn(2), Wait(200)
         }
+        Log("Field axes: " (score > 0 ? "keep" : score < 0 ? "quarter turn" : "uncertain, keeping angle") " (vote " score ")")
+        return score < 0
+    } finally {
+        Here := before
     }
-    return fit
+}
+; Return a distance only if two scans agree and the edge itself is straight.
+FitsHere() {
+    samples := [[], [], [], []]
+    loop 3 {
+        LookAround()
+        for i, edge in LastSee
+            if (edge.lines >= (i = 4 ? 3 : 5) && edge.off <= 1.5)
+                samples[i].Push(edge.far)
+        Wait(40)
+    }
+    result := []
+    for values in samples {
+        dist := -1
+        if (values.Length >= 2) {
+            if (values.Length = 3 && Abs(values[1]-values[2]) > 1)
+                values[Abs(values[1]-values[3]) < Abs(values[2]-values[3]) ? 2 : 1] := values[3]
+            if (Abs(values[1]-values[2]) <= 1)
+                dist := (values[1]+values[2])/2
+        }
+        result.Push(dist)
+    }
+    return result
+}
+SpanVote(place, a, b) {
+    if (a < 0 || b < 0)
+        return 0
+    dx := Abs(a+b-2*place.wide), dy := Abs(a+b-2*place.long)
+    if (Min(dx,dy) > 3 || Abs(dx-dy) < 2)
+        return 0
+    return dx < dy ? 1 : -1
 }
 ; The first trip after F2: no hive, no cannon, just this field.
 HereTrip() {
-    name := FindZone()
+    name := FindZone(&guessed)
     if (S["Field"] != name)
         SlideTo("Field", name)
     if (S["SprinklerKey"] != "" && S["SprinklerKey"] != "0" && S["Sprinkler"] != "None")
         PlaceSprinklers(Here)
     UpdateBoosts()
-    if (PollenPct() < 96 && !Farm())
+    if (!ReadyToSell() && !Farm(guessed))
         return false
     Status("Going home")
     GoHome()
     return Convert()
 }
-; The bag is full, but this zone was never reached from the hive, so the way back isn't known.
+; The way back isn't known, even if the trip ended early.
 WaitAtHive() {
     global NoWayHome := false, ViewKnown := false, AtHome, PausedMs
     ReleaseAll()
-    Tell("Your bag is full! I don't know the way home from " Stat.field " yet. Walk to your hive and I'll go on from there.")
+    Tell("I don't know the way home from " Stat.field " yet. Walk to your hive and I'll go on from there.")
     Status("Walk to your hive, then I go on")
     t0 := A_TickCount
     loop {

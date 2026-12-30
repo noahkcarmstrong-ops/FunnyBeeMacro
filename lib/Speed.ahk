@@ -193,24 +193,30 @@ LearnSpeed() {
 ; Turning into a bear changes your speed in the middle of a run. The macro keeps one correction for normal
 ; and one for bear form, both learned from how fast the field really goes by, and swaps them at once.
 global OnBear := 0, BearNew := 0, SpeedFixes := Map(0, 1, 1, 1)
-BearForm(on) {
+; Filter the actual additive speed and the field correction together. Repeated reads of
+; the same frame don't prove a morph ended when another icon briefly covers its face.
+BearForm(bonus, now := unset) {
     global OnBear, BearNew, SpeedFix, SpeedFixes
-    static maybe := 0, loaded := false
+    static maybe := 0, since := 0, current := 0, loaded := false
+    now := now ?? A_TickCount
     if !loaded
-        SpeedFixes[1] := Max(0.7, Min(2.2, Number(IniRead(INI, "Speed", "bear", 1)))), loaded := true
+        SpeedFixes[1] := Max(0.9, Min(1.12, Number(IniRead(INI, "Speed", "bearV2", 1)))), loaded := true
+    if (bonus != maybe)
+        maybe := bonus, since := now
+    if (bonus = current || now - since < (bonus ? 45 : 200))
+        return current
+    current := bonus, on := bonus > 0
     if (on = OnBear)
-        return maybe := 0
-    if (++maybe < 2)                    ; two looks in a row, so a flicker doesn't count
-        return
-    maybe := 0
+        return current
     KeepFix()
     OnBear := on, SpeedFix := SpeedFixes[on], BearNew := 6
-    Log(on ? "Bear form! Speed x" Round(SpeedFix, 2) : "Back to normal form")
+    Log(on ? "Bear form +" current ", correction x" Round(SpeedFix, 2) : "Back to normal form")
+    return current
 }
 KeepFix() {
     if (!Here || FixCount < 6 || BearNew > 0)
         return
-    SpeedFixes[OnBear] := OnBear ? SpeedFix : Max(0.9, Min(1.12, SpeedFix))
+    SpeedFixes[OnBear] := Max(0.9, Min(1.12, SpeedFix))
     if OnBear
-        IniWrite Round(SpeedFix, 2), INI, "Speed", "bear"
+        IniWrite Round(SpeedFixes[OnBear], 2), INI, "Speed", "bearV2"
 }

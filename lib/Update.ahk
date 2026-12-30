@@ -2,6 +2,12 @@
 ; changed files get downloaded in the background, checked (complete, exactly as published, and the new
 ; version really starts), and only then swapped in, never while the macro is working.
 ; Your settings, logs and learned things are never touched.
+; FunnyBeeMacro.exe has its own starter packed inside. "/script" tells it to run the macro's files instead.
+global ENGINE := '"' A_AhkPath '"' (DllCall("FindResource", "ptr", 0, "str", "PACK", "ptr", 10, "ptr") ? " /script" : "")
+Restart() {
+    Run ENGINE ' /restart "' A_ScriptFullPath '"', A_ScriptDir
+    ExitApp
+}
 global UPDATE_URL := "https://raw.githubusercontent.com/noahkcarmstrong-ops/FunnyBeeMacro/main/"
 global Upd := {req: 0, step: "", list: [], at: 0, version: "", ready: false, since: 0, bad: ""}
 
@@ -97,7 +103,7 @@ TryNew() {                              ; does the new version load without erro
         return
     }
     code := 1
-    try code := RunWait('"' A_AhkPath '" /ErrorStdOut /validate "' A_ScriptDir '\update\FunnyBeeMacro.ahk"', , "Hide")
+    try code := RunWait(ENGINE ' /ErrorStdOut /validate "' A_ScriptDir '\update\FunnyBeeMacro.ahk"', , "Hide")
     if (code != 0) {
         Upd.bad := Upd.version
         return EndUpdate("version " Upd.version " doesn't start here, so I keep this one")
@@ -121,7 +127,7 @@ SwapIn() {
         return Log("Update: couldn't swap the files, " e.Message)
     }
     IniWrite VERSION, INI, "App", "updated"
-    Reload()
+    Restart()
 }
 FileHash(path) {                        ; SHA-256
     data := FileRead(path, "RAW"), out := Buffer(32)

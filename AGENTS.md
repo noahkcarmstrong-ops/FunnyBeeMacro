@@ -25,6 +25,8 @@ A public Bee Swarm Simulator (Roblox) farming macro in AutoHotkey v2. Two owners
 - lib/Map.ahk: routes, flights, ways home, field sizes. lib/Walk.ahk + Speed.ahk: live movespeed math.
 - lib/Quest.ahk: reads quests, picks the best field (YIELD table). lib/Honey.ahk: honey reader and goal.
 - lib/Menu.ahk, Popup.ahk: the UI. lib/Mouse.ahk: second monitor support. lib/See.ahk: screen capture and UI scale. lib/Update.ahk: auto-update.
+- FunnyBeeMacro.exe: one file with the engine, exe/Boot.ahk and the whole macro packed inside. It unpacks to %LOCALAPPDATA%\FunnyBeeMacro (or next to a FunnyBeeMacro.ahk that is already there) and starts it. It updates itself after opening, so it only needs a rebuild when exe/ changes or once in a while: `node exe/build.mjs path/to/AutoHotkey64.exe`.
+- To start the macro from code use ENGINE and Restart() (lib/Update.ahk), never A_AhkPath or Reload().
 - AutoHotkey names ignore upper/lower case: a local `fields` hides the global FIELDS.
 - Players' logs and pictures are in the `logs` folder next to the macro. Look there first when something goes wrong.
 

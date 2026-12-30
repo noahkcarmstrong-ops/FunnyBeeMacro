@@ -55,7 +55,7 @@ AntMinutes(t) {
 ; time before it returns, so the other tasks get their turn.
 AntTrip() {
     global AtHome, HopAll := false, RouteCam
-    if (PollenPct() >= 1 && (!Convert(0.9) || PollenPct() >= 1)) {
+    if (PollenPct() != 0 && (!Convert() || PollenPct() != 0)) {
         Log("Ants: the bag isn't empty, so not now"), AntNext(10)
         return
     }
