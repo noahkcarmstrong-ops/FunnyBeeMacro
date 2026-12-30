@@ -173,6 +173,8 @@ LookAround() {
     see := []
     loop 4
         o := (A_Index - 1) * 12, see.Push({far: NumGet(sides, o, "int") / 1000, lines: NumGet(sides, o + 4, "int"), off: NumGet(sides, o + 8, "int") / 1000})
+    if (Here && Here.HasProp("shade") && see[3].lines)
+        see[3].far += Here.shade
     global LastSee := see
     if !Here
         FindGrass(work, row)
