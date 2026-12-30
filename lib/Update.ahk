@@ -13,6 +13,7 @@ global REPO := "noahkcarmstrong-ops/FunnyBeeMacro"
 global Upd := {req: 0, step: "", list: [], at: 0, version: "", sha: "", seen: "", got: false, since: 0, last: 0, bad: "", said: "", state: ""}
 
 StartUpdates() {
+    Log("Started version " VERSION " from " A_ScriptDir)
     old := IniRead(INI, "App", "updated", "")
     if (old != "") {
         IniDelete INI, "App", "updated"
@@ -36,7 +37,10 @@ CheckUpdate() {
     if (Upd.step != "" || Upd.got || A_TickCount - Upd.last < 5000 && Upd.last)
         return
     ; This page is never an old copy, unlike the files, which GitHub can serve up to 5 minutes late.
+    static turn := 0
     Upd.last := A_TickCount, Upd.step := "refs"
+    if (Mod(++turn, 2) = 0)             ; every other time the other way, so one that's broken on this PC can't keep it from updating
+        return AskFiles()
     Fetch("https://github.com/" REPO "/info/refs?service=git-upload-pack&t=" A_TickCount)
 }
 RawUrl(path) => "https://raw.githubusercontent.com/" REPO "/" Upd.sha "/" path      ; from exactly that version, so files never mix
@@ -102,6 +106,9 @@ ReadList(text) {
     rows := StrSplit(Trim(text, " `r`n"), "`n", "`r"), v := RegExMatch(rows[1], "^version (\d+(?:\.\d+)+)$", &m) ? m[1] : ""
     if (v = "")
         return EndUpdate("the list looks wrong, skipped")
+    static told := ""
+    if (told != v Upd.sha)
+        told := v Upd.sha, Log("Update check: newest is " v " (" SubStr(Upd.sha, 1, 7) "), this is " VERSION)
     if (VerCompare(v, VERSION) <= 0 || v = Upd.bad) {
         Upd.seen := Upd.sha = "main" ? "" : Upd.sha
         return EndUpdate()
@@ -123,9 +130,9 @@ ReadList(text) {
             Upd.list.Push({path: m[2], file: file, hash: m[1]})
     }
     Log("Update: version " v " is out, getting " Upd.list.Length " files")
-    static told := ""
-    if (told != v)                      ; not again with every retry
-        told := v, Tell("Version " v " is out! Getting it now.")
+    static popped := ""
+    if (popped != v)                      ; not again with every retry
+        popped := v, Tell("Version " v " is out! Getting it now.")
     NextFile()
 }
 NextFile() {

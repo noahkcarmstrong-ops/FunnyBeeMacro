@@ -37,7 +37,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Sight.ahk
 #Include lib\Chams.ahk
 
-global VERSION := "0.40"
+global VERSION := "0.41"
 global NEWS := "New token AI: it finds far more tokens, and Chams sit right on them."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Figure 8", "Sweep"]
