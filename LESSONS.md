@@ -11,6 +11,8 @@ Read this before changing anything, and add to it with every fix: what went wron
 - **A picture is always a bit old** (45 to 90 ms). Placing what it shows at where you are *now* puts it half a tile off. Use PosAt(moment - ScreenLag).
 - **Test detection on real pictures from logs, with the found boxes drawn on them.** Numbers alone hid that three out of four "tokens" were wrong.
 - **Nothing on screen may stop farming by itself.** A Ticket Planter's button did. Planters, sprouts, bosses, bubbles and night will all fool something. Every way out of the farming loop goes through StillFarming(), where one sign that we're still here is enough to stay. Never add an exit that skips it.
+- **Never fill a gap in what we know with the menu.** F2 couldn't read the zone's name, took the field from the menu, and farmed Rose with the size of Mountain Top. Unknown stays unknown (shown with a "?") until something we see says it.
+- **Check the size table against measured pictures.** Spider was in it with width and length swapped, so its two ends kept disagreeing and the position jumped 8 flowers. Its last rows are in the shade of the cave, where edges can't be seen.
 
 ## Moving
 - **Stopped moving isn't "at the ramp".** It got stuck 2 tiles from the hive and jumped for the cannon too early. Rule: a step that misses gets tried again from where you are, before any reset.

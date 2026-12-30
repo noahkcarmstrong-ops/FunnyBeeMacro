@@ -1,0 +1,150 @@
+; Knows which zone you're standing in by looking at it: the colors of the flowers, the size of the field, what's
+; around it and the game's own "+Honey (from Rose Field)". The field you picked in the menu is never used for this.
+; Shares of white, red and blue flowers are from the wiki tables at bloxodes.com.
+global FLOWERS := Map("Sunflower", [70, 15, 15], "Dandelion", [85, 5, 10], "Mushroom", [30, 70, 0], "Blue Flower", [30, 0, 70]
+    , "Clover", [33, 33, 33], "Strawberry", [25, 75, 0], "Spider", [100, 0, 0], "Bamboo", [25, 0, 75], "Pineapple", [90, 5, 5]
+    , "Stump", [18, 7, 75], "Cactus", [5, 47, 48], "Pumpkin", [60, 20, 20], "Pine Tree", [15, 0, 85], "Rose", [15, 85, 0]
+    , "Mountain Top", [0, 50, 50], "Coconut", [85, 8, 7], "Pepper", [15, 85, 0])
+; F2 farms this one, whatever the menu says. "" when you started with F1.
+global ZoneField := "", ZoneSure := true
+
+; How much red and blue there is in the flowers around you: [colored share of the picture, blue share of the colored part, green share]
+FlowerMix() {
+    UpdateWindow()
+    bmp := Grab(windowX "|" windowY "|" windowWidth "|" windowHeight), red := blue := green := n := 0
+    Gdip_LockBits(bmp, 0, 0, windowWidth, windowHeight, &stride, &scan0, &data)
+    y := windowHeight * 35 // 100
+    while (y < windowHeight * 88 // 100) {
+        line := scan0 + y * stride, x := windowWidth * 20 // 100, y += 6
+        while (x < windowWidth * 80 // 100) {
+            c := NumGet(line + x * 4, "uint"), r := c >> 16 & 255, g := c >> 8 & 255, b := c & 255, x += 6, n++
+            ; compared with each other, so night doesn't matter
+            if (g > r * 1.25 && g > b * 1.25)
+                green += g > 35
+            else if (r > g * 2 && r > b * 2)
+                red += r > 70
+            else if (b > r * 1.7 && b > g * 1.35)
+                blue += b > 70
+        }
+    }
+    Gdip_UnlockBits(bmp, &data), Gdip_DisposeImage(bmp)
+    return [(red + blue) / n, blue / Max(1, red + blue), green / n]
+}
+; Points for how well a zone fits what we see. 0 is a perfect fit, every point less is a real difference.
+ZoneFits(mix, spans, looks) {
+    list := []
+    for name, f in FLOWERS {
+        points := 0, colored := f[2] + f[3]
+        if (mix[3] > 0.05) {
+            seen := mix[1] / mix[3]      ; colored flowers against grass: about 0.7 where all of them are
+            if (mix[1] > 0.012 && colored)
+                points -= Min(9, ((mix[2] - f[3] / colored) / 0.16) ** 2)
+            points -= Min(4, (Max(0, Abs(seen - colored * 0.0065) - 0.12) / 0.15) ** 2)
+        }
+        place := PLACES[name], best := 9
+        for turned in [false, true] {   ; we don't know which way we look at it yet
+            w := 2 * (turned ? place.long : place.wide), l := 2 * (turned ? place.wide : place.long), off := 0
+            if spans[1]
+                off += Min(4.5, ((spans[1] - w) / 1.3) ** 2)
+            if spans[2]
+                off += Min(4.5, ((spans[2] - l) / 1.3) ** 2)
+            best := Min(best, off)
+        }
+        points -= best
+        if looks.Has(name)
+            points += 8 * Max(0, looks[name] - 0.3)
+        list.Push({name: name, points: points})
+    }
+    loop list.Length {                  ; best first
+        i := A_Index
+        loop i - 1
+            if (list[i - A_Index + 1].points > list[i - A_Index].points)
+                t := list[i - A_Index + 1], list[i - A_Index + 1] := list[i - A_Index], list[i - A_Index] := t
+    }
+    return list
+}
+; Looks around and works out the zone. sure := false when two of them look alike and the game hasn't said the name yet.
+KnowZone(&sure) {
+    sure := true
+    if ((name := FieldFromMessages()) != "")
+        return (Log("The game says this is " name), name)
+    ; the size: wherever both edges are in sight
+    view := FitsHere(), spans := [view[1] >= 0 && view[2] >= 0 ? view[1] + view[2] : 0, view[3] >= 0 && view[4] >= 0 ? view[3] + view[4] : 0]
+    mixes := [], looks := Map()
+    loop 4 {
+        Wait(200), mixes.Push(FlowerMix()), look := ViewNow()
+        for f in FIELDS
+            if ((v := KnownView(f)) != "")
+                looks[f] := Max(looks.Get(f, 0), Alike(look, v))
+        if ((name := FieldFromMessages()) != "") {
+            Turn(A_Index = 1 ? 0 : A_Index = 2 ? -2 : A_Index = 3 ? 4 : 2)
+            return (Log("The game says this is " name), name)
+        }
+        Turn(2)
+    }
+    mix := [0, 0, 0]
+    for m in mixes
+        loop 3
+            mix[A_Index] += m[A_Index] / 4
+    list := ZoneFits(mix, spans, looks), lead := list[1].points - list[2].points
+    Log(Format("Zone by looks: colored {:.2f}, of that blue {:.2f}, green {:.2f}, size {:.0f} x {:.0f} -> {} {:.1f}, {} {:.1f}, {} {:.1f}"
+        , mix[1], mix[2], mix[3], spans[1], spans[2], list[1].name, list[1].points, list[2].name, list[2].points, list[3].name, list[3].points))
+    if (lead < 3) {                     ; some have the same colors (Rose and Strawberry), but never the same size
+        Status("Measuring this zone")
+        if ((name := MeasureZone(spans)) != "")
+            return (Log("The game says this is " name), name)
+        list := ZoneFits(mix, spans, looks), lead := list[1].points - list[2].points
+        Log(Format("Measured {:.1f} x {:.1f} -> {} {:.1f}, {} {:.1f}", spans[1], spans[2], list[1].name, list[1].points, list[2].name, list[2].points))
+    }
+    sure := lead >= 3
+    return list[1].name
+}
+; It turned out to be another zone than we thought: stay here and go on in the right one.
+class OtherZone extends Error {
+}
+MoveInto(name) {
+    global Tracks := [], Target := 0, Foes := [], Cam := 0, RouteCam := 0, FieldLocked := false, ZoneSure := true, Fakes := []
+    ReleaseAll()
+    if (ZoneField != "")
+        global ZoneField := name
+    Tell("This is " name "! Farming here.")
+    if !AlignCamera()
+        Log("Couldn't straighten the camera here")
+    SettleZone(name)
+}
+; Walks to where one edge shows and then the other way until the opposite one shows. Fills in both sizes.
+; Returns the name instead when the game says it on the way.
+MeasureZone(spans) {
+    for axis, way in [["d", "a"], ["w", "s"]] {
+        if spans[axis]
+            continue
+        ends := []
+        for i, key in way {
+            nr := (axis - 1) * 2 + i, far := -1
+            loop 16 {
+                LookAround(), e := LastSee[nr]
+                if (e.lines >= (nr = 4 ? 3 : 5) && e.off <= 1) {
+                    LookAround(), e2 := LastSee[nr]      ; two looks have to agree
+                    if (e2.lines >= 3 && Abs(e2.far - e.far) < 1.2)
+                        far := (e.far + e2.far) / 2
+                } else if EdgeAhead(key)
+                    far := 2.6
+                if (far >= 0)
+                    break
+                if Threats().Length
+                    return (Steer(""), "")
+                Move(key, 2)
+                if (Mod(A_Index, 3) = 0 && (name := FieldFromMessages()) != "")
+                    return (Steer(""), name)
+            }
+            Track(0)
+            if (far < 0)
+                break
+            ends.Push((axis = 1 ? OdoX : OdoY) + (i = 1 ? far : -far))
+        }
+        Steer("")
+        if (ends.Length = 2 && ends[1] - ends[2] > 14 && ends[1] - ends[2] < 46)
+            spans[axis] := ends[1] - ends[2]
+    }
+    return ""
+}

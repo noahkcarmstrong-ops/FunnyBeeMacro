@@ -32,6 +32,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Danger.ahk
 #Include lib\Honey.ahk
 #Include lib\Zone.ahk
+#Include lib\Know.ahk
 #Include lib\Claim.ahk
 #Include lib\Rejoin.ahk
 #Include lib\Mouse.ahk
@@ -39,8 +40,8 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Sight.ahk
 #Include lib\Chams.ahk
 
-global VERSION := "0.44"
-global NEWS := "Planters in the field don't stop it any more."    ; the popup after an update says this. Change it with every VERSION
+global VERSION := "0.45"
+global NEWS := "Farm this zone works out where you are by itself."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Figure 8", "Sweep"]
 global GOALS := ["Until I press Stop", "Honey", "Minutes", "Bags"]
@@ -194,7 +195,7 @@ UpdateHud() {
         }
         return
     }
-    SetText(H.title, Quest.on && Quest.line != "" ? Quest.line : Stat.field)
+    SetText(H.title, Quest.on && Quest.line != "" ? Quest.line : Stat.field (ZoneSure ? "" : "?"))
     live := FieldLocked && S["Chams"] = "On"
     SetText(H.boost, Running && SpeedNow ? "Speed " Round(SpeedNow, 1) (live ? StrReplace(SpeedWhy, " + ", "  ") : BoostText) : BoostText)
     SetText(H.status, Stat.status)
@@ -934,7 +935,7 @@ RecoverField(place) {
         Here := 0, FieldLocked := false
         try {
             if (!FindMyself() || Stat.field != want)
-                throw StopRun("Can't confirm " want ". Keeping your pollen. Press F2 in the field.")
+                throw Here && Stat.field != want && !Quest.on ? OtherZone(Stat.field) : StopRun("Can't confirm " want ". Keeping your pollen. Press F2 in the field.")
         } finally {
             FieldLocked := true
         }
@@ -1060,11 +1061,12 @@ PlaceSprinklers(place) {                ; false only if this really isn't a fiel
 ; The field to farm right now. It's always the one you picked, unless
 ; you died there twice in the last minutes.
 FieldNow() {
-    field := Quest.on ? Quest.field : S["Field"]
+    field := Quest.on ? Quest.field : MyField()
     if (AvoidUntil.Has(field) && A_TickCount < AvoidUntil[field])
         return SAFE_FIELD
     return field
 }
+MyField() => ZoneField != "" ? ZoneField : S["Field"]
 NoteDeath(field) {
     if !Deaths.Has(field)
         Deaths[field] := []
@@ -1467,10 +1469,11 @@ StartRun(here1) {
     if (SpeedTime && A_TickCount - SpeedTime > 120000)
         DoubtSpeed("new start, maybe new gear")
     Running := true
-    Stat.start := A_TickCount, Stat.bags := 0, Stat.tokens := 0, Stat.field := S["Field"], Stat.pct := PollenPct()
+    Stat.start := A_TickCount, Stat.bags := 0, Stat.tokens := 0, Stat.field := here1 ? "Finding your zone" : S["Field"], Stat.pct := PollenPct()
+    global ZoneField := "", ZoneSure := true
     Resume()
     HideMenu()
-    Log("--- Started" (here1 ? " right here" : "") ": " S["Field"] ", " S["Pattern"] ", goal " S["Goal"])
+    Log("--- Started" (here1 ? " right here" : ": " S["Field"]) ", " S["Pattern"] ", goal " S["Goal"])
     DllCall("SetThreadExecutionState", "uint", 0x80000003)      ; the PC and the screen stay awake while it runs
     fails := 0, crashes := 0, why := "", zone := here1      ; zone: started with F2, only you can put it back there, so no update until you stop
     while Running {
@@ -1599,7 +1602,7 @@ FarmTrip() {
         }
     }
     Stat.field := FieldNow()
-    want := Quest.on ? Quest.field : S["Field"]
+    want := Quest.on ? Quest.field : MyField()
     if (Stat.field != want)
         Tell("You died in " want " twice! I'll farm " Stat.field " for a few minutes, then go back.")
     if (Stat.field = Quest.field)
@@ -1823,10 +1826,17 @@ StillFarming(place, why) {
 }
 Farm(guessed := false) {
     global FieldLocked := true
-    try return FarmLoop(guessed)
+    try {
+        loop {
+            try return FarmLoop(guessed)
+            catch OtherZone as e
+                MoveInto(e.Message), guessed := false, FieldLocked := true
+        }
+    }
     finally FieldLocked := false
 }
 FarmLoop(guessed) {
+    global ZoneSure
     global Here, FixCount
     Status("Farming")
     place := PLACES[Stat.field], steps := PatternSteps(S["Pattern"], place)
@@ -1871,26 +1881,21 @@ FarmLoop(guessed) {
                     return false
                 }
             }
-            if (A_TickCount - NameTime > 12000) {   ; now and then read which field the game says this is
-                Steer(""), said := FieldFromMessages()
+            if (A_TickCount - NameTime > (guessed ? 900 : 12000)) {   ; now and then read which field the game says this is
+                said := FieldFromMessages()
                 global NameTime := A_TickCount - (said != "" && said != Stat.field ? 9000 : 0)
                 if (said != "") {
                     wrongName := said = Stat.field ? 0 : said = candidate ? wrongName + 1 : 1
                     candidate := said
                     if (said = Stat.field)
-                        guessed := false
+                        guessed := false, ZoneSure := true
                 }
+                if (guessed && said != "" && said != Stat.field && !Quest.on)     ; we weren't sure, and now the game says it
+                    throw OtherZone(said)
                 if (wrongName >= 3) {
                     Snapshot("wrong-field"), Log("The game says this is " said ", not " Stat.field)
-                    if (guessed && !Quest.on) {
-                        ReleaseAll()
-                        global Tracks := [], Target := 0, Foes := [], Cam := 0, RouteCam := 0
-                        Status("Found " said ". Staying here")
-                        global FieldLocked := false
-                        SettleZone(said)
-                        SlideTo("Field", said)
-                        return ReadyToSell() || Farm()
-                    }
+                    if (ZoneField != "" && !Quest.on)
+                        throw OtherZone(said)
                     NowIn(said)         ; now we know the way home from here
                     Status("This is " said ". Going home from here")
                     ReleaseAll()

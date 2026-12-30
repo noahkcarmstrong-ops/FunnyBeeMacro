@@ -201,30 +201,10 @@ FindZone(&guessed) {
         throw StopRun("I can't read the flowers here. Move to a spot with more flowers and press F2 again.")
     Status("Finding out which zone this is")
     HoldMouse()
-    name := ""
-    loop 4 {
-        if ((name := FieldFromMessages()) != "")
-            break
-        Wait(500)
-    }
-    if (name = "") {                    ; no message yet: does it look like a zone we know?
-        best := 0.55
-        loop 4 {
-            Wait(220), look := ViewNow()
-            for f in FIELDS
-                if ((v := KnownView(f)) != "" && (s1 := Alike(look, v)) > best)
-                    best := s1, name := f
-            Turn(2)
-        }
-    }
-    t0 := A_TickCount
-    while (name = "" && A_TickCount - t0 < 14000)
-        Wait(700), name := FieldFromMessages()
-    guessed := name = ""
-    if guessed {
-        name := S["Field"]
-        Log("No sign of the zone's name, so going with " name " from the menu")
-    }
+    name := KnowZone(&sure), guessed := !sure
+    global ZoneField := name, ZoneSure := sure
+    if guessed
+        Log("Most likely " name ", waiting for the game to say it")
     return SettleZone(name)
 }
 SettleZone(name) {
@@ -328,8 +308,6 @@ SpanVote(place, a, b) {
 ; The first trip after F2: no hive, no cannon, just this field.
 HereTrip() {
     name := FindZone(&guessed)
-    if (S["Field"] != name)
-        SlideTo("Field", name)
     if (S["SprinklerKey"] != "" && S["SprinklerKey"] != "0" && S["Sprinkler"] != "None")
         PlaceSprinklers(Here)
     UpdateBoosts()
