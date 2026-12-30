@@ -27,13 +27,12 @@ ChamTween() {
         DrawChams([], true)
 }
 
+; Where you are in the picture that's on the screen right now.
 ChamPosition(&cx, &cy) {
-    static freq := 0, init := DllCall("QueryPerformanceFrequency", "Int64*", &freq)
-    cx := PosX, cy := PosY
-    if (!TrackTime || Dirs = "")
+    t := NowMs() - ScreenLag, p := PosAt(t), cx := p.x, cy := p.y
+    if (!Trail.Length || !TrackTime || Dirs = "" || t <= Trail[Trail.Length][1])
         return
-    DllCall("QueryPerformanceCounter", "Int64*", &now := 0)
-    step := Min(0.16, Max(0, (now-TrackTime)/freq)) * LastSpeed * SpeedFix / 4
+    step := Min(160, t - Trail[Trail.Length][1]) / 1000 * LastSpeed * SpeedFix / 4
     if StrLen(Dirs) = 2
         step *= 0.70711
     cx += step * (!!InStr(Dirs,"d") - !!InStr(Dirs,"a"))
@@ -42,7 +41,6 @@ ChamPosition(&cx, &cy) {
 
 DrawChams(spots, tween := false) {
     global ChamLayer
-    static checks := Map("w",[0,3.4],"wd",[1.82,1.82],"d",[2.6,0],"sd",[1.82,-1.82],"s",[0,-2.6],"sa",[-1.82,-1.82],"a",[-2.6,0],"wa",[-1.82,1.82])
     SetTimer ChamTween, 0
     if (RealW < 1 || RealH < 1)
         return
@@ -87,17 +85,11 @@ DrawChams(spots, tween := false) {
                 ChamBox(gfx, (b[1]+b[3])/2, b[2], (b[3]-b[1])/2+4, 9, foe.boss ? "Boss" : "Mob", 0xFF6464)
             }
         }
-        for key, delta in checks {
-            if EdgeAhead(key) {
-                pt := ToScreen(delta*)
-                ChamBox(gfx, pt[1], pt[2], key = "w" ? Abs(ToScreen(1.6,3.4)[1]-pt[1])+28 : 28, 28, "Edge", 0xFFAD38)
-            }
-        }
         if layer.tokens.Length {
             ; Invert ToField(x,y,0.7) so the box stays at token height.
             up := Lens.up - 0.7
             for t in layer.tokens {
-                if (!t.here && t.hits < 2) || A_TickCount - t.last > 240
+                if (!RealToken(t) || A_TickCount - t.last > 240 + Sight.lag * 2.5)
                     continue
                 if !t.here
                     layer.missed := true
@@ -107,10 +99,9 @@ DrawChams(spots, tween := false) {
                 zoom := Lens.f/z
                 x := windowWidth/2 + zoom*(t.x-cx)
                 y := windowHeight/2 + zoom*(up*Lens.c-d*Lens.s)
-                r := Max(10, Round(0.36*zoom/4)*4+3)
-                ChamBox(gfx, x,y,r,r,t.kind, t.here ? 0x52F2FF : 0x75B1C0)
+                ChamBox(gfx, x, y, Max(9, t.wide * zoom + 3), Max(9, t.tall * zoom + 3), t.kind, t.here ? 0x52F2FF : 0x75B1C0)
             }
-        } else {
+        } else if !Sight.on {
             for spot in spots
                 ChamBox(gfx, spot.px, spot.py, spot.radius, spot.radius, spot.kind, 0x52F2FF)
         }

@@ -151,10 +151,10 @@ LookAround() {
     if (cells != room)
         work := Buffer(cells * 36), room := cells
     list := []
+    taken := NowMs()
     bmp := Grab(windowX "|" windowY "|" windowWidth "|" windowHeight)
-    ; Account for movement during capture before comparing the image with the prediction.
     Track(0)
-    seenX := PosX, seenY := PosY
+    seen := PosAt(taken - ScreenLag), seenX := seen.x, seenY := seen.y      ; where you were in this picture
     if (FieldLocked && A_TickCount - MoveReadAt >= 32 && windowHeight >= offsetY+86) {
         strip := Gdip_CloneBitmapArea(bmp, 0, offsetY+48, windowWidth, 38)
         if strip {
@@ -189,15 +189,22 @@ LookAround() {
             if (!SawThrough && S["HudCorner"] = "Bottom left" && x < 330 && y > windowHeight - 160)     ; that's our own card
                 continue
             spot := ToField(x, y, 0.7)
-            spot.x := PosX + spot.side, spot.y := PosY + spot.ahead, spot.px := x, spot.py := y
+            spot.x := seenX + spot.side, spot.y := seenY + spot.ahead, spot.px := x, spot.py := y
             spot.kind := KINDS[NumGet(found, o + 12, "int")]
+            spot.sure := 1, spot.wide := spot.tall := 0.36
             spot.radius := Max(10, NumGet(found, o + 8, "int") * 4 + 3)
             list.Push(spot)
         }
-        Remember(list)
+        found2 := 0
+        if Sight.on {                   ; the AI looks at every picture it can keep up with. Its answers are for the picture before
+            if (found2 := AskEyes())
+                Remember(found2, found2.at)
+            ShowEyes(scan0, stride, seen, list), list := found2 || []
+        } else
+            Remember(list)
     }
     Gdip_UnlockBits(bmp, &data)
-    if (S["Debug"] && Here)
+    if (S["Debug"] && Here && !Sight.on)
         SaveSamples(bmp, list)
     Gdip_DisposeImage(bmp)
     if (Running && S["Chams"] = "On" && WinActive(S["Target"]))
@@ -208,7 +215,9 @@ LookAround() {
             since := A_TickCount, scans := 0
         scans++
         if (A_TickCount - since >= 5000) {
-            Log(Format("Field scans {:.1f}/s, speed {:.1f}{} correction x{:.2f}", scans*1000/(A_TickCount-since), LastSpeed, SpeedWhy, SpeedFix))
+            Log(Format("Field scans {:.1f}/s, speed {:.1f}{} correction x{:.2f}", scans*1000/(A_TickCount-since), LastSpeed, SpeedWhy, SpeedFix)
+                . (Sight.on ? Format(", token AI {:.1f}/s in {:.0f} ms", Sight.frames * 1000 / (A_TickCount - since), Sight.ms) Format(", screen {:.0f} ms behind", ScreenLag) : ""))
+            Sight.frames := 0
             since := A_TickCount, scans := 0
         }
     }
@@ -249,15 +258,17 @@ global WORTH := Map("Honey", 1.2, "Focus", 2.2, "Tabby", 6, "Bomb", 2, "Haste", 
 global Tracks := [], Lives := Map(), Target := 0
 ; How long a kind stays on the ground, in seconds. Starts as a guess and learns from watching.
 LifeOf(kind) {
+    if Sight.on
+        return kind = "Tabby" ? 6 : SIGHT_LIFE.Has(kind) ? SIGHT_LIFE[kind] : 8
     if !Lives.Has(kind)
         Lives[kind] := Number(IniRead(INI, "Tokens", kind " life", 10))
     return Lives[kind]
 }
 ; Keeps a list of everything seen, with a timer on each. Tokens stay put; damage numbers float off
 ; and bees fly around, so only things seen twice in the same spot count.
-Remember(list) {
+Remember(list, now := A_TickCount) {         ; now: when the picture was taken
     global Tracks, Target
-    now := A_TickCount
+    slow := Sight.on ? Sight.lag * 1.6 : 0       ; the AI answers a bit later, so wait that much longer for the next look
     ; Match in field coordinates after Track and Relocate. Give the closest pairs
     ; first choice even when the detector reports a weaker neighbour first.
     buckets := [[],[],[],[],[],[],[],[]]
@@ -267,7 +278,7 @@ Remember(list) {
         spot.matched := false
         for t1 in Tracks {
             elapsed := now - t1.last
-            if (elapsed > (t1.at ? 150 : t1.hits < 2 ? 220 : 420))
+            if (elapsed > (t1.at ? 150 : t1.hits < 2 ? 220 : 420) + slow)
                 continue
             dx := t1.x - spot.x, dy := t1.y - spot.y
             if (Abs(dx) > 1.2 || Abs(dy) > 1.2)
@@ -288,6 +299,11 @@ Remember(list) {
             if (spot.matched || best.here)
                 continue
             spot.matched := true
+            best.wide += (spot.wide - best.wide) * 0.5, best.tall += (spot.tall - best.tall) * 0.35, best.sure := Max(best.sure, spot.sure)
+            if (Sight.on && best.hits >= 2 && best.kind = spot.kind && now - best.last < 250)
+                LearnLag(spot.x - best.lastX, spot.y - best.lastY, list.vx - best.vx, list.vy - best.vy)
+            if Sight.on
+                best.vx := list.vx, best.vy := list.vy, best.lastX := spot.x, best.lastY := spot.y
             best.radius := spot.radius, best.px := spot.px, best.py := spot.py
             weight := now - best.last > 120 ? 0.8 : 0.55
             best.x += (spot.x - best.x) * weight, best.y += (spot.y - best.y) * weight
@@ -305,20 +321,20 @@ Remember(list) {
     }
     for spot in list {
         if !spot.matched
-            Tracks.Push({x: spot.x, y: spot.y, kind: spot.kind, px:spot.px, py:spot.py, radius:spot.radius, first: now, last: now, hits: 1, missed: 0, other: 0, alternate:"", tries: 0, at: 0, here: true})
+            Tracks.Push({x: spot.x, y: spot.y, lastX: spot.x, lastY: spot.y, vx: Sight.on ? list.vx : 0, vy: Sight.on ? list.vy : 0, sure: spot.sure, wide: spot.wide, tall: spot.tall, kind: spot.kind, px:spot.px, py:spot.py, radius:spot.radius, first: now, last: now, hits: 1, missed: 0, other: 0, alternate:"", tries: 0, at: 0, here: true})
     }
     i := Tracks.Length
     while (i > 0) {
         t1 := Tracks[i], d := Sqrt((t1.x - PosX) ** 2 + (t1.y - PosY) ** 2)
         if (!t1.here && d > 1.6)        ; right next to you it can be hidden behind you
             t1.missed++
-        if (t1.at && !t1.here && now - t1.last > 150) {     ; we were on it and it's gone: got it
+        if (t1.at && now > t1.at && !t1.here && now - t1.last > 150) {     ; we were on it and it's gone: got it
             Stat.tokens++, Tracks.RemoveAt(i)
             if (Target = t1)
                 Target := 0
-        } else if (t1.hits < 2 ? t1.missed >= 2 || now - t1.last > 220 : now - t1.last > 420) {
+        } else if (t1.hits < 2 ? t1.missed >= 2 || now - t1.last > 220 + slow : now - t1.last > 420 + slow) {
             age := (t1.last - t1.first) / 1000
-            if (t1.hits >= 5 && !t1.tries && age < 40) {    ; watched it despawn, so learn from it
+            if (!Sight.on && t1.hits >= 5 && !t1.tries && age < 40) {    ; watched it despawn, so learn from it
                 life := LifeOf(t1.kind)
                 Lives[t1.kind] := Max(4, Min(40, life + (age - life) * (age > life ? 0.4 : 0.05)))
                 IniWrite Round(Lives[t1.kind], 1), INI, "Tokens", t1.kind " life"
@@ -330,6 +346,28 @@ Remember(list) {
         i--
     }
 }
+; Something that looks like a token but never goes away, like a sprinkler. Remember the spot and leave it alone.
+global Fakes := []
+NoToken(t1) {
+    for i, f in Fakes
+        if (Abs(f.x - t1.x) < 0.6 && Abs(f.y - t1.y) < 0.6)
+            return (Fakes.RemoveAt(i), Fakes.Push({x: t1.x, y: t1.y, field: Here, at: A_TickCount}))
+    Log("Not a token after all: " t1.kind " at " Round(t1.x, 1) ", " Round(t1.y, 1))
+    Fakes.Push({x: t1.x, y: t1.y, field: Here, at: A_TickCount})
+    if (Fakes.Length > 60)
+        Fakes.RemoveAt(1)
+}
+; Sure enough to walk to, and to show in Chams? One very clear look is enough for the AI, otherwise two.
+RealToken(t1) {
+    if !Sight.on
+        return t1.hits >= 2 && A_TickCount - t1.first >= 120
+    if (t1.last - t1.first > LifeOf(t1.kind) * 1500 + 3000)        ; bees and items stretch a token's life by 45% at most
+        NoToken(t1)
+    for f in Fakes
+        if (Abs(f.x - t1.x) < 0.6 && Abs(f.y - t1.y) < 0.6 && f.field = Here && A_TickCount - f.at < 300000)
+            return false
+    return t1.sure >= (t1.kind = "Ability" ? 0.6 : 0.5) && (t1.hits >= 2 || t1.sure >= 0.75)
+}
 ; Is it worth going for? Value for the time it costs, a bonus for others close to it, and never one
 ; that will be gone before we get there.
 BestToken(place) {
@@ -337,7 +375,7 @@ BestToken(place) {
     now := A_TickCount, best := 0, bestScore := 0, speed := Max(6, LastSpeed * SpeedFix / 4), part := Room(place)
     for t1 in Tracks {
         age := (now - t1.first) / 1000, life := LifeOf(t1.kind)
-        if (t1.hits < 2 || now - t1.first < 120 || t1.tries >= 2 || (!t1.here && now - t1.last > 150))
+        if (t1.tries >= 2 || (!t1.here && now - t1.last > 150 + Sight.lag * 2) || !RealToken(t1))
             continue
         if (age > life * 2.5 + 5)       ; no token lies around this long, so it's something else
             continue
@@ -408,12 +446,16 @@ Relocate(see, seenX, seenY) {
             votes[i] := 0
             off := Max(-1.25, Min(1.25, off * (paired ? 0.65 : 0.35)))
             ; Keep prior sightings in the corrected coordinate system.
-            for group in [Tracks, Foes]
+            if Sight.pose               ; the picture the AI is still looking at too
+                i = 1 ? Sight.pose.x += off : Sight.pose.y += off
+            for group in [Tracks, Foes, Fakes]
                 for item in group {
                     if (i = 1)
                         item.x += off
                     else
                         item.y += off
+                    if item.HasProp("lastX")
+                        i = 1 ? item.lastX += off : item.lastY += off
                 }
         } else if (Abs(off) > 2.5) {
             if (far[A_Index] = 0 || Abs(off - far[A_Index]) > 2) {

@@ -7,6 +7,9 @@ Read this before changing anything, and add to it with every fix: what went wron
 - **Solid green isn't a field.** The 25 bee gate got read as grass and it walked off the edge. Rule: a field has flowers in it.
 - **One bad look proves nothing.** Before leaving, stopping or resetting, ask a second, different source: the game's own "+Honey (from … Field)" text, the pollen bar, the edges.
 - **The camera keys can be the other way around** (Page Up and Page Down), and a saved setting can be wrong. Rule: after every tilt check that the field is really in view, and flip if not.
+- **Bees, flower middles and "+123" numbers look like tokens to a simple detector**, and our own sprinkler does to the AI. What never goes away isn't a token: remember the spot and leave it alone.
+- **A picture is always a bit old** (45 to 90 ms). Placing what it shows at where you are *now* puts it half a tile off. Use PosAt(moment - ScreenLag).
+- **Test detection on real pictures from logs, with the found boxes drawn on them.** Numbers alone hid that three out of four "tokens" were wrong.
 
 ## Moving
 - **Stopped moving isn't "at the ramp".** It got stuck 2 tiles from the hive and jumped for the cannon too early. Rule: a step that misses gets tried again from where you are, before any reset.

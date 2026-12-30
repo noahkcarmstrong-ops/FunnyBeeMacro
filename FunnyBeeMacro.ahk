@@ -34,10 +34,11 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Zone.ahk
 #Include lib\Mouse.ahk
 #Include lib\Update.ahk
+#Include lib\Sight.ahk
 #Include lib\Chams.ahk
 
-global VERSION := "0.39"
-global NEWS := "Updates arrive within a minute now, and it farms on at night."    ; the popup after an update says this. Change it with every VERSION
+global VERSION := "0.40"
+global NEWS := "New token AI: it finds far more tokens, and Chams sit right on them."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Figure 8", "Sweep"]
 global GOALS := ["Until I press Stop", "Honey", "Minutes", "Bags"]
@@ -91,6 +92,7 @@ Hotkey "F8", (*) => Snapshot("snapshot")
 if A_Args.Length && A_Args[1] = "/start"
     SetTimer(StartMacro, -500)
 StartUpdates()
+StartSight()
 Critical "Off"
 return
 
@@ -981,8 +983,8 @@ GetTokens(place) {
             t.at := t.at ? t.at : A_TickCount
             if (A_TickCount - t.at > 250)
                 Steer("")
-            if (A_TickCount - t.at > 1100)
-                t.tries := 9, Target := 0   ; still there: not a token after all
+            if (A_TickCount - t.at > 1100 + Sight.lag)
+                t.tries := 9, Target := 0, Sight.on && NoToken(t)   ; still there: not a token after all
             LookAround()
             continue
         }
@@ -1039,6 +1041,7 @@ PlaceSprinklers(place) {                ; false only if this really isn't a fiel
             Wait(450)
         } else
             Log("Sprinkler " A_Index " at x=" Round(PosX, 1) " y=" Round(PosY, 1))
+        Fakes.Push({x: PosX, y: PosY, field: Here, at: A_TickCount})        ; a sprinkler looks a bit like a token
     }
     return !RedMessage() || OnGrass()
 }

@@ -517,7 +517,7 @@ PaintMenu(gfx, all := false) {
         parts.Push({id: "test", a: y + 90, b: y + 135, sig: base Looks(Ui.test), draw: PaintBtn.Bind(gfx, Ui.test, 16, y + 96 - 50 * (1 - open), 328, 30, 13, fade)})
     }
     y -= 84 * (1 - open)
-    parts.Push({id: "foot", a: y + 134, b: H1 + 4, sig: base H1 S["Field"] S["BarY"] SpeedText() Upd.state, draw: PaintFoot.Bind(gfx, y, alpha)})
+    parts.Push({id: "foot", a: y + 134, b: H1 + 4, sig: base H1 S["Field"] S["BarY"] SpeedText() Upd.state Sight.state, draw: PaintFoot.Bind(gfx, y, alpha)})
     parts.Push({id: "top", a: 0, b: 61, sig: t, draw: Honey.Bind(gfx, t)})     ; last, the honey hangs over the rows
     redo := []
     for part in parts {
@@ -570,8 +570,8 @@ PaintFoot(gfx, y, alpha) {
     need := PLACES[S["Field"]].bees
     Write_(gfx, !NoQuest() ? "It picks the best fields for your quests" : S["Field"] (need ? " needs " need " bees" : " is open to everyone"), 16, y + 136, 328, 18, 12, 0x6B5E10, alpha)
     Write_(gfx, S["BarY"] != "" ? SpeedText() (Running && SpeedWhy != "" ? "" : "   -   version " VERSION) : "Ready   -   version " VERSION, 16, y + 154, 328, 18, 12, 0x8A7A1C, alpha)
-    if (Upd.state != "")
-        Write_(gfx, Upd.state, 16, y + 170, 328, 18, 11, InStr(Upd.state, "up to") ? 0x8A7A1C : 0xB05A00, alpha)
+    if ((state := Sight.state != "" ? Sight.state : Upd.state) != "")
+        Write_(gfx, state, 16, y + 170, 328, 18, 11, InStr(state, "up to") ? 0x8A7A1C : 0xB05A00, alpha)
 }
 ; The title bar: flowing honey with a drip, and the bee.
 Honey(gfx, t) {

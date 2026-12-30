@@ -31,14 +31,51 @@ Track(speed)
 		LastSpeed := speed
 	gone := TrackTime ? (now - TrackTime) / freq * LastSpeed / 4 * (Here ? SpeedFix : SpeedFixes[OnBear]) : 0
 	TrackTime := now
-	if (Dirs = "")
+	if (Dirs = "") {
+		Trail.Push([now * 1000 / freq, OdoX, OdoY])
+		if (Trail.Length > 60)
+			Trail.RemoveAt(1, 20)
 		return 0
+	}
 	side := (InStr(Dirs, "d") ? 1 : 0) - (InStr(Dirs, "a") ? 1 : 0)
 	ahead := (InStr(Dirs, "w") ? 1 : 0) - (InStr(Dirs, "s") ? 1 : 0)
 	part := side && ahead ? 0.70711 : 1
 	PosX += side * gone * part, PosY += ahead * gone * part
 	OdoX += side * gone * part, OdoY += ahead * gone * part
+	Trail.Push([now * 1000 / freq, OdoX, OdoY])
+	if (Trail.Length > 60)
+		Trail.RemoveAt(1, 20)
 	return gone
+}
+; A picture always shows where you were a moment ago: the game draws it, then we grab it. ScreenLag is that delay in ms.
+; It's learned from tokens: when you turn, everything seems to jump by exactly the delay times the change in speed.
+global Trail := [], ScreenLag := 45, LagUp := 0, LagDown := 0
+NowMs() {
+	static freq := 0, init := DllCall("QueryPerformanceFrequency", "Int64*", &freq)
+	DllCall("QueryPerformanceCounter", "Int64*", &now := 0)
+	return now * 1000 / freq
+}
+; Where you were at that moment, and how fast you went, in tiles and tiles a second.
+PosAt(t)
+{
+	i := Trail.Length
+	if !i
+		return {x: PosX, y: PosY, vx: 0, vy: 0}
+	while (i > 1 && Trail[i][1] > t)
+		i--
+	a := Trail[i], b := i < Trail.Length ? Trail[i + 1] : a, span := b[1] - a[1], part := span > 0 ? Max(0, Min(1, (t - a[1]) / span)) : 0
+	ox := a[2] + (b[2] - a[2]) * part, oy := a[3] + (b[3] - a[3]) * part
+	return {x: PosX - OdoX + ox, y: PosY - OdoY + oy, vx: span > 0 ? (b[2] - a[2]) / span * 1000 : 0, vy: span > 0 ? (b[3] - a[3]) / span * 1000 : 0}
+}
+LearnLag(ex, ey, dvx, dvy)
+{
+	global LagUp, LagDown, ScreenLag
+	if (Abs(dvx) + Abs(dvy) < 3 || Abs(ex) + Abs(ey) > 1.6)
+		return
+	LagUp += ex * dvx + ey * dvy, LagDown += dvx * dvx + dvy * dvy
+	if (LagDown < 2500)
+		return
+	ScreenLag := Max(0, Min(160, ScreenLag + LagUp / LagDown * 1000 * 0.4)), LagUp := LagDown := 0
 }
 
 global MoveReadAt := 0
