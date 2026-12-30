@@ -37,8 +37,8 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Sight.ahk
 #Include lib\Chams.ahk
 
-global VERSION := "0.41"
-global NEWS := "New token AI: it finds far more tokens, and Chams sit right on them."    ; the popup after an update says this. Change it with every VERSION
+global VERSION := "0.42"
+global NEWS := "Way faster at grabbing tokens, and it always knows where you are."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Figure 8", "Sweep"]
 global GOALS := ["Until I press Stop", "Honey", "Minutes", "Bags"]
@@ -767,7 +767,7 @@ Brake(place, seconds) {
 }
 ; How much of the field is used for tokens. Smaller when you're fast, and on the mountain, where
 ; a mistake means a long way down.
-Room(place) => (place = PLACES["Mountain Top"] ? 0.70 : 0.74) - Max(0, Min(0.12, (LastSpeed * SpeedFix - 32) / 300)) - (BearNew > 0 ? 0.12 : 0)
+Room(place) => (place = PLACES["Mountain Top"] ? 0.70 : 0.74) + (Sight.on ? 0.09 : 0) - Max(0, Min(0.12, (LastSpeed * SpeedFix - 32) / 300)) - (BearNew > 0 ? 0.12 : 0)
 ; Mountain Top is full of red flowers. None in sight for a while means we're not up there.
 WrongField() {
     static none := 0
@@ -968,7 +968,7 @@ GetTokens(place) {
     got := Stat.tokens, start := A_TickCount
     LookAround()
     while (A_TickCount - start < 7000) {
-        if (Abs(PosX) > place.wide * 0.76 || Abs(PosY) > place.long * 0.76) {
+        if (Abs(PosX) > place.wide * (Sight.on ? 0.86 : 0.76) || Abs(PosY) > place.long * (Sight.on ? 0.86 : 0.76)) {
             Steer("")
             GoToSpot(0, 0, place)
             Steer("")
@@ -980,14 +980,21 @@ GetTokens(place) {
         Track(0)
         dx := t.x - PosX, dy := t.y - PosY, far := Sqrt(dx * dx + dy * dy)
         if (far < 0.7) {                ; on it. Copies float higher and need a second of standing there
-            t.at := t.at ? t.at : A_TickCount
+            if (Sight.on && !t.HasProp("again") && (!t.at || A_TickCount - t.at < 450)) {
+                t.at := t.at || A_TickCount     ; got it. Straight to the next one, without stopping to check
+                if BestToken(place)
+                    continue
+            }
+            t.at := t.at || A_TickCount
             if (A_TickCount - t.at > 250)
                 Steer("")
-            if (A_TickCount - t.at > 1100 + Sight.lag)
+            if (A_TickCount - t.at > (Sight.on ? 1700 : 1100) + Sight.lag)
                 t.tries := 9, Target := 0, Sight.on && NoToken(t)   ; still there: not a token after all
             LookAround()
             continue
         }
+        if t.at                         ; it was still there after running over it: a copy that floats higher. Stand under it this time
+            t.at := 0, t.again := true
         keys := TowardKeys(dx, dy)
         if Leaving(keys, place) {
             t.tries++

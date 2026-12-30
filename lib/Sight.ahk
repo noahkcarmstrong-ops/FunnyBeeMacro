@@ -39,7 +39,7 @@ SightClock() {
         Log("Token AI is on, using the " (kind = 1 ? "graphics card" : "processor") (text != "" ? " (" text ")" : ""))
     } else if (kind = 2 && Sight.on = 1 && InStr(text, "other answers"))
         Sight.on := 2, Log("Token AI moved to the processor: " text)
-    if (kind < 0 || !ProcessExist(Sight.pid) || (Sight.pose && A_TickCount - Sight.sent > 6000)) {
+    if (kind < 0 || !ProcessExist(Sight.pid) || (Sight.pose && NumGet(Sight.mem, "int") = 1 && A_TickCount - Sight.sent > 6000)) {
         Log("Token AI stopped" (text != "" ? ": " text : "") ". Using the old way to see tokens" (Sight.tries < 3 ? " until it's back" : ""))
         try ProcessClose(Sight.pid)
         Sight.on := false, Sight.pid := 0, Sight.pose := 0, Sight.lag := 0
@@ -138,7 +138,7 @@ AskEyes() {
     if (p.cam != Cam || p.field != Here || p.tilt != Tilt)
         return 0                        ; the camera turned since then
     Sight.lag := Sight.lag ? Sight.lag * 0.8 + (A_TickCount - p.at) * 0.2 : A_TickCount - p.at
-    Sight.frames++, Sight.ms := NumGet(Sight.mem, 20, "float")
+    Sight.tries := 0, Sight.frames++, Sight.ms := NumGet(Sight.mem, 20, "float")
     loop NumGet(Sight.mem, 16, "int") {
         o := Sight.mem + 64 + (A_Index - 1) * 24
         x := NumGet(o, "int") / 16, y := NumGet(o, 4, "int") / 16, w := NumGet(o, 8, "int") / 16, h := NumGet(o, 12, "int") / 16

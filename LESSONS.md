@@ -15,6 +15,8 @@ Read this before changing anything, and add to it with every fix: what went wron
 - **Stopped moving isn't "at the ramp".** It got stuck 2 tiles from the hive and jumped for the cannon too early. Rule: a step that misses gets tried again from where you are, before any reset.
 - **Resetting empties the bag.** Never with pollen in it.
 - **Something went wrong isn't "go home".** First check: still in the right field with room in the bag? Keep farming. Go sell at 95%.
+- **Don't throw away a correction because it's big.** Edges showed for 40 seconds that we stood 12 flowers off, and a "more than 3 can't be right" rule ignored it. Rule: small errors fix fast, big ones after five looks in a row that agree.
+- **Tokens lie still.** If they all seem to move, it was us.
 
 ## Code
 - **The menu's animation holds up everything slower than 17 ms.** After an update the checker and F1 to F8 never got switched on. Rule: startup, popups and updating run in Critical.

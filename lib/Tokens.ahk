@@ -264,10 +264,42 @@ LifeOf(kind) {
         Lives[kind] := Number(IniRead(INI, "Tokens", kind " life", 10))
     return Lives[kind]
 }
+; Tokens lie still. If all of them seem to have moved the same way, it was us: pushed, slowed down or sped up.
+HoldStill(list, now) {
+    global PosX, PosY
+    ex := [], ey := []
+    for spot in list {
+        best := 0, near := 1.5
+        for t1 in Tracks
+            if (t1.kind = spot.kind && t1.hits >= 3 && now - t1.last < 260 && !t1.at && (d := Abs(t1.x - spot.x) + Abs(t1.y - spot.y)) < near)
+                best := t1, near := d
+        if best
+            ex.Push(spot.x - best.x), ey.Push(spot.y - best.y)
+    }
+    if (ex.Length < 2)
+        return
+    mx := Mid(ex), my := Mid(ey), agree := 0
+    for i, v in ex
+        agree += Abs(v - mx) < 0.3 && Abs(ey[i] - my) < 0.3
+    if (agree < 2 || agree < ex.Length * 0.6 || Abs(mx) + Abs(my) < 0.08)
+        return
+    mx *= 0.7, my *= 0.7, PosX -= mx, PosY -= my
+    for spot in list
+        spot.x -= mx, spot.y -= my
+}
+Mid(values) {
+    text := ""
+    for v in values
+        text .= v "`n"
+    sorted := StrSplit(Sort(RTrim(text, "`n"), "N"), "`n")
+    return Number(sorted[(sorted.Length + 1) // 2]) / 2 + Number(sorted[sorted.Length // 2 + 1]) / 2
+}
 ; Keeps a list of everything seen, with a timer on each. Tokens stay put; damage numbers float off
 ; and bees fly around, so only things seen twice in the same spot count.
 Remember(list, now := A_TickCount) {         ; now: when the picture was taken
     global Tracks, Target
+    if Sight.on
+        HoldStill(list, now)
     slow := Sight.on ? Sight.lag * 1.6 : 0       ; the AI answers a bit later, so wait that much longer for the next look
     ; Match in field coordinates after Track and Relocate. Give the closest pairs
     ; first choice even when the detector reports a weaker neighbour first.
@@ -375,6 +407,8 @@ BestToken(place) {
     now := A_TickCount, best := 0, bestScore := 0, speed := Max(6, LastSpeed * SpeedFix / 4), part := Room(place)
     for t1 in Tracks {
         age := (now - t1.first) / 1000, life := LifeOf(t1.kind)
+        if (t1.at && now - t1.at < 450)  ; just ran over it, so it's in the bag. On to the next
+            continue
         if (t1.tries >= 2 || (!t1.here && now - t1.last > 150 + Sight.lag * 2) || !RealToken(t1))
             continue
         if (age > life * 2.5 + 5)       ; no token lies around this long, so it's something else
@@ -392,7 +426,7 @@ BestToken(place) {
         for t2 in Tracks
             if (t2 != t1 && t2.here && t2.hits >= 2 && !t2.tries && Abs(t2.x - t1.x) + Abs(t2.y - t1.y) < 4)
                 gain += WORTH[t2.kind] * 0.3
-        score := gain / (time + 0.35) * (t1 = Target ? 2 : 1)    ; don't keep changing its mind
+        score := gain / (time + 0.2) * (t1 = Target ? 1.5 : 1)    ; don't keep changing its mind
         if (score > bestScore)
             best := t1, bestScore := score
     }
@@ -414,7 +448,13 @@ SaveSamples(bmp, list) {
 }
 ; The edges of the field tell where you really are, however fast you run and whatever pushed you.
 Relocate(see, seenX, seenY) {
-    global PosX, PosY, SpeedFix, FixCount, BearNew
+    global Target, PosX, PosY, SpeedFix, FixCount, BearNew, CamFar
+    ; A wall behind you pushes the camera closer, and then everything looks bigger. The field's known width tells how much.
+    if (FieldLocked && see[1].lines >= 5 && see[2].lines >= 5 && see[1].off <= 0.5 && see[2].off <= 0.5) {
+        ratio := 2 * Here.wide / Max(1, see[1].far + see[2].far)
+        if (ratio > 0.6 && ratio < 1.6 && Abs(ratio - 1) > 0.04)
+            CamFar := Max(7, Min(20, CamFar * (1 + 0.4 * (ratio - 1))))
+    }
     static far := [0, 0], anchor := [0, 0, 0, 0], heading := [0, 0], votes := [0, 0]
     ok := []
     for e in see
@@ -435,16 +475,22 @@ Relocate(see, seenX, seenY) {
             ; on the error, not the player's changing absolute position.
             i := A_Index, j := i * 2
             paired := ok[j-1] && ok[j] && Abs(see[j-1].far + see[j].far - 2*half) <= 2
-            if (Abs(off) < 0.35 || (!paired && Abs(off) > 3)) {
+            clear := A_Index = 1 ? (ok[1] && see[1].off <= 0.5 || ok[2] && see[2].off <= 0.5) : (ok[3] && see[3].off <= 0.5 || ok[4] && see[4].off <= 0.5)
+            if (Abs(off) < 0.3 || (!paired && Abs(off) > 3 && !clear)) {
                 votes[i] := 0, far[i] := 0
                 continue
             }
             votes[i] := off * far[i] > 0 && Abs(off - far[i]) <= 0.65 ? votes[i]+1 : 1
             far[i] := off
-            if (votes[i] < (paired ? 2 : 4))
+            ; Far off is still true when look after look says the same. Ignoring that once left us 12 flowers off, at the cliff.
+            big := Abs(off) > 3
+            if (votes[i] < (big ? 5 : paired ? 2 : 3))
                 continue
             votes[i] := 0
-            off := Max(-1.25, Min(1.25, off * (paired ? 0.65 : 0.35)))
+            if big
+                Log("Position was off by " Round(off, 1) (i = 1 ? " sideways" : " ahead") ", fixed"), Target := 0
+            else
+                off := Max(-1.5, Min(1.5, off * (paired ? 0.65 : 0.5)))
             ; Keep prior sightings in the corrected coordinate system.
             if Sight.pose               ; the picture the AI is still looking at too
                 i = 1 ? Sight.pose.x += off : Sight.pose.y += off
