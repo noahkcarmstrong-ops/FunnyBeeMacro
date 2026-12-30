@@ -132,7 +132,7 @@ ClaimQuests() {
         again := FindSame(ReadQuests(), q.title)
         if (!again || !again.complete)
             break                       ; misread, the next trip looks again
-        if (PollenPct() >= 1 && !Convert(0.9))
+        if (PollenPct() != 0 && !Convert())
             break
         bag := PollenPct()              ; only with an empty bag, because the way back is a reset
         if (bag < 0 || bag >= 1 || !AtHive())

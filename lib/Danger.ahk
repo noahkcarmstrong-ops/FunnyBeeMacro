@@ -18,6 +18,7 @@ LookForMobs(scan0, stride) {
         side := ((x1 + x2) / 2 - windowWidth / 2) / Lens.f * z
         ahead := z * (Lens.c + (windowHeight / 2 - y) / Lens.f * Lens.s) - Lens.back
         seen.Push({x: PosX + side, y: PosY + ahead, boss: NumGet(found, o + 12, "int"), last: now, ghost: false, seen: 1})
+        seen[seen.Length].bar := [x1, y, x2]
         FoeTime := now
         if (seen[seen.Length].boss && Stat.field = "Mountain Top")
             MondoSeen()
@@ -35,6 +36,8 @@ LookForMobs(scan0, stride) {
             old.RemoveAt(best)
         }
     }
+    for foe in old
+        foe.bar := 0
     for foe in old                      ; one that went behind the camera is still there, a little closer
         if (now - foe.last < (foe.ghost ? 900 : foe.y < PosY - 4 ? 1800 : 500))
             seen.Push(foe)

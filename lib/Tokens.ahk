@@ -150,8 +150,19 @@ LookAround() {
     cells := (windowWidth // 4 + 1) * (windowHeight // 4 + 1)
     if (cells != room)
         work := Buffer(cells * 36), room := cells
-    seenX := PosX, seenY := PosY, list := []
+    list := []
     bmp := Grab(windowX "|" windowY "|" windowWidth "|" windowHeight)
+    ; Account for movement during capture before comparing the image with the prediction.
+    Track(0)
+    seenX := PosX, seenY := PosY
+    if (FieldLocked && A_TickCount - MoveReadAt >= 32 && windowHeight >= offsetY+86) {
+        strip := Gdip_CloneBitmapArea(bmp, 0, offsetY+48, windowWidth, 38)
+        if strip {
+            try nextSpeed := ReadMoveIcons(strip)
+            finally Gdip_DisposeImage(strip)
+            global LastSpeed := nextSpeed
+        }
+    }
     Gdip_LockBits(bmp, 0, 0, windowWidth, windowHeight, &stride, &scan0, &data)
     DllCall(EdgeCode, "ptr", scan0, "int", stride // 4, "int", windowWidth, "int", windowHeight, "ptr", work, "ptr", sides, "ptr", Geo)
     Grass := Map()
@@ -180,6 +191,7 @@ LookAround() {
             spot := ToField(x, y, 0.7)
             spot.x := PosX + spot.side, spot.y := PosY + spot.ahead, spot.px := x, spot.py := y
             spot.kind := KINDS[NumGet(found, o + 12, "int")]
+            spot.radius := Max(10, NumGet(found, o + 8, "int") * 4 + 3)
             list.Push(spot)
         }
         Remember(list)
@@ -188,6 +200,18 @@ LookAround() {
     if (S["Debug"] && Here)
         SaveSamples(bmp, list)
     Gdip_DisposeImage(bmp)
+    if (Running && S["Chams"] = "On" && WinActive(S["Target"]))
+        DrawChams(list)
+    if FieldLocked {
+        static scans := 0, since := 0
+        if (!since || A_TickCount - since > 12000)
+            since := A_TickCount, scans := 0
+        scans++
+        if (A_TickCount - since >= 5000) {
+            Log(Format("Field scans {:.1f}/s, speed {:.1f}{} correction x{:.2f}", scans*1000/(A_TickCount-since), LastSpeed, SpeedWhy, SpeedFix))
+            since := A_TickCount, scans := 0
+        }
+    }
     return list
 }
 GrassAt(work, row, side, ahead, off := 1, half := 7) {     ; share of grass around a spot, 0 to 1. "off" if it's off screen
@@ -234,22 +258,54 @@ LifeOf(kind) {
 Remember(list) {
     global Tracks, Target
     now := A_TickCount
+    ; Match in field coordinates after Track and Relocate. Give the closest pairs
+    ; first choice even when the detector reports a weaker neighbour first.
+    buckets := [[],[],[],[],[],[],[],[]]
     for t1 in Tracks
         t1.here := false
     for spot in list {
-        best := 0, near := 0.9
+        spot.matched := false
         for t1 in Tracks {
-            d := Sqrt((t1.x - spot.x) ** 2 + (t1.y - spot.y) ** 2)
-            if (d < near && !t1.here)
-                best := t1, near := d
+            elapsed := now - t1.last
+            if (elapsed > (t1.at ? 150 : t1.hits < 2 ? 220 : 420))
+                continue
+            dx := t1.x - spot.x, dy := t1.y - spot.y
+            if (Abs(dx) > 1.2 || Abs(dy) > 1.2)
+                continue
+            ; A short gap during motion can leave a larger position error.
+            same := t1.kind = spot.kind
+            drift := same && t1.hits >= 2 && Dirs != "" ? Min(0.3, elapsed * LastSpeed * SpeedFix / 28000) : 0
+            d := Sqrt(dx*dx + dy*dy)
+            if (d < 0.9 + drift) {
+                rank := d + (same ? 0 : 0.23) + (elapsed > 200 ? 0.10 : 0)
+                buckets[Min(8, 1 + Floor(rank * 6))].Push([spot, t1])
+            }
         }
-        if best {
-            best.x += (spot.x - best.x) * 0.5, best.y += (spot.y - best.y) * 0.5
+    }
+    for group in buckets {
+        for pair in group {
+            spot := pair[1], best := pair[2]
+            if (spot.matched || best.here)
+                continue
+            spot.matched := true
+            best.radius := spot.radius, best.px := spot.px, best.py := spot.py
+            weight := now - best.last > 120 ? 0.8 : 0.55
+            best.x += (spot.x - best.x) * weight, best.y += (spot.y - best.y) * weight
             best.last := now, best.hits++, best.missed := 0, best.here := true
-            if (spot.kind != best.kind && ++best.other >= 3)
-                best.kind := spot.kind, best.other := 0
-        } else
-            Tracks.Push({x: spot.x, y: spot.y, kind: spot.kind, first: now, last: now, hits: 1, missed: 0, other: 0, tries: 0, at: 0, here: true})
+            ; Three consistent alternate faces, not three unrelated mistakes.
+            if (spot.kind = best.kind)
+                best.other := 0
+            else {
+                best.other := best.other && best.alternate = spot.kind ? best.other+1 : 1
+                best.alternate := spot.kind
+                if (best.other >= 3)
+                    best.kind := spot.kind, best.other := 0
+            }
+        }
+    }
+    for spot in list {
+        if !spot.matched
+            Tracks.Push({x: spot.x, y: spot.y, kind: spot.kind, px:spot.px, py:spot.py, radius:spot.radius, first: now, last: now, hits: 1, missed: 0, other: 0, alternate:"", tries: 0, at: 0, here: true})
     }
     i := Tracks.Length
     while (i > 0) {
@@ -260,7 +316,7 @@ Remember(list) {
             Stat.tokens++, Tracks.RemoveAt(i)
             if (Target = t1)
                 Target := 0
-        } else if (t1.missed >= (t1.hits < 3 ? 2 : 4) || now - t1.last > 2500) {
+        } else if (t1.hits < 2 ? t1.missed >= 2 || now - t1.last > 220 : now - t1.last > 420) {
             age := (t1.last - t1.first) / 1000
             if (t1.hits >= 5 && !t1.tries && age < 40) {    ; watched it despawn, so learn from it
                 life := LifeOf(t1.kind)
@@ -281,7 +337,7 @@ BestToken(place) {
     now := A_TickCount, best := 0, bestScore := 0, speed := Max(6, LastSpeed * SpeedFix / 4), part := Room(place)
     for t1 in Tracks {
         age := (now - t1.first) / 1000, life := LifeOf(t1.kind)
-        if (t1.hits < 2 || now - t1.first < 120 || t1.tries >= 2)
+        if (t1.hits < 2 || now - t1.first < 120 || t1.tries >= 2 || (!t1.here && now - t1.last > 150))
             continue
         if (age > life * 2.5 + 5)       ; no token lies around this long, so it's something else
             continue
@@ -296,7 +352,7 @@ BestToken(place) {
         if (t1.kind = "Haste" && LastSpeed > S["Speed"] * 1.85)
             gain := 0.8                ; Haste is nearly maxed out already
         for t2 in Tracks
-            if (t2 != t1 && t2.hits >= 2 && !t2.tries && Abs(t2.x - t1.x) + Abs(t2.y - t1.y) < 4)
+            if (t2 != t1 && t2.here && t2.hits >= 2 && !t2.tries && Abs(t2.x - t1.x) + Abs(t2.y - t1.y) < 4)
                 gain += WORTH[t2.kind] * 0.3
         score := gain / (time + 0.35) * (t1 = Target ? 2 : 1)    ; don't keep changing its mind
         if (score > bestScore)
@@ -321,38 +377,66 @@ SaveSamples(bmp, list) {
 ; The edges of the field tell where you really are, however fast you run and whatever pushed you.
 Relocate(see, seenX, seenY) {
     global PosX, PosY, SpeedFix, FixCount, BearNew
-    static far := [0, 0], anchor := [0, 0, 0, 0], heading := [0, 0]
+    static far := [0, 0], anchor := [0, 0, 0, 0], heading := [0, 0], votes := [0, 0]
     ok := []
     for e in see
         ok.Push(e.lines >= (A_Index = 4 ? 3 : 5) && e.off <= 1.5)
     spots := [Middle(ok[1], see[1].far, ok[2], see[2].far, "wide", seenX)
         , Middle(ok[3], see[3].far, ok[4], see[4].far, "long", seenY)]
     if (FixCount < 0)
-        FixCount := 0, far := [0, 0], anchor := [OdoX, OdoY, seenX, seenY]
+        FixCount := 0, far := [0, 0], anchor := [OdoX, OdoY, seenX, seenY], votes := [0, 0], heading := [0, 0]
     loop 2 {
         real := spots[A_Index], half := A_Index = 1 ? Here.wide : Here.long
-        if (real = "" || Abs(real) > half + 2)
+        if (real = "" || Abs(real) > half + 2) {
+            votes[A_Index] := 0, far[A_Index] := 0
             continue
+        }
         off := real - (A_Index = 1 ? seenX : seenY)
-        if (Abs(off) > 2.5) {           ; a big jump has to show up twice in a row
+        if FieldLocked {
+            ; Track() moves the player. Only realign when successive scans agree
+            ; on the error, not the player's changing absolute position.
+            i := A_Index, j := i * 2
+            paired := ok[j-1] && ok[j] && Abs(see[j-1].far + see[j].far - 2*half) <= 2
+            if (Abs(off) < 0.35 || (!paired && Abs(off) > 3)) {
+                votes[i] := 0, far[i] := 0
+                continue
+            }
+            votes[i] := off * far[i] > 0 && Abs(off - far[i]) <= 0.65 ? votes[i]+1 : 1
+            far[i] := off
+            if (votes[i] < (paired ? 2 : 4))
+                continue
+            votes[i] := 0
+            off := Max(-1.25, Min(1.25, off * (paired ? 0.65 : 0.35)))
+            ; Keep prior sightings in the corrected coordinate system.
+            for group in [Tracks, Foes]
+                for item in group {
+                    if (i = 1)
+                        item.x += off
+                    else
+                        item.y += off
+                }
+        } else if (Abs(off) > 2.5) {
             if (far[A_Index] = 0 || Abs(off - far[A_Index]) > 2) {
                 far[A_Index] := off
                 continue
             }
         }
         FixCount++
-        share := Abs(off) > 2.5 ? 1 : 0.8
+        share := FieldLocked || Abs(off) > 2.5 ? 1 : 0.8
         far[A_Index] := 0
         ; learn your speed on straight runs: how far did we really get compared to what we thought?
         odo := A_Index = 1 ? OdoX : OdoY
         way := A_Index = 1 ? InStr(Dirs, "d") - InStr(Dirs, "a") : InStr(Dirs, "w") - InStr(Dirs, "s")
         way := way > 0 ? 1 : way < 0 ? -1 : 0
         went := odo - anchor[A_Index], got := real - anchor[A_Index + 2]
-        if (way != heading[A_Index] || !way || Abs(off) > 2.5)
+        if (way != heading[A_Index] || !way || Abs(off) > 2.5 || (FieldLocked && !paired))
             heading[A_Index] := way, anchor[A_Index] := odo, anchor[A_Index + 2] := real
         else if (Abs(went) > 2) {
-            if (got / went > 0.5 && got / went < 2.2)
-                SpeedFix := Max(0.7, Min(2.2, SpeedFix * (1 + (BearNew > 0 ? 0.8 : 0.35) * (got / went - 1)))), BearNew := Max(0, BearNew - 1), OnBear && KeepFix()
+            if (got / went > 0.5 && got / went < 2.2) {
+                weight := FieldLocked ? 0.15 : BearNew > 0 ? 0.8 : 0.35
+                SpeedFix := Max(0.9, Min(1.12, SpeedFix * (1 + weight * (got / went - 1))))
+                BearNew := Max(0, BearNew - 1), OnBear && KeepFix()
+            }
             anchor[A_Index] := odo, anchor[A_Index + 2] := real
         }
         if (A_Index = 1)
@@ -366,7 +450,7 @@ Middle(okPlus, plus, okMinus, minus, side, guess) {
     if (okPlus && okMinus && Abs(plus + minus - 2 * half) < 5) {
         global CamFar                   ; both edges in sight: the field's known size gives the exact zoom
         off := 2 * half / (plus + minus)
-        if (off > 0.8 && off < 1.25)
+        if (!FieldLocked && off > 0.8 && off < 1.25)
             CamFar := Max(10, Min(20, CamFar * (1 + 0.2 * (off - 1))))
         return (minus - plus) / 2
     }

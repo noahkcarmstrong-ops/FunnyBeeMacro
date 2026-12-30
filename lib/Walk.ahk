@@ -8,7 +8,16 @@ Walk(n)
 	{
 		Guard()    ; stops at once if you press Stop, waits if you leave Roblox
 		TurnTick() ; the camera can turn while we run
-		walked += Track(DetectMovespeed(&s, &f))
+		if (FieldLocked && LastSpeed && A_TickCount - MoveReadAt < 32) {
+			; Use the latest frame between reads, without capturing identical icons in a tight loop.
+			DllCall("Sleep", "uint", 2)
+			walked += Track(0)
+		} else {
+			speed := DetectMovespeed(&s, &f)
+			if (speed = 10000000)
+				throw StopRun("Lost the game window")
+			walked += Track(speed)
+		}
 	}
 }
 ; Adds the ground covered since the last call to your position, in the direction being held.
@@ -32,64 +41,23 @@ Track(speed)
 	return gone
 }
 
+global MoveReadAt := 0
 DetectMovespeed(&s, &f, hasteCap:=0)
 {
 	DllCall("QueryPerformanceCounter", "Int64*", &s := 0)
-	
+
 	global windowX, windowY, windowWidth, windowHeight, hasty_guard, gifted_hasty, base_movespeed, buff_characters, bitmaps, offsetY
-	
+
 	; check roblox window exists
 	UpdateWindow()
 	if (windowWidth = 0)
 		return (DllCall("QueryPerformanceCounter", "Int64*", &f := 0), 10000000) ; large number to break walk loop
-	
+
 	; get screen bitmap of buff area from client window
 	pBMArea := Grab(windowX "|" windowY+offsetY+48 "|" windowWidth "|38")
-	
-	; find haste buffs. Normal haste is always left of coconut haste
-	haste := 0, coconut_haste := 0
-	Loop 14
-	{
-		x := (A_Index - 1) * 38
-		if !IsHaste(pBMArea, x)
-			continue
-		if haste
-		{
-			coconut_haste := 1
-			break
-		}
-		haste := StackNumber(pBMArea, x)
-	}
-	
-	blur := UiSize = 1 ? 0 : 16		; resized icons are a little soft
-	; find other movespeed affecting buffs (haste+, bear, oil, super smoothie)
-	haste_plus := (Gdip_ImageSearch(pBMArea, bitmaps["pBMHastePlus"], , , 25, , 27, blur, , 2) = 1) ; SearchDirection 2 is faster for on/off
-	oil := (Gdip_ImageSearch(pBMArea, bitmaps["pBMOil"], , , 25, , 27, 4 + blur, , 2) = 1)
-	smoothie := (Gdip_ImageSearch(pBMArea, bitmaps["pBMSmoothie"], , , 25, , 27, 4 + blur, , 2) = 1)
-	bear := 0		; what the form adds to your speed
-	Loop 14		; Black Bear's face: tan muzzle, dark eyes, gray fur
-	{
-		x := (A_Index - 1) * 38
-		c1 := Rgb(Gdip_GetPixel(pBMArea, x + 17, 28) & 0xFFFFFF), c2 := Rgb(Gdip_GetPixel(pBMArea, x + 14, 18) & 0xFFFFFF), c3 := Rgb(Gdip_GetPixel(pBMArea, x + 24, 18) & 0xFFFFFF), c4 := Rgb(Gdip_GetPixel(pBMArea, x + 4, 22) & 0xFFFFFF)
-		if (c1[1] > 165 && c1[1] - c1[3] > 40 && c1[1] > c1[2] && Max(c2*) < 75 && Max(c3*) < 75 && Max(c4*) < 130 && Max(c4*) > 70 && Max(c4*) - Min(c4*) < 25)
-			bear := 4
-	}
-	for v in ["Brown","Black","Panda","Polar","Gummy","Science","Mother"]
-	{
-		if (Gdip_ImageSearch(pBMArea, bitmaps["pBMBear" v], , , 25, , 27, 8 + blur, , 2) = 1)
-		{
-			bear := v = "Gummy" ? 24 : 4
-			break
-		}
-	}
-	Gdip_DisposeImage(pBMArea)
-	BearForm(bear > 0)
-	
-	; use movespeed formula on obtained values
-	v := ((base_movespeed + (coconut_haste ? 10 : 0) + bear) * (hasty_guard ? 1.1 : 1) * (gifted_hasty ? 1.15 : 1) * (1 + max(0, haste-hasteCap)*0.1) * (haste_plus ? 2 : 1) * (oil ? 1.2 : 1) * (smoothie ? 1.25 : 1))
-	
-	if !hasteCap
-		LiveSpeed(v, (haste ? " + Haste x" haste : "") (coconut_haste ? " + Coconut" : "") (bear ? bear = 24 ? " + Gummy" : " + Bear" : "") (haste_plus ? " + Haste+" : "") (oil ? " + Oil" : "") (smoothie ? " + Smoothie" : ""))
+
+	try v := ReadMoveIcons(pBMArea, hasteCap)
+	finally Gdip_DisposeImage(pBMArea)
 	DllCall("QueryPerformanceCounter", "Int64*", &f := 0)
 	static looks := 0, spent := 0
 	if (looks < 500 && ++looks) {
@@ -98,4 +66,98 @@ DetectMovespeed(&s, &f, hasteCap:=0)
 			DllCall("QueryPerformanceFrequency", "Int64*", &hz := 1), Log("Reading your boosts takes " Round(spent / looks / hz * 1000, 1) " ms")
 	}
 	return v
+}
+
+; Speed bonuses: github.com/NatroTeam/NatroMacro/blob/main/lib/Walk.ahk
+; Gummy Bear Morph has a separate +24 bonus (www.bsswiki.org/wiki/Buffs).
+ReadMoveIcons(pBMArea, hasteCap := 0)
+{
+	global MoveReadAt
+	if !hasteCap
+		MoveReadAt := A_TickCount
+	; Pre-filter all visible slots, not just the first 14. Only candidates need
+	; the full icon checks. Don't call any GDI+ functions while locked.
+	slots := Gdip_GetImageWidth(pBMArea) // 38
+	candidates := [], bear := 0, haste := 0, coconut_haste := 0
+	if Gdip_LockBits(pBMArea, 0, 0, slots*38, 38, &stride, &scan, &data, 1)
+		return base_movespeed * (hasty_guard ? 1.1 : 1) * (gifted_hasty ? 1.15 : 1)
+	try {
+		loop slots {
+			x := (A_Index - 1) * 38, col := scan + 4*x
+			; Every accepted Haste icon has a pale corner at y=34, 35 or 37.
+			if ((NumGet(col, 34*stride + 8, "UInt") & 255) >= 225 || (NumGet(col, 35*stride + 8, "UInt") & 255) >= 225 || (NumGet(col, 37*stride + 8, "UInt") & 255) >= 225)
+				candidates.Push(x)
+			; Panda and Polar share the eye/nose layout. Their icon background
+			; changes as time runs down, so check the face itself too.
+			if ((NumGet(col, 34*stride + 76, "UInt") & 255) < 100
+				&& (NumGet(col, 17*stride + 56, "UInt") & 255) < 115
+				&& (NumGet(col, 17*stride + 96, "UInt") & 255) < 115
+				&& Min(Rgb(NumGet(col, 21*stride + 76, "UInt") & 0xFFFFFF)*) > 170
+				&& Min(Rgb(NumGet(col, 30*stride + 12, "UInt") & 0xFFFFFF)*) > 165
+				&& Min(Rgb(NumGet(col, 30*stride + 140, "UInt") & 0xFFFFFF)*) > 165)
+				bear := 4
+			muzzle := NumGet(col, 28*stride + 68, "UInt")
+			red := (muzzle >> 16) & 255
+			if (red <= 165 || red - (muzzle & 255) <= 40 || red <= ((muzzle >> 8) & 255))
+				continue
+			eyes := NumGet(col, 18*stride + 56, "UInt") | NumGet(col, 18*stride + 96, "UInt")
+			if (eyes & 0x808080)
+				continue
+			c2 := Rgb(NumGet(col, 18*stride + 56, "UInt") & 0xFFFFFF)
+			c3 := Rgb(NumGet(col, 18*stride + 96, "UInt") & 0xFFFFFF)
+			c4 := Rgb(NumGet(col, 22*stride + 16, "UInt") & 0xFFFFFF)
+			if (Max(c2*) < 75 && Max(c3*) < 75 && Max(c4*) < 130 && Max(c4*) > 70 && Max(c4*) - Min(c4*) < 25)
+				bear := 4
+		}
+	} finally Gdip_UnlockBits(pBMArea, &data)
+	for x in candidates {
+		if !IsHaste(pBMArea, x) && !RunnerIcon(pBMArea, x)
+			continue
+		if haste {
+			coconut_haste := 1
+			break
+		}
+		haste := StackNumber(pBMArea, x)
+	}
+	blur := UiSize = 1 ? 0 : 16		; resized icons are a little soft
+	; find other movespeed affecting buffs (haste+, bear, oil, super smoothie)
+	haste_plus := (Gdip_ImageSearch(pBMArea, bitmaps["pBMHastePlus"], , , 25, , 27, blur, , 2) = 1) ; SearchDirection 2 is faster for on/off
+	oil := (Gdip_ImageSearch(pBMArea, bitmaps["pBMOil"], , , 25, , 27, 4 + blur, , 2) = 1)
+	smoothie := (Gdip_ImageSearch(pBMArea, bitmaps["pBMSmoothie"], , , 25, , 27, 4 + blur, , 2) = 1)
+	for v in ["Gummy","Brown","Black","Panda","Polar","Science","Mother"]
+	{
+		if (Gdip_ImageSearch(pBMArea, bitmaps["pBMBear" v], , , 25, , 27, 8 + blur, , 2) = 1)
+		{
+			bear := v = "Gummy" ? 24 : 4
+			break
+		}
+	}
+	bear := BearForm(bear)
+	; use movespeed formula on obtained values
+	v := ((base_movespeed + (coconut_haste ? 10 : 0) + bear) * (hasty_guard ? 1.1 : 1) * (gifted_hasty ? 1.15 : 1) * (1 + max(0, haste-hasteCap)*0.1) * (haste_plus ? 2 : 1) * (oil ? 1.2 : 1) * (smoothie ? 1.25 : 1))
+
+	if !hasteCap
+		LiveSpeed(v, (haste ? " + Haste x" haste : "") (coconut_haste ? " + Coconut" : "") (bear ? bear = 24 ? " + Gummy" : " + Bear" : "") (haste_plus ? " + Haste+" : "") (oil ? " + Oil" : "") (smoothie ? " + Smoothie" : ""))
+	return v
+}
+
+; Compressed screenshots and scaling soften the border. Check the runner's
+; extended foot between the pale lower corners; a Melody note has a black head.
+RunnerIcon(bmp, x) {
+	body := Rgb(Gdip_GetPixel(bmp,x+22,19) & 0xFFFFFF)
+	if (Min(body*) < 102 || Max(body*) > 150 || Max(body*) - Min(body*) > 24)
+		return false
+	for y in [36,35,34] {
+		if (Diff(Gdip_GetPixel(bmp,x+4,y) & 0xFFFFFF, 0xF0F0F0) > 28
+			|| Diff(Gdip_GetPixel(bmp,x+11,y) & 0xFFFFFF, 0xF0F0F0) > 28
+			|| Diff(Gdip_GetPixel(bmp,x+35,y) & 0xFFFFFF, 0xF0F0F0) > 28)
+			continue
+		for dx in [6,8,9] {
+			foot := Rgb(Gdip_GetPixel(bmp,x+dx,y-9) & 0xFFFFFF)
+			if (Min(foot*) < 66 || Max(foot*) > 165 || Max(foot*) - Min(foot*) > 38)
+				continue 2
+		}
+		return true
+	}
+	return false
 }

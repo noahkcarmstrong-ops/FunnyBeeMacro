@@ -34,6 +34,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Zone.ahk
 #Include lib\Mouse.ahk
 #Include lib\Update.ahk
+#Include lib\Chams.ahk
 
 global VERSION := "0.36"
 global INI := A_ScriptDir "\settings.ini"
@@ -43,7 +44,7 @@ global GOALS := ["Until I press Stop", "Honey", "Minutes", "Bags"]
 global KEYMAP := Map("w", "sc011", "a", "sc01E", "s", "sc01F", "d", "sc020", "space", "sc039", "e", "sc012"
     , "comma", "sc033", "period", "sc034", "esc", "sc001", "r", "sc013", "enter", "sc01C", "lookup", "sc149", "lookdown", "sc151", "zoomout", "sc018", "zoomin", "sc017")
 global S := Map()              ; settings
-global Running := false, PausedMs := 0
+global Running := false, PausedMs := 0, FieldLocked := false
 global PosX := 0, PosY := 0, Shots := 0, ShotTime := 0   ; tiles from the middle of the field
 global SAFE_FIELD := "Sunflower"        ; no mobs live here
 global Deaths := Map(), AvoidUntil := Map(), DangerShots := 0
@@ -54,6 +55,7 @@ global Cam := 0, RouteCam := 0, Dirs := ""   ; where the camera and the route ar
 global Here := 0, FixCount := 0, SpeedFix := 1, OdoX := 0, OdoY := 0, Patch := 0, FlyTime := 0, FlyDue := 0, HopAll := false
 global AtHome := false, ViewKnown := false      ; do we know which way the camera points?
 global SellNow := false, BoostText := "", BoostTime := 0, NameTime := 0
+global SELL_AT := 95
 global Held := Map()           ; keys we are holding down
 global Stat := {start: 0, bags: 0, tokens: 0, status: "Ready", pct: -1, field: "", honey: 0, honey0: 0, honeyTime: 0}
 global windowX := 0, windowY := 0, windowWidth := 0, windowHeight := 0, offsetY := 0, RealW := 0, RealH := 0, UiSize := 1
@@ -82,6 +84,7 @@ Hotkey "F1", (*) => StartMacro()
 Hotkey "F2", (*) => Running ? StopMacro("Stopped") : StartMacro(true), "T2"     ; T2: so a second F2 can stop what the first one started
 Hotkey "F3", (*) => StopMacro("Stopped")
 Hotkey "F4", (*) => ToggleMenu()
+Hotkey "F6", (*) => SlideTo("Chams", S["Chams"] = "On" ? "Off" : "On")
 Hotkey "F7", (*) => Calibrate()
 Hotkey "F8", (*) => Snapshot("snapshot")
 if A_Args.Length && A_Args[1] = "/start"
@@ -92,8 +95,15 @@ return
 SelfUpdate() {
     static first := FileStamp()
     if (!Running && FileStamp() != first) {
-        Sleep 3000                      ; let every file finish copying
-        Reload()
+        pending := FileStamp()
+        Sleep 3000
+        if (Running || pending != FileStamp())
+            return
+        try {
+            code := RunWait(ENGINE ' /ErrorStdOut /validate "' A_ScriptFullPath '"', , "Hide")
+            if (!code && !Running && pending = FileStamp())
+                Restart()
+        }
     }
 }
 FileStamp() {
@@ -107,7 +117,7 @@ FileStamp() {
 LoadSettings() {
     defaults := Map("Field", "Strawberry", "Pattern", "Figure 8", "Speed", 28, "Goal", GOALS[1]
         , "GoalAmount", 10, "Quest", "Off", "MaxHours", 8, "SprinklerKey", 1, "ResetWait", 8, "ConvertMinutes", 10
-        , "Travel", "Smart", "Glider", "Glider", "Sprinkler", "Silver (2)", "StuckMinutes", 2, "Debug", 1, "BarLeft", "", "BarRight", "", "BarY", "", "HudCorner", "Bottom left", "Extras", "Off"
+        , "Travel", "Smart", "Glider", "Glider", "Sprinkler", "Silver (2)", "StuckMinutes", 2, "Debug", 1, "BarLeft", "", "BarRight", "", "BarY", "", "HudCorner", "Bottom left", "Extras", "Off", "Chams", "Off"
         , "Target", "ahk_exe RobloxPlayerBeta.exe")
     for key, def in defaults
         S[key] := IniRead(INI, "Settings", key, def)
@@ -165,6 +175,8 @@ BuildHud() {
     H.shown := false
 }
 UpdateHud() {
+    if (!Running || S["Chams"] != "On" || !WinActive(S["Target"]))
+        HideChams()
     StreamCheck()
     hwnd := WinExist(S["Target"])
     want := Running && hwnd && WinGetMinMax(hwnd) != -1
@@ -176,7 +188,8 @@ UpdateHud() {
         return
     }
     SetText(H.title, Quest.on && Quest.line != "" ? Quest.line : Stat.field)
-    SetText(H.boost, Running && SpeedNow ? "Speed " Round(SpeedNow) BoostText : BoostText)
+    live := FieldLocked && S["Chams"] = "On"
+    SetText(H.boost, Running && SpeedNow ? "Speed " Round(SpeedNow, 1) (live ? StrReplace(SpeedWhy, " + ", "  ") : BoostText) : BoostText)
     SetText(H.status, Stat.status)
     width := Max(1, P(266 * Max(0, Stat.pct) / 100))
     if (width != H.width)
@@ -608,14 +621,20 @@ StackNumber(bmp, x0) {
         0, "..###..|.#####.|##...##|##...##|#.....#|#.....#|#.....#|#.....#|##...##|##...##|.#####.|..###..")
     static known := Map()
     on := [], key := ""
-    loop HT {
-        y := A_Index, line := []
-        loop W {
-            v := Rgb(Gdip_GetPixel(bmp, x0 + 13 + A_Index, 19 + y) & 0xFFFFFF)
-            white := Min(v*) >= 170, line.Push(white), key .= white
+    ; Read the digit patch in one lock instead of 432 individual pixel calls.
+    if Gdip_LockBits(bmp, x0 + 14, 20, W, HT, &stride, &scan, &data, 1)
+        return 1
+    try {
+        loop HT {
+            row := scan + (A_Index - 1) * stride, line := []
+            loop W {
+                v := NumGet(row, (A_Index - 1) * 4, "UInt")
+                white := (v & 255) >= 170 && ((v >> 8) & 255) >= 170 && ((v >> 16) & 255) >= 170
+                line.Push(white), key .= white
+            }
+            on.Push(line)
         }
-        on.Push(line)
-    }
+    } finally Gdip_UnlockBits(bmp, &data)
     if known.Has(key)                   ; seen this exact number before, no need to work it out again
         return known[key]
     if (known.Count > 3000)
@@ -739,7 +758,7 @@ Brake(place, seconds) {
 }
 ; How much of the field is used for tokens. Smaller when you're fast, and on the mountain, where
 ; a mistake means a long way down.
-Room(place) => (place = PLACES["Mountain Top"] ? 0.82 : 0.86) - Max(0, Min(0.12, (LastSpeed * SpeedFix - 32) / 300)) - (BearNew > 0 ? 0.12 : 0)
+Room(place) => (place = PLACES["Mountain Top"] ? 0.70 : 0.74) - Max(0, Min(0.12, (LastSpeed * SpeedFix - 32) / 300)) - (BearNew > 0 ? 0.12 : 0)
 ; Mountain Top is full of red flowers. None in sight for a while means we're not up there.
 WrongField() {
     static none := 0
@@ -805,6 +824,10 @@ BestEscape(mobs, place) {
 }
 ; Goes to a spot in the field, measured from its middle. Stops early at the field's edge, and when
 ; asked to, as soon as a token shows up.
+FieldStep() {
+    ; The keys stay held while scanning. Shorten the extra walk between scans.
+    return FieldLocked ? Min(1.2, Max(0.16, LastSpeed * SpeedFix / 200)) : 1.2
+}
 GoToSpot(x, y, place, watch := false) {
     fast := 1
     loop 60 {
@@ -813,7 +836,11 @@ GoToSpot(x, y, place, watch := false) {
         if (far < Max(0.45, LastSpeed * SpeedFix / 60))
             return true
         keys := TowardKeys(dx, dy)
-        Move(keys, Min(1.2, Max(0.3, Abs(dx) > 0.3 && Abs(dy) > 0.3 ? Min(Abs(dx), Abs(dy)) * 1.414 : Max(Abs(dx), Abs(dy)))))
+        if (FieldLocked && Leaving(keys, place)) {
+            Steer("")
+            return false
+        }
+        Move(keys, Min(FieldStep(), Max(0.3, Abs(dx) > 0.3 && Abs(dy) > 0.3 ? Min(Abs(dx), Abs(dy)) * 1.414 : Max(Abs(dx), Abs(dy)))))
         LookAround()
         if Leaving(keys, place) {
             FixEdge(keys, place)
@@ -844,16 +871,84 @@ FixEdge(keys, place) {                  ; too close to the edge: go back toward 
     for way, share in Grass             ; go where the grass is, even if that isn't where we expected
         if (share > most)
             best := way, most := share
-    Move(best, 2)
+    if FieldLocked {
+        Steer("")
+        if (!EdgeAhead(home) && (Abs(PosX) > 1 || Abs(PosY) > 1))
+            best := home
+        if !EdgeAhead(best)
+            Move(best, Min(1, FieldStep() * 2))
+        Steer("")
+        LookAround()
+    } else
+        Move(best, 2)
 }
-; No grass anywhere around means we're out of the field, whatever our position says.
+; Bright abilities can hide every nearby flower while the distant edges remain visible.
+FieldSpanMatches(place) {
+    if (!place || LastSee.Length != 4 || Abs(PosX) >= place.wide || Abs(PosY) >= place.long)
+        return false
+    for i, half in [place.wide, place.long] {
+        plus := LastSee[i*2-1], minus := LastSee[i*2]
+        if (plus.lines < 5 || minus.lines < (i = 1 ? 5 : 3) || Max(plus.off, minus.off) > 1.5)
+            continue
+        predicted := i = 1 ? PosX : PosY
+        if (Abs(plus.far + minus.far - 2*half) <= 2 && Abs((minus.far-plus.far)/2-predicted) <= 3)
+            return true
+    }
+    return false
+}
+RecoverField(place) {
+    global Here, FieldLocked, Tracks, Target
+    ReleaseAll()
+    want := Stat.field
+    Log("Lost grass in " want " at " PollenPct() "%. Checking again")
+    Wait(200)
+    flowers := SeesField(), said := FieldFromMessages()
+    confirmed := flowers && said = want
+    if (!confirmed && (said = "" || said = want)) {
+        ; Stay still while Relocate checks for a consistent error in the locked position.
+        matches := 0
+        loop 8 {
+            Wait(65), LookAround()
+            matches := FieldSpanMatches(place) ? matches + 1 : 0
+            if (matches >= 2) {
+                Log("Confirmed " want " from both edges at " Round(PosX,1) ", " Round(PosY,1))
+                confirmed := true
+                break
+            }
+        }
+    }
+    if !confirmed {
+        Snapshot("lost")
+        Here := 0, FieldLocked := false
+        try {
+            if (!FindMyself() || Stat.field != want)
+                throw StopRun("Can't confirm " want ". Keeping your pollen. Press F2 in the field.")
+        } finally {
+            FieldLocked := true
+        }
+    }
+    Steer(""), Tracks := [], Target := 0
+    LookAround()
+    HoldMouse()
+    if !Threats().Length
+        GoToSpot(0, 0, place)
+    Steer("")
+    Status("Back in " want ". Farming")
+}
 Lost() {
-    static count := 0
+    static count := 0, since := 0, last := 0
     most := 0
     for way, share in Grass
         most := Max(most, share)
-    count := Grass.Count && most < 0.12 ? count + 1 : 0
-    if (count < 3)
+    now := A_TickCount
+    if (!Grass.Count || most >= 0.12 || FieldSpanMatches(Here)) {
+        count := 0
+        return false
+    }
+    if (!count || now-last > 3000)
+        since := now, count := 0
+    last := now
+    if (++count < 3 || now-since < 450)
         return false
     count := 0
     return true
@@ -864,6 +959,12 @@ GetTokens(place) {
     got := Stat.tokens, start := A_TickCount
     LookAround()
     while (A_TickCount - start < 7000) {
+        if (Abs(PosX) > place.wide * 0.76 || Abs(PosY) > place.long * 0.76) {
+            Steer("")
+            GoToSpot(0, 0, place)
+            Steer("")
+            break
+        }
         if !(t := BestToken(place))
             break
         Status(t.kind = "Tabby" ? "Tabby Love token!" : t.kind " token")
@@ -884,10 +985,12 @@ GetTokens(place) {
             FixEdge(keys, place)
             break
         }
-        Move(keys, Max(0.25, Min(1.2, Abs(dx) > 0.3 && Abs(dy) > 0.3 ? Min(Abs(dx), Abs(dy)) * 1.414 : far)))
+        Move(keys, Min(FieldStep(), Max(0.25, Abs(dx) > 0.3 && Abs(dy) > 0.3 ? Min(Abs(dx), Abs(dy)) * 1.414 : far)))
         LookAround()
-        if (Threats().Length || SellNow || PollenPct() >= 96)
+        if (Threats().Length || SellNow || PollenPct() >= SELL_AT) {
+            Steer("")
             break
+        }
     }
     return Stat.tokens - got || A_TickCount - start > 1500
 }
@@ -1447,16 +1550,31 @@ GoalDone() {
         return Stat.bags >= S["GoalAmount"]
     return false
 }
-; One full trip. Returns true if it worked.
-FarmTrip() {
-    global SellNow, AtHome
-    Status("Heading to the hive")
-    if (PollenPct() >= 1 && AtHive() && !Convert(0.99))     ; also the last few percent, or GoHome thinks we're lost with pollen
+; Is the bag really full? One high reading isn't enough.
+ReadyToSell() {
+    if ((Stat.pct := PollenPct()) < SELL_AT)
         return false
-    if (!AtHome || !ViewKnown || !AtHive())
+    Wait(150)
+    return (Stat.pct := PollenPct()) >= SELL_AT
+}
+FarmTrip() {
+    global SellNow, AtHome, ViewKnown
+    bag := PollenPct()
+    if (bag < 0)
+        throw StopRun("Can't read the pollen bar. Stopped safely.")
+    if (bag > 0 && AtHive()) {
+        if (bag >= SELL_AT && !Convert())
+            return false
+        if !ViewKnown {
+            SetTilt(20)
+            if !FaceAway()
+                throw StopRun("Keeping your pollen. Stand in a field and press F2.")
+            ViewKnown := true
+        }
+    } else if (!AtHome || !ViewKnown || !AtHive())
         GoHome()
     AtHome := false
-    if !Convert()
+    if (PollenPct() >= SELL_AT && !Convert())
         return false
     if ((!Quest.on || S["Goal"] = HoneyGoal) && GoalDone())
         return true
@@ -1491,19 +1609,21 @@ FarmTrip() {
     if !Farm()
         return false
     ProvenField(Stat.field), LearnSpeed()
-    Status(SellNow ? "Going to sell" : PollenPct() >= 90 ? "Bag full. Going home" : "Going home")
+    Status(ReadyToSell() ? "Bag full. Going home" : "Going home")      ; not full: a quest wants another field
     GoHome()
     return Convert()
 }
 ; Resetting empties your bag, so with pollen in it we walk home instead. Returns true if we got there.
 GoHome() {
     global AtHome := false
-    if (PollenPct() < 1) {
+    if (PollenPct() = 0) {
         global NoWayHome := false
         ResetToHive()
         return AtHome := true
     }
-    if (NoWayHome && Here)
+    if (PollenPct() < 0)
+        throw StopRun("Can't read the pollen bar, so I stopped to keep your pollen safe.")
+    if NoWayHome
         return WaitAtHive()
     if !ViewKnown
         throw StopRun("There's pollen in your bag. Press F2 if you're standing in a zone, or walk to your hive and press Start.")
@@ -1584,6 +1704,11 @@ ResetToHive() {
     UpdateWindow()
     PointAt(350, offsetY + 100)
     loop 3 {
+        if (!FindBar(true) || PollenPct() != 0)
+            throw StopRun("Can't confirm an empty bag. No reset.")
+        Wait(150)
+        if (PollenPct() != 0)
+            throw StopRun("Can't confirm an empty bag. No reset.")
         Tap("esc"), Wait(220)
         Tap("r"), Wait(220)
         Tap("enter")
@@ -1648,12 +1773,17 @@ FaceAway() {
     return true
 }
 ; Farms until the bag is full. Returns false if the bag stops filling (stuck or not in the field).
-Farm() {
+Farm(guessed := false) {
+    global FieldLocked := true
+    try return FarmLoop(guessed)
+    finally FieldLocked := false
+}
+FarmLoop(guessed) {
     global Here, FixCount
     Status("Farming")
     place := PLACES[Stat.field], steps := PatternSteps(S["Pattern"], place)
     best := start := PollenPct(), bestTime := A_TickCount, pausedAt := PausedMs
-    full := 0, wrongName := 0
+    full := 0, wrongName := 0, candidate := "", recoveries := []
     global NameTime := A_TickCount
     global Shots := 0, ShotTime := 0
     HoldMouse()
@@ -1696,9 +1826,23 @@ Farm() {
             if (A_TickCount - NameTime > 12000) {   ; now and then read which field the game says this is
                 Steer(""), said := FieldFromMessages()
                 global NameTime := A_TickCount - (said != "" && said != Stat.field ? 9000 : 0)
-                wrongName := said != "" && said != Stat.field ? wrongName + 1 : said != "" ? 0 : wrongName
+                if (said != "") {
+                    wrongName := said = Stat.field ? 0 : said = candidate ? wrongName + 1 : 1
+                    candidate := said
+                    if (said = Stat.field)
+                        guessed := false
+                }
                 if (wrongName >= 3) {
                     Snapshot("wrong-field"), Log("The game says this is " said ", not " Stat.field)
+                    if (guessed && !Quest.on) {
+                        ReleaseAll()
+                        global Tracks := [], Target := 0, Foes := [], Cam := 0, RouteCam := 0
+                        Status("Found " said ". Staying here")
+                        global FieldLocked := false
+                        SettleZone(said)
+                        SlideTo("Field", said)
+                        return ReadyToSell() || Farm()
+                    }
                     NowIn(said)         ; now we know the way home from here
                     Status("This is " said ". Going home from here")
                     ReleaseAll()
@@ -1733,16 +1877,18 @@ Farm() {
             if !evading
                 CheckCamera(place)
             if Lost() {
-                Here := 0, Snapshot("lost"), Log("No grass around, so I'm lost. Going back")
-                Status("Lost the field. Going back")
-                ReleaseAll()
-                return false
+                while (recoveries.Length && A_TickCount - recoveries[1] > 30000)
+                    recoveries.RemoveAt(1)
+                if (recoveries.Length >= 2)
+                    throw StopRun("Lost the field again. Keeping your pollen.")
+                recoveries.Push(A_TickCount)
+                RecoverField(place)
             }
             Stat.pct := p := PollenPct()
             RecordField(p)
             if (p > best)
                 best := p, bestTime := A_TickCount, pausedAt := PausedMs
-            full := p >= 96 ? full + 1 : 0      ; must read full twice in a row
+            full := p >= SELL_AT ? full + 1 : 0
             if (full >= 2) {
                 ReleaseAll()
                 return true
@@ -1774,10 +1920,12 @@ RecordField(pct) {
 }
 ; Makes honey until the bag reads empty. Pressing E twice would cancel it, so it only
 ; presses again when the bag has stopped going down.
-Convert(least := 4) {
+Convert() {
     p := Stat.pct := PollenPct()
-    if (p <= least)
+    if (p = 0)
         return true
+    if (p < 0)
+        throw StopRun("Can't read the pollen bar, so I stopped to keep your pollen safe.")
     counts := p >= 90
     if !AtHive() {
         Status("Can't see Make Honey. Trying again")
@@ -1792,7 +1940,7 @@ Convert(least := 4) {
     loop {
         Wait(500)
         Stat.pct := p := PollenPct()
-        empty := p < 1 && !MakingHoney() ? empty + 1 : 0
+        empty := p = 0 && !MakingHoney() ? empty + 1 : 0
         if (empty >= 2) {               ; empty, and the prompt is back to normal
             if counts
                 Stat.bags++
@@ -1806,8 +1954,11 @@ Convert(least := 4) {
                 Status("Couldn't make honey. Trying again")
                 return false
             }
-            if !MakingHoney()
+            if !MakingHoney() {
+                if (!AtHive() || PollenPct() <= 0)
+                    return false
                 Tap("e")
+            }
             lowTime := A_TickCount
         }
         if (A_TickCount - start > S["ConvertMinutes"] * 60000)

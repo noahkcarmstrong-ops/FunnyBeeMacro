@@ -1,13 +1,13 @@
 <p align="center"><img src="pictures/banner.png" alt="Funny Bee Macro. Farms Bee Swarm Simulator for you."></p>
 
-<p align="center"><a href="https://github.com/noahkcarmstrong-ops/FunnyBeeMacro/raw/main/Funny-Bee-Macro.zip"><img src="pictures/download.png" width="360" alt="Download"></a></p>
+<p align="center"><a href="https://github.com/noahkcarmstrong-ops/FunnyBeeMacro/raw/main/FunnyBeeMacro.exe"><img src="pictures/download.png" width="360" alt="Download"></a></p>
 
 <p align="center"><b>Windows 10 and 11. Free. Updates itself.</b></p>
 
 ## How to get it
 
 1. Click the green button.
-2. Open the file you downloaded and double-click **Install Funny Bee Macro**.
+2. Open **FunnyBeeMacro.exe**. That one file is everything, there's nothing else to install.
 3. If Windows warns you, click **More info**, then **Run anyway**.
 
 The macro opens by itself, and there's a shortcut on your desktop for next time.
@@ -56,5 +56,5 @@ Delete the desktop shortcut. Then press Windows + R, type `%LOCALAPPDATA%` and d
 <details>
 <summary>Credits and license</summary>
 
-Free software under the [GNU GPL v3](LICENSE.md). Uses routes, images and Haste detection from [Natro Macro](https://github.com/NatroTeam/NatroMacro) by the Natro Team (GPL v3), and [OCR](https://github.com/Descolada/OCR) by Descolada (MIT). Runs on [AutoHotkey](https://www.autohotkey.com).
+Free software under the [GNU GPL v3](LICENSE.md). Uses routes, images and Haste detection from [Natro Macro](https://github.com/NatroTeam/NatroMacro) by the Natro Team (GPL v3), and [OCR](https://github.com/Descolada/OCR) by Descolada (MIT). The hotkey engine packed inside the exe is [AutoHotkey](https://github.com/AutoHotkey/AutoHotkey) ([GPL v2](exe/AutoHotkey-license.txt)). The exe is made by [exe/build.mjs](exe/build.mjs), so you can build it yourself.
 </details>

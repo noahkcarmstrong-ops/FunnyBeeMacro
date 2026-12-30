@@ -100,6 +100,7 @@ BuildMenu() {
         {key: "SprinklerKey", label: "Sprinkler key", hint: "hotbar slot"},
         {key: "MaxHours", label: "Stop after", hint: "hours"},
         {key: "Extras", label: "New stuff", list: ["Off", "On"], show: (*) => !NoQuest()},     ; experimental quest helpers
+        {key: "Chams", label: "Chams  F6", list: ["Off", "On"]},
         {key: "HudCorner", label: "Info box", list: ["Bottom left", "Bottom right", "Top left", "Top right"]}]
     Ui.btns := [], Ui.rows := []
     for i, d in MENU_ROWS {
@@ -568,7 +569,7 @@ SpeedText() {                           ; "Speed 46 = 29.7 + Haste x4 + Bear"
 PaintFoot(gfx, y, alpha) {
     need := PLACES[S["Field"]].bees
     Write_(gfx, !NoQuest() ? "It picks the best fields for your quests" : S["Field"] (need ? " needs " need " bees" : " is open to everyone"), 16, y + 136, 328, 18, 12, 0x6B5E10, alpha)
-    Write_(gfx, S["BarY"] != "" ? SpeedText() (Running && SpeedWhy != "" ? "" : "   -   version " VERSION) : "Ready. The rest gets found when you start", 16, y + 154, 328, 18, 12, 0x8A7A1C, alpha)
+    Write_(gfx, S["BarY"] != "" ? SpeedText() (Running && SpeedWhy != "" ? "" : "   -   version " VERSION) : "Ready   -   version " VERSION, 16, y + 154, 328, 18, 12, 0x8A7A1C, alpha)
 }
 ; The title bar: flowing honey with a drip, and the bee.
 Honey(gfx, t) {

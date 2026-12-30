@@ -45,7 +45,7 @@ FindUiSize() {
 }
 ; Finds the honey and pollen boxes without any help, on any monitor, window and button size. It measures
 ; their edges: both boxes, all four distances and the light frames around them have to fit together.
-FindBar() {
+FindBar(requireFresh := false) {
     static out := Buffer(20)
     if !(hwnd := WinExist(S["Target"]))
         return false
@@ -73,7 +73,7 @@ FindBar() {
         Sleep 250                       ; something bright behind it, look again
     }
     Log("Couldn't find the pollen bar in a " w "x" h " window")
-    return IsNumber(S["BarLeft"]) && IsNumber(S["BarRight"]) && IsNumber(S["BarY"])
+    return !requireFresh && IsNumber(S["BarLeft"]) && IsNumber(S["BarRight"]) && IsNumber(S["BarY"])
 }
 PointAt(x, y) => MouseMove(Round(x * UiSize), Round(y * UiSize), 0)
 OurWindows() {
@@ -111,6 +111,12 @@ FromRoblox(x, y, w, h) {
     }
     if !DllCall("PrintWindow", "ptr", hwnd, "ptr", mdc, "uint", 3)      ; 3 = the inside of the window, drawn by the graphics card
         return 0
+    ; Field scans already cover the client. Avoid allocating and copying a second full-size DIB.
+    if (x = cx && y = cy && w = cw && h = ch) {
+        SelectObject(mdc, old)
+        try return Gdip_CreateBitmapFromHBITMAP(hbm)
+        finally SelectObject(mdc, hbm)
+    }
     cut := CreateCompatibleDC(), part := CreateDIBSection(w, h, cut), was := SelectObject(cut, part)
     BitBlt(cut, 0, 0, w, h, mdc, x - cx, y - cy)
     bmp := Gdip_CreateBitmapFromHBITMAP(part)
