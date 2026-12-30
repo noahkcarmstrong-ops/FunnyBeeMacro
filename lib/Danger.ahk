@@ -98,7 +98,7 @@ Dodge(place) {
         }
         Move(best, 1.3), dodged := true
         LookAround()
-        if PromptBlue() > 20
+        if (PromptBlue() > 20 && AtHive())
             break
     }
     return dodged
@@ -106,8 +106,10 @@ Dodge(place) {
 ; Are we standing in a field? The game's messages alone can't tell: a red one can also mean the
 ; sprinklers are too close together.
 OnGrass() {
-    LookAround()
-    return GrassTotal() > 3
+    LookAround(), good := 0
+    for way, share in Grass             ; grass on most sides. Rose has so many flowers at night that adding it all up came out too low
+        good += share >= 0.13
+    return good >= 5 || GrassTotal() > 3
 }
 LoadMobCode() {
     global MobCode

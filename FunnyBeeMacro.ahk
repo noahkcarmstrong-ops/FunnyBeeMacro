@@ -39,8 +39,8 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Sight.ahk
 #Include lib\Chams.ahk
 
-global VERSION := "0.43"
-global NEWS := "Made for the night: joins again after a disconnect, claims a hive, and doesn't give up."    ; the popup after an update says this. Change it with every VERSION
+global VERSION := "0.44"
+global NEWS := "Planters in the field don't stop it any more."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Figure 8", "Sweep"]
 global GOALS := ["Until I press Stop", "Honey", "Minutes", "Bags"]
@@ -58,7 +58,7 @@ global FlewTo := "", LastSpeed := 0, CameBy := ""
 global Cam := 0, RouteCam := 0, Dirs := ""   ; where the camera and the route are facing, 0 = the hives
 global Here := 0, FixCount := 0, SpeedFix := 1, OdoX := 0, OdoY := 0, Patch := 0, FlyTime := 0, FlyDue := 0, HopAll := false
 global AtHome := false, ViewKnown := false      ; do we know which way the camera points?
-global SellNow := false, BoostText := "", BoostTime := 0, NameTime := 0
+global FedAt := -999999, FarmedAt := -999999, SellNow := false, BoostText := "", BoostTime := 0, NameTime := 0
 global SELL_AT := 95
 global Held := Map()           ; keys we are holding down
 global Stat := {start: 0, bags: 0, tokens: 0, status: "Ready", pct: -1, field: "", honey: 0, honey0: 0, honeyTime: 0}
@@ -1695,9 +1695,12 @@ FindMyself() {
     if !WalkToGrass()
         return false
     HoldMouse()
+    was := Stat.field, recent := A_TickCount - FarmedAt < 90000 && PLACES.Has(was)
     loop 8 {
-        Wait(1200)
+        Wait(recent ? 700 : 1200)
         name := FieldFromMessages()
+        if (name = "" && recent && A_Index >= 5 && OnGrass())
+            name := was, Log("No message, but we were farming " was " a moment ago and there are flowers all around")
         if (name = "")
             continue
         Log("The game says this is " name)
@@ -1796,6 +1799,28 @@ FaceAway() {
     return true
 }
 ; Farms until the bag is full. Returns false if the bag stops filling (stuck or not in the field).
+; The one gate every "we left the field" has to pass. Planters, sprouts, bosses, bubbles, flashes, night or whatever stands in
+; front of the camera can fool one of these, so a single sign that we're still here is enough to stay.
+StillFarming(place, why) {
+    static lastWhy := "", lastTime := 0
+    sign := "", t0 := A_TickCount
+    loop {
+        if (A_TickCount - FedAt < 4000)
+            sign := "the bag is filling up"
+        else if OnGrass()
+            sign := "flowers all around"
+        else if FieldSpanMatches(place)
+            sign := "both edges fit"
+        else if (FieldFromMessages() = Stat.field)
+            sign := "the game says so"
+        if (sign != "" || A_TickCount - t0 > 2500)
+            break
+        Steer(""), Wait(250)
+    }
+    if (sign != "" && (why != lastWhy || A_TickCount - lastTime > 20000))
+        lastWhy := why, lastTime := A_TickCount, Log("Ignored: " why ". Still in " Stat.field ", " sign)
+    return sign != ""
+}
 Farm(guessed := false) {
     global FieldLocked := true
     try return FarmLoop(guessed)
@@ -1823,6 +1848,7 @@ FarmLoop(guessed) {
         for spot in path {
             if (Foes.Length && Risky(spot[1], spot[2]))     ; a mob is standing there, so farm the other side
                 spot := [-spot[1], -spot[2]]
+            global FarmedAt := A_TickCount
             if !evading && !GetTokens(place) {
                 Status(Foes.Length && Foes[1].boss ? "Farming around the boss" : "Farming")
                 if (Foes.Length && Risky(spot[1], spot[2]))
@@ -1832,14 +1858,13 @@ FarmLoop(guessed) {
             }
             if (SprinklersDue && !Threats().Length && (Foes.Length ? Foes[1].boss && !Risky(0, -4.7) && !Risky(0, 4.7) && !Risky(4.7, 0) && !Risky(-4.7, 0) : A_TickCount - FoeTime > 4000))
                 PlaceSprinklers(place), HoldMouse()
-            if (PromptBlue() > 20 && !OnGrass()) {    ; a prompt only shows outside the field
-                Steer(""), Wait(150)
+            if PromptBlue() > 20 {      ; a planter's, or did we die and stand at the hive?
                 if AtHive() {        ; the hive's own prompt, so we must have died
                     ReleaseAll(), NoteDeath(Stat.field)
                     Status("Died. Going again")
                     return false
                 }
-                if (PromptBlue() > 20 && !OnGrass()) {
+                if !StillFarming(place, "a button prompt") {
                     Here := 0, Snapshot("left-field"), Log("Next to something you can use, so this isn't the field")
                     Status("Left the field. Going back")
                     ReleaseAll()
@@ -1872,7 +1897,7 @@ FarmLoop(guessed) {
                     return false
                 }
             }
-            if WrongField() {
+            if (WrongField() && !StillFarming(place, "no red flowers")) {
                 Snapshot("left-field"), Here := 0
                 Status("Fell off the mountain. Going back")
                 ReleaseAll()
@@ -1899,7 +1924,7 @@ FarmLoop(guessed) {
             evading := Dodge(place)
             if !evading
                 CheckCamera(place)
-            if Lost() {
+            if (Lost() && !StillFarming(place, "no grass in sight")) {
                 while (recoveries.Length && A_TickCount - recoveries[1] > 30000)
                     recoveries.RemoveAt(1)
                 if (recoveries.Length >= 2)
@@ -1907,7 +1932,9 @@ FarmLoop(guessed) {
                 recoveries.Push(A_TickCount)
                 RecoverField(place)
             }
-            Stat.pct := p := PollenPct()
+            was := Stat.pct, Stat.pct := p := PollenPct()
+            if (p > was && was >= 0)
+                global FedAt := A_TickCount
             RecordField(p)
             if (p > best)
                 best := p, bestTime := A_TickCount, pausedAt := PausedMs

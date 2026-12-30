@@ -10,6 +10,7 @@ Read this before changing anything, and add to it with every fix: what went wron
 - **Bees, flower middles and "+123" numbers look like tokens to a simple detector**, and our own sprinkler does to the AI. What never goes away isn't a token: remember the spot and leave it alone.
 - **A picture is always a bit old** (45 to 90 ms). Placing what it shows at where you are *now* puts it half a tile off. Use PosAt(moment - ScreenLag).
 - **Test detection on real pictures from logs, with the found boxes drawn on them.** Numbers alone hid that three out of four "tokens" were wrong.
+- **Nothing on screen may stop farming by itself.** A Ticket Planter's button did. Planters, sprouts, bosses, bubbles and night will all fool something. Every way out of the farming loop goes through StillFarming(), where one sign that we're still here is enough to stay. Never add an exit that skips it.
 
 ## Moving
 - **Stopped moving isn't "at the ramp".** It got stuck 2 tiles from the hive and jumped for the cannon too early. Rule: a step that misses gets tried again from where you are, before any reset.
