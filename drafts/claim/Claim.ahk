@@ -126,7 +126,7 @@ ClaimHive() {
             }
             if TryHive(SlotAt(at + dir))
                 return true
-            blind := gone + 5           ; taken, on to the next one
+            blind := gone + 7           ; taken, on to the next one
         }
         Steer(""), CloseFriendNote()
     }

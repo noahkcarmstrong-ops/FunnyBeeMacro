@@ -17,7 +17,7 @@ LookForMobs(scan0, stride) {
         z := 12.6 * 140 * windowHeight / 1009 / (x2 - x1 + 1)       ; how far from the camera, in tiles
         side := ((x1 + x2) / 2 - windowWidth / 2) / Lens.f * z
         ahead := z * (Lens.c + (windowHeight / 2 - y) / Lens.f * Lens.s) - Lens.back
-        seen.Push({x: PosX + side, y: PosY + ahead, boss: NumGet(found, o + 12, "int"), last: now, ghost: false})
+        seen.Push({x: PosX + side, y: PosY + ahead, boss: NumGet(found, o + 12, "int"), last: now, ghost: false, seen: 1})
         FoeTime := now
         if (seen[seen.Length].boss && Stat.field = "Mountain Top")
             MondoSeen()
@@ -29,8 +29,11 @@ LookForMobs(scan0, stride) {
             if (foe.ghost || far < bestFar && far < 3 + (now - foe.last) / 1000 * 9)
                 best := i, bestFar := foe.ghost ? -1 : far
         }
-        if best
+        if best {
+            if !old[best].ghost
+                new1.seen := old[best].seen + 1
             old.RemoveAt(best)
+        }
     }
     for foe in old                      ; one that went behind the camera is still there, a little closer
         if (now - foe.last < (foe.ghost ? 900 : foe.y < PosY - 4 ? 1800 : 500))
@@ -39,7 +42,7 @@ LookForMobs(scan0, stride) {
     if (hp < Health - 0.035) {
         HurtTime := now
         if !seen.Length                 ; hit by something we can't see: get away from this spot
-            seen.Push({x: PosX, y: PosY + 0.3, boss: 0, last: now, ghost: true})
+            seen.Push({x: PosX, y: PosY + 0.3, boss: 0, last: now, ghost: true, seen: 2})
         Log("Ouch! Health " Round(hp * 100) "%")
     }
     Health := hp, Foes := seen
@@ -57,6 +60,8 @@ MondoSeen() {
 Threats() {
     near := []
     for foe in Foes {
+        if (foe.seen < 2 && !foe.boss)  ; one look can be a flicker, a real mob is still there in the next
+            continue
         side := foe.x - PosX, ahead := foe.y - PosY
         if (Sqrt(side ** 2 + ahead ** 2) < (foe.boss ? 9 + (1 - Health) * 4 : 5.2 + (1 - Health) * 6))
             near.Push({side: side, ahead: ahead, boss: foe.boss, ghost: foe.ghost})

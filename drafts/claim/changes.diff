@@ -44,7 +44,7 @@ diff -ruN /tmp/sw/base/FunnyBeeMacro.ahk /tmp/sw/claim/src/FunnyBeeMacro.ahk
          }
 diff -ruN /tmp/sw/base/lib/Claim.ahk /tmp/sw/claim/src/lib/Claim.ahk
 --- /tmp/sw/base/lib/Claim.ahk	1969-12-31 18:00:00.000000000 -0600
-+++ /tmp/sw/claim/src/lib/Claim.ahk	2026-12-30 00:24:44.165103047 -0600
++++ /tmp/sw/claim/src/lib/Claim.ahk	2026-12-30 00:42:12.719734078 -0600
 @@ -0,0 +1,236 @@
 +; Claims a hive when you just joined a server and don't have one yet.
 +; Everybody with a hive respawns on it, and its prompt shows right away. So a respawn without any prompt
@@ -174,7 +174,7 @@ diff -ruN /tmp/sw/base/lib/Claim.ahk /tmp/sw/claim/src/lib/Claim.ahk
 +            }
 +            if TryHive(SlotAt(at + dir))
 +                return true
-+            blind := gone + 5           ; taken, on to the next one
++            blind := gone + 7           ; taken, on to the next one
 +        }
 +        Steer(""), CloseFriendNote()
 +    }
