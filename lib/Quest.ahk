@@ -2,6 +2,8 @@
 ; the quest is finished. Finished tasks disappear from the list in the game.
 global Quest := {on: false, all: false, saw: false, skipped: "", title: "", tasks: [], field: "", mob: "", until: 0, line: "", eta: -1, done: false}
 global MobSeen := Map()                 ; when we last went after the mobs of each field
+; New parts that nobody tried in the real game yet: ants, claiming quests, visiting free places. Off unless you turn it on.
+Extras() => S["Extras"] = "On"
 global ALL_QUESTS := "All of them"
 ; How much pollen of a color one swing gives: the share of flowers in that color times their size (a double
 ; flower gives 2x, a triple 3x). Shares and sizes are from the wiki's field pages; Rose's and Cactus' sizes are close guesses.
@@ -18,7 +20,9 @@ global MOBS := Map(                     ; where they live, minutes until they're
     "Spider", {fields: ["Spider"], wait: 30.5},
     "Mantis", {fields: ["Pineapple", "Pine Tree"], wait: 20.5},
     "Scorpion", {fields: ["Rose"], wait: 20.5},
-    "Werewol", {fields: ["Cactus", "Pumpkin", "Pine Tree"], wait: 60})
+    "Werewol", {fields: ["Cactus", "Pumpkin", "Pine Tree"], wait: 60},
+    "Mondo", {fields: ["Mountain Top"], wait: 50},        ; he comes every hour, see MobDue
+    "Any mob", {fields: ["Clover", "Strawberry", "Mushroom", "Blue Flower", "Bamboo", "Pineapple"], wait: 5.5})
 
 ; ---------------------------------------------------------------- reading
 ; Returns the text lines of the quest list as {text, x, y} in window pixels.
@@ -75,7 +79,9 @@ HasBar(bmp, y) {
     return red >= 3
 }
 ParseQuests(lines) {
-    static verbs := ["Collect", "Defeat", "Catch", "Use", "Get", "Feed", "Craft", "Find", "Convert", "Make", "Gather", "Plant", "Harvest", "Complete", "Raise", "Earn", "Donate", "Hatch", "Pop", "Talk"]
+    static verbs := ["Collect", "Defeat", "Catch", "Use", "Get", "Feed", "Craft", "Find", "Convert", "Make", "Gather", "Plant", "Harvest", "Complete", "Raise", "Earn", "Donate", "Hatch", "Pop", "Talk", "Admire", "Gander"]
+    ; these can start a quest's name too, so they need a number behind them
+    static more := ["Reach", "Obtain", "Discover", "Chase", "Match", "Spawn", "Summon", "Open", "Deliver", "Share", "Equip", "Purchase", "Buy", "Activate", "Check", "Put", "Give", "Ask", "Capture", "Play", "Stick", "Dig"]
     loop lines.Length - 1 {             ; top to bottom, and left to right when a line got split in two
         i := A_Index + 1
         while (i > 1 && (lines[i].y < lines[i - 1].y - 5 || (Abs(lines[i].y - lines[i - 1].y) <= 5 && lines[i].x < lines[i - 1].x)))
@@ -98,6 +104,8 @@ ParseQuests(lines) {
         for v in verbs
             if (first = v || (StrLen(v) > 4 && RegExMatch(text, "\d") && Near(first, v) <= 1))
                 isTask := true
+        for v in more
+            isTask := isTask || (first = v && RegExMatch(text, "\d"))
         isTask := isTask || RegExMatch(text, "i)\b(pollen|nectar) (from|of)\b|\bpollen\.")
         if (quests.Length && Near(text, "Complete! Talk to") <= 4) {
             quests[quests.Length].complete := true, quests[quests.Length].talk := text, task := 0, lastY := l.y
@@ -119,7 +127,7 @@ ParseQuests(lines) {
 }
 ; Works out what a task wants, how far along it is, and where to do it.
 ReadTask(t) {
-    text := t.text, t.have := 0, t.need := 0, t.kind := "", t.fields := [], t.pct := 0
+    text := FixWords(t.text), t.have := 0, t.need := 0, t.kind := "", t.fields := [], t.pct := 0
     while (new := RegExReplace(text, "(?<=[\d.,])[oO](?=[\doO.,/]|\b)|(?<=[/\s])[oO](?=\d)", "0")) != text
         text := new
     text := RegExReplace(text, "\bIO\b", "10")
@@ -142,6 +150,8 @@ ReadTask(t) {
         t.pct := Integer(m[1])
     else if (t.need > 0)
         t.pct := Min(100, t.have * 100 / t.need)
+    if SortTask(t, text)                ; lib\Places.ahk: everything that isn't pollen, petals or a normal mob
+        return
     if (Near(text, "Defeat") <= 1) {
         if ((ant := AntName(text)) != "")
             return (t.kind := "ant", t.mob := ant)
@@ -221,6 +231,8 @@ Minutes(q) {                            ; rough guess, only used to compare ques
             most := Max(most, AntMinutes(t))
         else if t.HasProp("petals")
             sum += (t.need - t.have) * 2
+        else if (t.kind = "place")
+            most := Max(most, SpotMinutes(t))
         else
             sum += (t.need - t.have) / 200000
     }
@@ -276,7 +288,7 @@ SetupQuest(skipIt := false) {
         return pick.title " looks finished already. Go claim it!"
     Quest.on := true, Quest.title := pick.title, Quest.tasks := pick.tasks
     Log("Quest: " pick.title (Quest.skipped != "" ? " (not these yet: " Quest.skipped ")" : ""))
-    return PickJob() || !pick.tasks.Length ? "" : "I can't do what's left of " pick.title " yet: " pick.tasks[1].text
+    return PickJob() || !pick.tasks.Length ? "" : "I can't do what's left of " pick.title " yet: " pick.tasks[1].text WhyNot(pick.tasks[1])
 }
 HasTasks(list) {
     for q in list
@@ -288,7 +300,7 @@ LogQuests(list) {
     for q in list {
         Log("Quest list: " q.title)
         for t in q.tasks
-            Log("    " (t.kind = "" ? "(not yet) " : "") t.text " -> " Round(t.pct) "% " (t.kind = "" ? "" : TaskPlace(t)))
+            Log("    " (t.kind = "" ? "(not yet) " : "") t.text " -> " Round(t.pct) "% " (t.kind = "" ? WhyNot(t) : TaskPlace(t)))
     }
 }
 ; Mobs that are back come first, then pollen, then waiting where the next mob shows up.
@@ -296,14 +308,14 @@ PickJob() {
     SortFields()
     now := A_TickCount, soon := 0, work := false, ants := AntsLeft() && AntsOk()
     for t in Quest.tasks {
-        if (t.kind = "pollen")
+        if (t.kind = "pollen" || t.kind = "place")      ; farm until the place is ready again
             work := true
         if (t.kind != "mob")
             continue
         for f in t.fields {
             if (PLACES[f].bees > MaxBees())
                 continue
-            ready := MobSeen.Has(t.mob f) ? MobSeen[t.mob f] : 0
+            ready := Max(MobSeen.Has(t.mob f) ? MobSeen[t.mob f] : 0, MobDue(t.mob))
             if (AvoidUntil.Has(f) && AvoidUntil[f] > ready)
                 ready := AvoidUntil[f]
             if (!soon || ready < soon.ready)
@@ -383,7 +395,7 @@ QuestNow(list) {
     for one in list {
         if !one.complete
             out.complete := false
-        out.bars := out.bars || one.bars
+        out.bars := out.bars || one.bars && !one.tasks.Length    ; a bar without a task means it was misread. Tasks we can't do don't count
         for t in one.tasks
             if (t.kind != "" && (t.kind != "ant" || AntsOk()))
                 out.tasks.Push(t)
@@ -414,8 +426,8 @@ QuestTick(force := false) {
         if (Foes.Length && !Foes[1].ghost)
             Quest.saw := true
         if !Quest.until
-            Quest.until := Max(A_TickCount, Quest.ready) + 18000    ; mobs show up within seconds, if they're there
-        else if (Foes.Length && A_TickCount - Quest.until < 180000)
+            Quest.until := Quest.first := Max(A_TickCount, Quest.ready) + 18000    ; mobs show up within seconds, if they're there
+        else if (Foes.Length && A_TickCount - Quest.first < 180000)
             Quest.until := Max(Quest.until, A_TickCount + 4000)     ; it's still alive, let the bees finish it
         else if (A_TickCount > Quest.until && Stat.field = Quest.field) {
             ; beaten: it takes a while to come back. Not there: somebody got it before us, look again in a few minutes
@@ -431,10 +443,19 @@ QuestTick(force := false) {
     if (Dirs != "")
         Steer("")                       ; stand still, reading takes a moment
     Quest.last := A_TickCount
-    list := ReadQuests(), q := QuestNow(list)
+    list := ReadQuests()
+    if (force && !list.Length) {        ; at the hive: something closed the quest list, so open it again
+        MenuTab(84, TabOff), list := ReadQuests()
+        if !list.Length
+            MenuTab(84, TabOff)
+    }
+    q := QuestNow(list)
     if !q {
-        if (list.Length && ++Quest.missing >= 8)
-            throw StopRun("I can't see the quest in your list any more")
+        if (list.Length && ++Quest.missing >= 8) {
+            if force
+                throw StopRun("I can't see the quest in your list any more")
+            return true                 ; sell first, then look once more from the hive
+        }
         return false
     }
     Quest.missing := 0
@@ -457,12 +478,12 @@ QuestTick(force := false) {
         Quest.newKeys := "", old := Quest.field
         Log("Quest tasks left: " now)
         if !PickJob()
-            throw StopRun("The rest needs you: " q.tasks[1].text)
+            return true                 ; nothing left for us. Sell first, FarmTrip stops at the hive
         return Quest.field != old
     }
     return false
 }
-TaskPlace(t) => t.kind = "mob" || t.kind = "ant" ? t.mob : t.HasProp("color") ? t.color : t.fields.Length ? t.fields[1] : "any"
+TaskPlace(t) => t.kind = "place" ? t.place : t.kind = "mob" || t.kind = "ant" ? t.mob : t.HasProp("color") ? t.color : t.fields.Length ? t.fields[1] : "any"
 TaskKeys(tasks) {
     out := ""
     if Quest.all {                      ; many tasks, so only what they need counts, not every number

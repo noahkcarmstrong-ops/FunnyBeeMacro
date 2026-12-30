@@ -19,22 +19,24 @@ DoubtSpeed(why := "") {
 ; Before leaving the hive: read the base speed again, but only when there's a reason to.
 ; It remembers how far down the page the movespeed was, so it's quick.
 CheckSpeed() {
-    static row := 0
-    global SpeedDoubt, DoubtAt
+    static row := 0, tried := 0
+    global SpeedDoubt, DoubtAt, SpeedTries
     DoubtSpeed()
-    if (SpeedTime && SpeedDoubt = "" && A_TickCount - SpeedTime < 1800000 || SpeedBoosted())    ; Haste would be in the number too
+    if (SpeedTime && SpeedDoubt = "" && A_TickCount - SpeedTime < 1800000 || SpeedTries >= 2 && A_TickCount - tried < 300000 || SpeedBoosted())    ; Haste would be in the number too
         return
     if (SpeedDoubt != "")
         Log("Checking your base speed again: " SpeedDoubt)
+    was := S["Speed"]
     loop 3 {
         if ReadSpeed(&row, A_Index = 1) {
-            SpeedDoubt := "", DoubtAt := OnBear ? 1 : SpeedFix
+            SpeedDoubt := "", DoubtAt := OnBear || S["Speed"] != was ? 1 : SpeedFix     ; a new speed: the old correction is gone
             return
         }
         if SpeedBoosted()
             return
         row := 0, Wait(300)
     }
+    SpeedTries++, tried := A_TickCount   ; it never gives up, but after two misses it waits 5 minutes between tries
 }
 ReadSpeed(&row, quick) {
     global SpeedTime, SpeedTries
@@ -91,12 +93,11 @@ ReadSpeed(&row, quick) {
         Wait(180)
     }
     MenuTab(252, TabOff)                ; close it again
-    if (list && !SeesQuests())
+    if ((list || Quest.on) && !SeesQuests())
         MenuTab(84, TabOff)             ; and put your quest list back
     if SpeedBoosted()                   ; a boost started while reading, so don't trust it
         return false
     if !v {
-        SpeedTries++
         Log("Couldn't find the movespeed on the System page. Using " S["Speed"] " (saw: " SubStr(about, 1, 300) ")")
         return false
     }

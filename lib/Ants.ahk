@@ -36,14 +36,14 @@ AntWait() {                             ; minutes until it's worth going again
 AntNext(minutes) => AntIni("next", DateAdd(A_NowUTC, Round(minutes * 60), "Seconds"))
 AntFails() => Integer("0" AntIni("fails"))
 ; Can this player do ants at all? After 3 failed trips in a row it's a no, until the break is over.
-AntsOk() => (AntIni("works") = 1 || MaxBees() >= ANT_BEES) && (AntFails() < 3 || AntWait() = 0)
+AntsOk() => Extras() && (AntIni("works") = 1 || MaxBees() >= ANT_BEES) && (AntFails() < 3 || AntWait() = 0)
 AntsLeft() {
     for t in Quest.tasks
         if (t.kind = "ant" && t.pct < 100)
             return true
     return false
 }
-AntsDue() => Quest.on && (AntsLeft() || AntIni("owed") = 1) && AntsOk() && AntWait() = 0
+AntsDue() => Extras() && Quest.on && (AntsLeft() || AntIni("owed") = 1) && AntsOk() && AntWait() = 0
 ; A challenge is 5 minutes and there's one free pass every 2 hours. Kills per challenge are a careful guess.
 AntMinutes(t) {
     each := t.mob = "Ants" ? 30 : t.mob = "Giant Ants" ? 2 : 6

@@ -21,6 +21,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Map.ahk
 #Include lib\Walk.ahk
 #Include lib\Tokens.ahk
+#Include lib\Places.ahk
 #Include lib\Quest.ahk
 #Include lib\Ants.ahk
 #Include lib\Givers.ahk
@@ -34,7 +35,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Mouse.ahk
 #Include lib\Update.ahk
 
-global VERSION := "0.33"
+global VERSION := "0.35"
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Figure 8", "Sweep"]
 global GOALS := ["Until I press Stop", "Honey", "Minutes", "Bags"]
@@ -78,7 +79,7 @@ SetTimer CheckReader, -5000
 StartUpdates()
 
 Hotkey "F1", (*) => StartMacro()
-Hotkey "F2", (*) => Running ? StopMacro("Stopped") : StartMacro(true)
+Hotkey "F2", (*) => Running ? StopMacro("Stopped") : StartMacro(true), "T2"     ; T2: so a second F2 can stop what the first one started
 Hotkey "F3", (*) => StopMacro("Stopped")
 Hotkey "F4", (*) => ToggleMenu()
 Hotkey "F7", (*) => Calibrate()
@@ -106,7 +107,7 @@ FileStamp() {
 LoadSettings() {
     defaults := Map("Field", "Strawberry", "Pattern", "Figure 8", "Speed", 28, "Goal", GOALS[1]
         , "GoalAmount", 10, "Quest", "Off", "MaxHours", 8, "SprinklerKey", 1, "ResetWait", 8, "ConvertMinutes", 10
-        , "Travel", "Smart", "Glider", "Glider", "Sprinkler", "Silver (2)", "StuckMinutes", 2, "Debug", 1, "BarLeft", "", "BarRight", "", "BarY", "", "HudCorner", "Bottom left"
+        , "Travel", "Smart", "Glider", "Glider", "Sprinkler", "Silver (2)", "StuckMinutes", 2, "Debug", 1, "BarLeft", "", "BarRight", "", "BarY", "", "HudCorner", "Bottom left", "Extras", "Off"
         , "Target", "ahk_exe RobloxPlayerBeta.exe")
     for key, def in defaults
         S[key] := IniRead(INI, "Settings", key, def)
@@ -775,6 +776,8 @@ BestEscape(mobs, place) {
         static ways := [["w", 0, 1], ["wd", 0.707, 0.707], ["d", 1, 0], ["sd", 0.707, -0.707]
             , ["s", 0, -1], ["sa", -0.707, -0.707], ["a", -1, 0], ["wa", -0.707, 0.707]]
         for way in ways {
+            if (depth = 1 && EdgeAhead(way[1]))         ; no grass that way: that's the edge, whatever our position says
+                continue
             nx := x + way[2] * 1.8, ny := y + way[3] * 1.8
             if (Abs(nx) > place.wide * 0.62 || Abs(ny) > place.long * 0.62) {
                 ; already outside the safe part: only allow moves that come back in
@@ -1324,8 +1327,8 @@ TestSteps() {
         return Tell("Sell your pollen first. Going there starts with a reset, and that empties your bag.")
     ResetToHive()
     Status("Running to " S["Field"])
-    FollowRoute(S["Field"])
-    Arrive(CameBy)
+    if (!FollowRoute(S["Field"]) || !Arrive(CameBy))
+        return Tell("Missed " S["Field"] " this time. Try again.")
     Snapshot("arrived-" S["Field"])
     Tell("Made it! This should be the middle of " S["Field"] ".")
 }
@@ -1343,6 +1346,15 @@ FocusRoblox() {
 }
 Speed_OK() => IsNumber(S["Speed"]) && S["Speed"] >= 10 && S["Speed"] <= 150
 StartMacro(here1 := false) {             ; here1: start in the zone you're standing in
+    static busy := false                ; a second press while it's still starting would make two runs on top of each other
+    if busy
+        return
+    busy := true
+    try StartRun(here1)
+    finally
+        busy := false
+}
+StartRun(here1) {
     global Running
     if Running
         return
@@ -1360,7 +1372,7 @@ StartMacro(here1 := false) {             ; here1: start in the zone you're stand
         return (ShowMenu(), Tell(problem))
     if (problem := SetupQuest(here1))
         return (ShowMenu(), Tell(problem))
-    global SellNow := false, BoostText := "", SpeedNow := 0
+    global SellNow := false, BoostText := "", SpeedNow := 0, SpeedTries := 0
     if (SpeedTime && A_TickCount - SpeedTime > 120000)
         DoubtSpeed("new start, maybe new gear")
     Running := true
@@ -1385,6 +1397,10 @@ StartMacro(here1 := false) {             ; here1: start in the zone you're stand
             }
         } catch StopRun as e {
             why := e.Message = "stopped" ? "" : e.Message
+            break
+        } catch Error as e {            ; never leave keys held and "Running" on after a crash
+            Log("Error: " e.Message " (" e.What ", line " e.Line ")")
+            why := "Something went wrong. " e.Message
             break
         }
     }
@@ -1435,7 +1451,7 @@ GoalDone() {
 FarmTrip() {
     global SellNow, AtHome
     Status("Heading to the hive")
-    if (PollenPct() >= 1 && AtHive() && !Convert())
+    if (PollenPct() >= 1 && AtHive() && !Convert(0.99))     ; also the last few percent, or GoHome thinks we're lost with pollen
         return false
     if (!AtHome || !ViewKnown || !AtHive())
         GoHome()
@@ -1445,13 +1461,16 @@ FarmTrip() {
     if ((!Quest.on || S["Goal"] = HoneyGoal) && GoalDone())
         return true
     SellNow := false
-    if Quest.on                         ; finished ones first: claim them and take the next
+    if (Quest.on && Extras())            ; finished ones first: claim them and take the next
         ClaimQuests(), AtHome := false
     if Quest.on {                       ; a fresh look before choosing where to go
         QuestTick(true)
         if (Quest.gone && ConfirmDone())
             return true
-        PickJob()
+        if VisitSpot()                  ; a free place a quest asks for, like the Wealth Clock
+            return true
+        if !PickJob()
+            throw StopRun("The rest needs you: " Quest.tasks[1].text WhyNot(Quest.tasks[1]))
         if AntsDue() {
             AntTrip()
             return true
@@ -1544,13 +1563,20 @@ FindMyself() {
         if (name = "")
             continue
         Log("The game says this is " name)
-        Stat.field := name, LookFromAbove()
-        global PosX := 0, PosY := 0, FixCount := -1, SpeedFix := SpeedFixes[OnBear], Here := PLACES[name]
-        loop 4
-            LookAround(), Wait(40)
+        LookFromAbove(), NowIn(name)
         return true
     }
     return false
+}
+; We ended up in this field some other way. Look the way you'd look after coming from the hive, because
+; the field's size and its way home are written for that direction, and find our spot in it.
+NowIn(name) {
+    global RouteCam := FieldCam(name), Here := 0
+    LookToward(RouteCam)
+    Stat.field := name
+    global PosX := 0, PosY := 0, FixCount := -1, SpeedFix := SpeedFixes[OnBear], Here := PLACES[name], Tracks := [], Target := 0
+    loop 4
+        LookAround(), Wait(40)
 }
 ResetToHive() {
     ReleaseAll()
@@ -1673,7 +1699,7 @@ Farm() {
                 wrongName := said != "" && said != Stat.field ? wrongName + 1 : said != "" ? 0 : wrongName
                 if (wrongName >= 3) {
                     Snapshot("wrong-field"), Log("The game says this is " said ", not " Stat.field)
-                    Stat.field := said, Here := PLACES[said], FixCount := -1      ; now we know the way home from here
+                    NowIn(said)         ; now we know the way home from here
                     Status("This is " said ". Going home from here")
                     ReleaseAll()
                     return false
@@ -1696,7 +1722,7 @@ Farm() {
                 return true
             }
             if (FieldNow() != Stat.field) {
-                Status("Danger coming. Leaving")
+                Status(Stat.field = SAFE_FIELD ? "Going back to " FieldNow() : "Danger coming. Leaving")
                 ReleaseAll()
                 return true
             }

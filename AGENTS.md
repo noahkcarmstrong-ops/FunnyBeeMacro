@@ -1,0 +1,31 @@
+# Funny Bee Macro: read this first
+A public Bee Swarm Simulator (Roblox) farming macro in AutoHotkey v2. Two owners work on it in turns with their own AI helper (Claude or ChatGPT Codex), never at the same time. **Everything on `main` goes to every player's PC by itself within 10 minutes**, so only push what works.
+
+## Every session
+1. Clock in: `git pull --rebase origin main`. Read the last lines of WORKLOG.md.
+2. Work around what's here. Fix and extend the core parts, don't rewrite or replace them.
+3. Test before publishing. The main file has to load without a warning or error (AutoHotkey 2.0.36, `/validate`).
+4. Raise `VERSION` at the top of FunnyBeeMacro.ahk, then `bash publish.sh "short note"`. That is the only way to release: it makes latest.txt with the file hashes. Don't write latest.txt by hand.
+5. Clock out: add a few lines to WORKLOG.md (what changed, what's untested, what's next). Push unfinished work to the `next` branch, never to `main`.
+
+## Hard rules
+- Resetting the character EMPTIES the pollen bag. Never reset with pollen in it.
+- Never spend tickets, royal jelly or items, and never replace an amulet, unless a setting that is off by default says so.
+- Never guess game facts. Check a wiki or Natro Macro's code.
+- It must work on every screen size: read the screen with Grab() and click with PointAt() (virtual 100% size, see lib/See.ahk).
+- Say honestly what was tested and what wasn't.
+- License is GPL-3.0 with credits to Natro Macro. Keep both.
+- Popups and menus: short plain words, game style, no clutter.
+- Update files may only be FunnyBeeMacro.ahk, LICENSE.md and `lib/<name>.ahk|ini|txt`. The updater refuses anything else.
+
+## Core parts
+- FunnyBeeMacro.ahk: main loop (StartMacro, FarmTrip, Farm, GetTokens, GoHome, Convert), sprinklers, HUD.
+- lib/Tokens.ahk + tokens.txt: token eyes (compiled C, source in the comment at the bottom, plus trained decision trees), token choice, field edges, position.
+- lib/Danger.ahk: mobs, health, dodging, farming around bosses. lib/Zone.ahk: camera direction, start in a zone.
+- lib/Map.ahk: routes, flights, ways home, field sizes. lib/Walk.ahk + Speed.ahk: live movespeed math.
+- lib/Quest.ahk: reads quests, picks the best field (YIELD table). lib/Honey.ahk: honey reader and goal.
+- lib/Menu.ahk, Popup.ahk: the UI. lib/Mouse.ahk: second monitor support. lib/See.ahk: screen capture and UI scale. lib/Update.ahk: auto-update.
+- AutoHotkey names ignore upper/lower case: a local `fields` hides the global FIELDS.
+- Players' logs and pictures are in the `logs` folder next to the macro. Look there first when something goes wrong.
+
+(CLAUDE.md and AGENTS.md are the same file for two different helpers. Change both together.)

@@ -102,6 +102,8 @@ ClaimProblem(q) {
 }
 ; The first finished quest we can claim, or 0.
 CanClaim(list) {
+    if !Extras()
+        return 0
     if !Integer(IniRead(INI, "Quests", "claim", 1))
         return 0
     for q in list

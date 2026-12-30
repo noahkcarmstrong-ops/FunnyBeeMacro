@@ -99,6 +99,7 @@ BuildMenu() {
         {key: "Sprinkler", label: "Sprinkler", list: ["Basic (1)", "Silver (2)", "Golden (3)", "Diamond (4)", "Supreme (1)", "None"]},
         {key: "SprinklerKey", label: "Sprinkler key", hint: "hotbar slot"},
         {key: "MaxHours", label: "Stop after", hint: "hours"},
+        {key: "Extras", label: "New stuff", list: ["Off", "On"], show: (*) => !NoQuest()},     ; experimental quest helpers
         {key: "HudCorner", label: "Info box", list: ["Bottom left", "Bottom right", "Top left", "Top right"]}]
     Ui.btns := [], Ui.rows := []
     for i, d in MENU_ROWS {
