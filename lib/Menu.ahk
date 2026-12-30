@@ -547,7 +547,7 @@ PaintMid(gfx, y, alpha) {
 PaintFoot(gfx, y, alpha) {
     need := PLACES[S["Field"]].bees
     Write_(gfx, S["Field"] (need ? " needs " need " bees" : " is open to everyone"), 16, y + 136, 328, 18, 12, 0x6B5E10, alpha)
-    Write_(gfx, S["BarY"] != "" ? (Speed_OK() ? "Movespeed " S["Speed"] " (automatic)" : "Movespeed: automatic") "   -   version " VERSION : "Pollen bar: point at it and press F7", 16, y + 154, 328, 18, 12, S["BarY"] != "" ? 0x8A7A1C : 0xB02A10, alpha)
+    Write_(gfx, S["BarY"] != "" ? (Speed_OK() ? "Movespeed " S["Speed"] " (automatic)" : "Movespeed: automatic") "   -   version " VERSION : "Ready. The rest gets found when you start", 16, y + 154, 328, 18, 12, 0x8A7A1C, alpha)
 }
 ; The title bar: flowing honey with a drip, and the bee.
 Honey(gfx, t) {

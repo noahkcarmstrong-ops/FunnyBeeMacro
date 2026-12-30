@@ -20,9 +20,9 @@ Tell(msg) {
     x0 := l, y0 := t, wide := r - l
     if ((hwnd := WinExist(S["Target"])) && WinGetMinMax(hwnd) != -1)
         try WinGetClientPos(&x0, &y0, &wide, , hwnd)
-    room := (wide // 2 - 306 - 214) * 96 / A_ScreenDPI
+    room := (wide // 2 - Round(306 * UiSize) - Round(214 * UiSize)) * 96 / A_ScreenDPI
     PopUi.w := Max(300, Min(420, room))
-    x := x0 + Max(214, 214 + (wide // 2 - 306 - 214 - P(PopUi.w)) // 2)
+    x := x0 + Max(Round(214 * UiSize), Round(214 * UiSize) + (wide // 2 - Round(306 * UiSize) - Round(214 * UiSize) - P(PopUi.w)) // 2)
     cut := RegExMatch(msg, "[.!?] ", &m) ? m.Pos : 0          ; the first sentence is the headline
     PopUi.head := cut ? SubStr(msg, 1, cut) : RegExReplace(msg, "\.$"), PopUi.body := cut ? SubStr(msg, cut + 2) : ""
     PopUi.headH := TextTall(PopUi.head, PopUi.w - 24, 17), PopUi.bodyH := PopUi.body = "" ? 0 : TextTall(PopUi.body, PopUi.w - 24, 13)

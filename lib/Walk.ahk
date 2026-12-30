@@ -61,10 +61,11 @@ DetectMovespeed(&s, &f, hasteCap:=0)
 		haste := StackNumber(pBMArea, x)
 	}
 	
+	blur := UiSize = 1 ? 0 : 16		; resized icons are a little soft
 	; find other movespeed affecting buffs (haste+, bear, oil, super smoothie)
-	haste_plus := (Gdip_ImageSearch(pBMArea, bitmaps["pBMHastePlus"], , , 25, , 27, , , 2) = 1) ; SearchDirection 2 is faster for on/off
-	oil := (Gdip_ImageSearch(pBMArea, bitmaps["pBMOil"], , , 25, , 27, 4, , 2) = 1)
-	smoothie := (Gdip_ImageSearch(pBMArea, bitmaps["pBMSmoothie"], , , 25, , 27, 4, , 2) = 1)
+	haste_plus := (Gdip_ImageSearch(pBMArea, bitmaps["pBMHastePlus"], , , 25, , 27, blur, , 2) = 1) ; SearchDirection 2 is faster for on/off
+	oil := (Gdip_ImageSearch(pBMArea, bitmaps["pBMOil"], , , 25, , 27, 4 + blur, , 2) = 1)
+	smoothie := (Gdip_ImageSearch(pBMArea, bitmaps["pBMSmoothie"], , , 25, , 27, 4 + blur, , 2) = 1)
 	bear := 0
 	Loop 14		; Black Bear's face: tan muzzle, dark eyes, gray fur
 	{
@@ -75,7 +76,7 @@ DetectMovespeed(&s, &f, hasteCap:=0)
 	}
 	for v in ["Brown","Black","Panda","Polar","Gummy","Science","Mother"]
 	{
-		if (Gdip_ImageSearch(pBMArea, bitmaps["pBMBear" v], , , 25, , 27, 8, , 2) = 1)
+		if (Gdip_ImageSearch(pBMArea, bitmaps["pBMBear" v], , , 25, , 27, 8 + blur, , 2) = 1)
 		{
 			bear := 1
 			break

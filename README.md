@@ -12,9 +12,9 @@
 
 The macro opens by itself, and there's a shortcut on your desktop for next time.
 
-## First time only
+## Start
 
-Open Bee Swarm Simulator, point at the **empty gray part** of the Pollen bar and press **F7**.
+Open Bee Swarm Simulator, claim a hive and press **F1**. It finds everything on your screen by itself, on any monitor and any size.
 
 <table>
 <tr>

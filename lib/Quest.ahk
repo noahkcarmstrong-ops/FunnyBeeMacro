@@ -223,11 +223,11 @@ SetupQuest(skipIt := false) {
     list := ReadQuests()
     if !HasTasks(list) {                ; the list is closed or another page is open, so press the ? button
         UpdateWindow()
-        MouseMove 84, offsetY + 120, 0
+        PointAt(84, offsetY + 120)
         Sleep 60
         Click
         Sleep 250
-        MouseMove 350, offsetY + 100, 0
+        PointAt(350, offsetY + 100)
         Sleep 900
         list := ReadQuests()
     }

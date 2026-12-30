@@ -6,6 +6,7 @@
 ; Only presses keys, clicks and looks at the screen. It never touches Roblox itself.
 #Requires AutoHotkey v2.0
 #SingleInstance Force
+#WinActivateForce
 #Warn Unreachable, Off
 #MaxThreadsPerHotkey 1
 SendMode "Event"
@@ -13,6 +14,7 @@ SetKeyDelay -1, -1
 CoordMode "Pixel", "Client"
 CoordMode "Mouse", "Client"
 SetWorkingDir A_ScriptDir
+try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels on every monitor, also when they're scaled differently
 #Include lib\Gdip_All.ahk
 #Include lib\Gdip_ImageSearch.ahk
 #Include lib\Images.ahk
@@ -27,9 +29,10 @@ SetWorkingDir A_ScriptDir
 #Include lib\Danger.ahk
 #Include lib\Honey.ahk
 #Include lib\Zone.ahk
+#Include lib\Mouse.ahk
 #Include lib\Update.ahk
 
-global VERSION := "0.28"
+global VERSION := "0.30"
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Figure 8", "Sweep"]
 global GOALS := ["Until I press Stop", "Honey", "Minutes", "Bags"]
@@ -50,7 +53,7 @@ global AtHome := false, ViewKnown := false      ; do we know which way the camer
 global SellNow := false, BoostText := "", BoostTime := 0, NameTime := 0
 global Held := Map()           ; keys we are holding down
 global Stat := {start: 0, bags: 0, tokens: 0, status: "Ready", pct: -1, field: "", honey: 0, honey0: 0, honeyTime: 0}
-global windowX := 0, windowY := 0, windowWidth := 0, windowHeight := 0, offsetY := 0
+global windowX := 0, windowY := 0, windowWidth := 0, windowHeight := 0, offsetY := 0, RealW := 0, RealH := 0, UiSize := 1
 global base_movespeed := 28, hasty_guard := false, gifted_hasty := false
 
 class StopRun extends Error {
@@ -235,7 +238,7 @@ Calibrate() {
     if (Sat(base) > 40)
         return Tell("That spot isn't the empty gray part. Empty your bag a bit, point at the gray right side of the Pollen bar and press F7.")
     top := my
-    while (top > 0 && my - top < 60 && Diff(PixelGetColor(mx, top - 1), base) < 25)
+    while (top > 0 && my - top < 110 && Diff(PixelGetColor(mx, top - 1), base) < 25)
         top--
     y := top + 2                       ; a row above the numbers
     right := mx
@@ -244,12 +247,13 @@ Calibrate() {
     left := mx
     while (left > 0 && (Diff(PixelGetColor(left - 1, y), base) < 25 || Sat(PixelGetColor(left - 1, y)) > 40))
         left--
-    if (right - left < 60 || right - left > 900 || my - top >= 60)
+    if (right - left < 60 || right - left > 900 || my - top >= 110)
         return Tell("I couldn't find the edges of the bar. Point at the middle of its gray part and press F7 again.")
-    S["BarLeft"] := left - w // 2, S["BarRight"] := right - w // 2, S["BarY"] := y
+    S["BarLeft"] := left - w // 2, S["BarRight"] := right - w // 2, S["BarY"] := y + 1
+    FindBar(), FindOffset()
     SaveSettings()
     ShowSetup()
-    Log("Pollen bar set: " left "-" right " y" y)
+    Log("Pollen bar set: " left "-" right " y" y ", window " w ", screen " A_ScreenWidth "x" A_ScreenHeight " at " Round(A_ScreenDPI / 0.96) "%, game buttons x" UiSize)
     Tell("Found the pollen bar. It reads " Round(PollenPct()) "% full right now.")
 }
 PollenPct() {
@@ -259,7 +263,7 @@ PollenPct() {
     WinGetClientPos , , &w, , hwnd
     WinGetClientPos &x, &y, , , hwnd
     l := S["BarLeft"] + w // 2 + 2, n := S["BarRight"] - S["BarLeft"] - 4
-    bmp := Grab(x + l "|" y + S["BarY"] "|" n "|1")
+    bmp := GrabReal(x + l, y + S["BarY"], n, 1)
     filled := 0
     loop n
         if (Sat(Gdip_GetPixel(bmp, A_Index - 1, 0) & 0xFFFFFF) > 40)
@@ -276,52 +280,25 @@ Guard() {
         throw StopRun("Time limit reached")
     if !WinActive(S["Target"])
         PauseUntilBack()
+    MouseTick()
 }
 ; You clicked something else: let go of everything, then carry on from the same spot when you return.
 PauseUntilBack() {
-    global PausedMs
-    going := Dirs, keys := Held.Clone(), mouse := GetKeyState("LButton") && !GetKeyState("LButton", "P")
-    before := Stat.status, t0 := A_TickCount
+    global PausedMs, TrackTime, Dirs
+    going := Dirs, keys := Held.Clone(), hold := WantHold, t0 := A_TickCount
     ReleaseAll()
-    Status("Waiting for you, then I go on")
-    ; Roblox only listens while it's in front. So when you do something in another window, wait until you're
-    ; done (a moment without mouse or keyboard) and then go back by itself.
-    typed := 0, DllCall("GetCursorPos", "int64*", &spot := 0)
-    loop {
-        Sleep 40
-        if !Running
-            throw StopRun("stopped")
-        if WinActive(S["Target"])
-            break
-        if !WinExist(S["Target"])
-            throw StopRun("Roblox was closed.")
-        DllCall("GetCursorPos", "int64*", &now := 0)
-        busy := GetKeyState("LButton", "P") || GetKeyState("RButton", "P")
-        if (A_TimeIdle < 60 && now = spot && !busy)
-            typed := A_TickCount        ; that was the keyboard, so give you more time
-        spot := now
-        if (busy || A_TimeIdle < (WinActive(Menu1) ? 8000 : A_TickCount - typed < 6000 ? 4000 : 1200))
-            continue
-        WinActivate S["Target"]
-        if !WinWaitActive(S["Target"], , 1)
-            continue
-        UpdateWindow()
-        MouseMove 350, offsetY + 100, 0
-        Log("Back to Roblox by myself")
-        break
-    }
-    Sleep 120
+    BackToGame()
+    Sleep 30
     for k in keys {
         if (k = "comma" || k = "period" || k = "space")
             continue                    ; pressing these again would turn or jump twice
         Send "{" KEYMAP[k] " down}"
         Held[k] := true
     }
-    if mouse
-        Click "Down"
-    global TrackTime := 0, Dirs := going
+    if hold
+        HoldMouse()
+    TrackTime := 0, Dirs := going
     PausedMs += A_TickCount - t0
-    Status(before)
 }
 Wait(ms) {
     end := A_TickCount + ms, paused := PausedMs
@@ -354,8 +331,7 @@ ReleaseAll() {
     for k in Held.Clone()
         Send "{" KEYMAP[k] " up}"
     Held.Clear()
-    if GetKeyState("LButton") && !GetKeyState("LButton", "P")
-        Click "Up"
+    LetGo()
 }
 ; Routes are written as if the camera always faced one way. The real camera can look anywhere:
 ; these work out which keys go the same way on the map. Headings are in 45 degree steps.
@@ -517,15 +493,17 @@ PatternSteps(name, place) {
 
 ; ---------------------------------------------------------------- looking at the game
 UpdateWindow() {
-    global windowX, windowY, windowWidth, windowHeight
-    try WinGetClientPos &windowX, &windowY, &windowWidth, &windowHeight, S["Target"]
+    global windowX, windowY, windowWidth, windowHeight, RealW, RealH
+    try WinGetClientPos &windowX, &windowY, &RealW, &RealH, S["Target"]
     catch
-        windowX := windowY := windowWidth := windowHeight := 0
+        windowX := windowY := RealW := RealH := 0
+    windowWidth := Round(RealW / UiSize), windowHeight := Round(RealH / UiSize)
     return windowWidth
 }
 FindOffset() {                          ; the game's top bar can sit a little lower
     global offsetY
-    offsetY := S["BarY"] != "" ? Max(0, S["BarY"] - 17) : 10
+    FindUiSize()
+    offsetY := S["BarY"] != "" ? Max(0, Round((S["BarY"] - 2) / UiSize - 0.9) - 15) : 10
 }
 SetSpeed() {                            ; split your movespeed into base speed and bonuses
     global base_movespeed, hasty_guard, gifted_hasty
@@ -584,17 +562,17 @@ ReadBoosts() {
     static known := Map("F0F0F0", "Melody", "EDDB4C", "Haste+", "FF9A27", "Tabby Love", "00FF00", "Focus")
     UpdateWindow()
     bmp := Grab(windowX "|" windowY + offsetY + 48 "|600|41")
-    out := []
+    out := [], row := UiSize = 1 ? 37 : 35
     loop 15 {
         x0 := (A_Index - 1) * 38
-        edge := Gdip_GetPixel(bmp, x0 + 1, 37) & 0xFFFFFF, same := 0
+        edge := Gdip_GetPixel(bmp, x0 + 1, row) & 0xFFFFFF, same := 0
         for dx in [3, 36]               ; an icon has one flat color along its bottom corners
-            if (Diff(Gdip_GetPixel(bmp, x0 + dx, 37) & 0xFFFFFF, edge) <= 8)
+            if (Diff(Gdip_GetPixel(bmp, x0 + dx, row) & 0xFFFFFF, edge) <= 8)
                 same++
         if (same < 2 || Diff(Gdip_GetPixel(bmp, x0 + 1, 40) & 0xFFFFFF, edge) < 20)
             break
         left := 0
-        while (left < 38 && Diff(Gdip_GetPixel(bmp, x0 + 1, 37 - left) & 0xFFFFFF, edge) <= 25)
+        while (left < 38 && Diff(Gdip_GetPixel(bmp, x0 + 1, row - left) & 0xFFFFFF, edge) <= 25)
             left++
         name := ""
         for hex, label_ in known
@@ -699,6 +677,17 @@ StackNumber(bmp, x0) {
 }
 ; Haste and Melody both have a white icon. Melody has a black note near the bottom left.
 IsHaste(bmp, x0) {
+    if (UiSize != 1) {                  ; resized pictures blur at the edges, so look a few pixels further in
+        for up in [0, 1, -1] {
+            fits := true
+            for spot in [[2, 34, 9], [2, 35, 9], [35, 36, 14], [18, 37, 18]]
+                if (Diff(Gdip_GetPixel(bmp, x0 + spot[1], Min(37, spot[2] - up)) & 0xFFFFFF, 0xF0F0F0) > spot[3])
+                    fits := false
+            if (fits && Max(Rgb(Gdip_GetPixel(bmp, x0 + 9, 31 - up) & 0xFFFFFF)*) > 90)
+                return true
+        }
+        return false
+    }
     for spot in [[2, 37], [18, 37], [35, 37], [2, 36]]
         if (Diff(Gdip_GetPixel(bmp, x0 + spot[1], spot[2]) & 0xFFFFFF, 0xF0F0F0) > 6)
             return false
@@ -1307,6 +1296,10 @@ Prepare() {
         S["Speed"] := 28                ; a first guess, the real one gets read from the game
     if !FocusRoblox()
         return false
+    if !FindBar() {
+        Tell("I can't find your pollen bar. Point at its empty gray part in Roblox and press F7.")
+        return false
+    }
     SetSpeed(), FindOffset(), UpdateWindow()
     return true
 }
@@ -1358,8 +1351,6 @@ StartMacro(here1 := false) {             ; here1: start in the zone you're stand
         return Tell("Set a stop time in hours, like 8.")
     if ((S["Goal"] = "Minutes" || S["Goal"] = "Bags") && (!IsNumber(S["GoalAmount"]) || S["GoalAmount"] <= 0))
         return Tell("Set a goal number above 0.")
-    if (S["BarY"] = "")
-        return Tell("Find the pollen bar first: point at its empty gray part in Roblox and press F7.")
     if !Prepare()
         return
     HideMenu()
@@ -1496,7 +1487,7 @@ GoHome() {
     loop 4
         if GoToSpot(0, 0, Here)         ; every way home starts in the middle
             break
-    Steer(""), Click("Up")
+    Steer(""), LetGo()
     field := Stat.field
     global Here := 0
     RunSteps(HOMES[field])
@@ -1537,7 +1528,7 @@ FindMyself() {
     Status("Finding out where I am")
     if !WalkToGrass()
         return false
-    Click "Down"
+    HoldMouse()
     loop 8 {
         Wait(1200)
         name := FieldFromMessages()
@@ -1556,7 +1547,7 @@ ResetToHive() {
     ReleaseAll()
     global Here := 0, Foes := [], Health := 1
     UpdateWindow()
-    MouseMove 350, offsetY + 100, 0
+    PointAt(350, offsetY + 100)
     loop 3 {
         Tap("esc"), Wait(220)
         Tap("r"), Wait(220)
@@ -1630,7 +1621,7 @@ Farm() {
     full := 0, wrongName := 0
     global NameTime := A_TickCount
     global Shots := 0, ShotTime := 0
-    Click "Down"
+    HoldMouse()
     evading := false
     path := [], px := 0, py := 0        ; turn the pattern into fixed spots, so it can't wander off
     for step in steps {
@@ -1647,7 +1638,7 @@ Farm() {
                 GoToSpot(spot[1], spot[2], place, true)
             }
             if (SprinklersDue && !Foes.Length && A_TickCount - FoeTime > 4000)
-                PlaceSprinklers(place), Click("Down")
+                PlaceSprinklers(place), HoldMouse()
             if (PromptBlue() > 20 && !OnGrass()) {    ; a prompt only shows outside the field
                 Steer(""), Wait(150)
                 if AtHive() {        ; the hive's own prompt, so we must have died

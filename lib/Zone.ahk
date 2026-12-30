@@ -24,8 +24,9 @@ ReadYaw() {
 ; Drags the camera like you do, with the right mouse button. Plus is right.
 DragCamera(px) {
     Guard()
+    hold := WantHold, LetGo()
     x := windowWidth // 2, y := windowHeight // 2, left := Abs(Round(px)), dir := px > 0 ? 1 : -1
-    MouseMove x, y, 0
+    PointAt(x, y)
     Sleep 30
     Click "Right Down"
     Sleep 40
@@ -37,7 +38,9 @@ DragCamera(px) {
     Sleep 40
     Click "Right Up"
     Sleep 90
-    MouseMove 350, offsetY + 100, 0
+    PointAt(350, offsetY + 100)
+    if hold
+        HoldMouse()
 }
 ; Turns the camera until it looks straight along the flower rows.
 AlignCamera() {
@@ -180,7 +183,7 @@ FindZone() {
     if !AlignCamera()
         throw StopRun("I can't read the flowers here. Move to a spot with more flowers and press F2 again.")
     Status("Finding out which zone this is")
-    Click "Down"
+    HoldMouse()
     name := ""
     loop 4 {
         if ((name := FieldFromMessages()) != "")
@@ -319,7 +322,7 @@ CheckCamera(place) {
     else
         NoWayHome := true
     Cam := RouteCam := FieldCam(Stat.field), CamTime := A_TickCount
-    Click "Down"
+    HoldMouse()
 }
 LoadYawCode() {
     global YawCode

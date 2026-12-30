@@ -1,7 +1,7 @@
 ; Your real movespeed, read from the game's own System page (the cog). Boots, amulets, Hasty Bee:
 ; whatever you wear is already in that number. It's only read while no speed boost is on, because
 ; boosts like Haste and bear form get added on top afterwards. The field edges check it all the time.
-global SpeedTime := 0, SpeedTries := 0  ; when it was last read, and how often that failed
+global TabOff := 0, SpeedTime := 0, SpeedTries := 0  ; when it was last read, and how often that failed
 
 CheckSpeed() {                          ; called at the hive, before running somewhere
     global SpeedTime, SpeedTries, ViewKnown
@@ -9,9 +9,14 @@ CheckSpeed() {                          ; called at the hive, before running som
         return
     Status("Reading your movespeed")
     list := SeesQuests()
-    MenuTab(252)
+    if !OpenSystemPage(list) {
+        SpeedTries := 3
+        Log("Couldn't open the System page (window " RealW "x" RealH ", buttons x" UiSize ", top " offsetY "). Using " S["Speed"])
+        Snapshot("no-system-page")
+        return
+    }
     v := 0, before := "", votes := Map(), about := ""
-    MouseMove 150, windowHeight // 2, 0
+    PointAt(150, windowHeight // 2)
     loop 8                              ; start at the top of the page
         Click("WheelUp 5"), Wait(30)
     Wait(250)
@@ -44,13 +49,13 @@ CheckSpeed() {                          ; called at the hive, before running som
         if (v || page = before)         ; found it, or this is the bottom
             break
         before := page
-        MouseMove 150, windowHeight // 2, 0
+        PointAt(150, windowHeight // 2)
         Click "WheelDown 1"             ; small steps, so nothing gets skipped
         Wait(180)
     }
-    MenuTab(252)                        ; close it again
+    MenuTab(252, TabOff)                ; close it again
     if (list && !SeesQuests())
-        MenuTab(84)                     ; and put your quest list back
+        MenuTab(84, TabOff)             ; and put your quest list back
     if SpeedBoosted()                   ; a boost started while reading, so don't trust it
         return
     if !v {
@@ -64,17 +69,43 @@ CheckSpeed() {                          ; called at the hive, before running som
     S["Speed"] := Format("{:g}", v), SpeedTime := A_TickCount, SpeedTries := 0
     SaveSettings(), SetSpeed()
 }
+; Clicks the cog and checks that its page came up. If the button isn't exactly there, looks around a bit.
+OpenSystemPage(list) {
+    global TabOff
+    for off in [0, -14, 14] {
+        MenuTab(252, off)
+        if SystemPage() {
+            TabOff := off
+            return true
+        }
+        if (list && !SeesQuests())      ; hit another button: put the quest list back
+            MenuTab(84, off)
+    }
+    return false
+}
+SystemPage() {
+    UpdateWindow()
+    bmp := Grab(windowX "|" windowY "|" Min(windowWidth, 420) "|" windowHeight), text := ""
+    for mode in [0, 100]
+        for l in PageText(bmp, mode)
+            text .= l.text "|"
+    Gdip_DisposeImage(bmp)
+    hits := 0
+    for word in ["System", "Promo", "Redeem", "Options", "Music", "Pollen Text", "Trade Req", "Auto-Jelly", "Character", "Movespeed", "Jump Power", "Attack", "Capacity", "Convert"]
+        hits += InStr(text, word) > 0
+    return hits >= 3
+}
 SpeedBoosted() {
     now := DetectMovespeed(&a, &b)
     return now > base_movespeed * (hasty_guard ? 1.1 : 1) * (gifted_hasty ? 1.15 : 1) * 1.01
 }
-MenuTab(x) {
+MenuTab(x, down := 0) {
     UpdateWindow()
-    MouseMove x, offsetY + 120, 0
+    PointAt(x, offsetY + 120 + down)
     Wait(60)
     Click
     Wait(150)
-    MouseMove 440, offsetY + 100, 0
+    PointAt(440, offsetY + 100)
     Wait(650)
 }
 SeesQuests() => HasTasks(ReadQuests())
