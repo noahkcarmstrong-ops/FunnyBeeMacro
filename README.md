@@ -1,13 +1,13 @@
 <p align="center"><img src="pictures/banner.png" alt="Funny Bee Macro. Farms Bee Swarm Simulator for you."></p>
 
-<p align="center"><a href="https://github.com/noahkcarmstrong-ops/FunnyBeeMacro/releases/latest/download/Install-Funny-Bee-Macro.bat"><img src="pictures/download.png" width="360" alt="Download"></a></p>
+<p align="center"><a href="https://github.com/noahkcarmstrong-ops/FunnyBeeMacro/raw/main/Funny-Bee-Macro.zip"><img src="pictures/download.png" width="360" alt="Download"></a></p>
 
 <p align="center"><b>Windows 10 and 11. Free. Updates itself.</b></p>
 
 ## How to get it
 
 1. Click the green button.
-2. Double-click the file you downloaded.
+2. Open the file you downloaded and double-click **Install Funny Bee Macro**.
 3. If Windows warns you, click **More info**, then **Run anyway**.
 
 The macro opens by itself, and there's a shortcut on your desktop for next time.
