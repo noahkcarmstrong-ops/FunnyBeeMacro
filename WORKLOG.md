@@ -1,0 +1,5 @@
+# Work log (newest last)
+## 2026-12-30, Noah
+- 0.33 is out: new token eyes, green gate counts as an edge, farms around Mondo Chick, live speed math, quest menu, best field per color, all quests at once. Tested on screenshots and in a simulator, not yet in the real game.
+- Known problem: the walk home from Sunflower got stuck once with a full bag.
+- Unfinished work is on the `next` branch: ant quests, claiming finished quests. Not tested in the real game, don't publish it untested.
