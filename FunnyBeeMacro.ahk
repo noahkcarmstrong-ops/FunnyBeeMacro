@@ -22,6 +22,8 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Walk.ahk
 #Include lib\Tokens.ahk
 #Include lib\Quest.ahk
+#Include lib\Ants.ahk
+#Include lib\Givers.ahk
 #Include lib\Menu.ahk
 #Include lib\See.ahk
 #Include lib\Popup.ahk
@@ -1443,11 +1445,17 @@ FarmTrip() {
     if ((!Quest.on || S["Goal"] = HoneyGoal) && GoalDone())
         return true
     SellNow := false
+    if Quest.on                         ; finished ones first: claim them and take the next
+        ClaimQuests(), AtHome := false
     if Quest.on {                       ; a fresh look before choosing where to go
         QuestTick(true)
         if (Quest.gone && ConfirmDone())
             return true
         PickJob()
+        if AntsDue() {
+            AntTrip()
+            return true
+        }
     }
     Stat.field := FieldNow()
     want := Quest.on ? Quest.field : S["Field"]

@@ -100,7 +100,7 @@ ParseQuests(lines) {
                 isTask := true
         isTask := isTask || RegExMatch(text, "i)\b(pollen|nectar) (from|of)\b|\bpollen\.")
         if (quests.Length && Near(text, "Complete! Talk to") <= 4) {
-            quests[quests.Length].complete := true, task := 0, lastY := l.y
+            quests[quests.Length].complete := true, quests[quests.Length].talk := text, task := 0, lastY := l.y
             continue
         }
         if (task && l.y - lastY < 17 && !RegExMatch(task.text, "\d\s*/\s*\d|\d\s*%"))       ; second line of the same bar
@@ -143,6 +143,8 @@ ReadTask(t) {
     else if (t.need > 0)
         t.pct := Min(100, t.have * 100 / t.need)
     if (Near(text, "Defeat") <= 1) {
+        if ((ant := AntName(text)) != "")
+            return (t.kind := "ant", t.mob := ant)
         for mob, info in MOBS
             if (!RegExMatch(text, "i)\bants?\b") && Near(text, mob) <= (StrLen(mob) > 5 ? 2 : 1))
                 t.kind := "mob", t.mob := mob, t.fields := info.fields
@@ -206,7 +208,7 @@ CanDo(q) {
     if !q.tasks.Length
         return false
     for t in q.tasks
-        if (t.kind = "")
+        if (t.kind = "" || (t.kind = "ant" && !AntsOk()))
             return false
     return true
 }
@@ -215,6 +217,8 @@ Minutes(q) {                            ; rough guess, only used to compare ques
     for t in q.tasks {
         if (t.kind = "mob")
             most := Max(most, Ceil((t.need - t.have) / t.fields.Length) * MOBS[t.mob].wait)
+        else if (t.kind = "ant")
+            most := Max(most, AntMinutes(t))
         else if t.HasProp("petals")
             sum += (t.need - t.have) * 2
         else
@@ -258,25 +262,25 @@ SetupQuest(skipIt := false) {
     pick := 0
     if (S["Quest"] = ALL_QUESTS) {
         Quest.all := true, pick := QuestNow(list)
-        if !pick.tasks.Length
+        if (!pick.tasks.Length && !CanClaim(list))
             return pick.complete ? "All your quests are done! Go claim them." : "I can't do any of these quests by myself yet."
     } else if (S["Quest"] = "Fastest one") {
         for q in list
             if (CanDo(q) && (!pick || Minutes(q) < Minutes(pick)))
                 pick := q
-        if !pick
+        if (!pick && !(pick := CanClaim(list)))
             return "None of your quests are ones I can finish by myself yet."
     } else if !(pick := FindQuest(list, S["Quest"]))
         return "I can't see the quest `"" S["Quest"] "`" in your list. Pick it again in the menu."
-    if !pick.tasks.Length
+    if (!pick.tasks.Length && !CanClaim(Quest.all ? list : [pick]))
         return pick.title " looks finished already. Go claim it!"
     Quest.on := true, Quest.title := pick.title, Quest.tasks := pick.tasks
     Log("Quest: " pick.title (Quest.skipped != "" ? " (not these yet: " Quest.skipped ")" : ""))
-    return PickJob() ? "" : "I can't do what's left of " pick.title " yet: " pick.tasks[1].text
+    return PickJob() || !pick.tasks.Length ? "" : "I can't do what's left of " pick.title " yet: " pick.tasks[1].text
 }
 HasTasks(list) {
     for q in list
-        if q.tasks.Length
+        if (q.tasks.Length || q.complete)
             return true
     return false
 }
@@ -290,7 +294,7 @@ LogQuests(list) {
 ; Mobs that are back come first, then pollen, then waiting where the next mob shows up.
 PickJob() {
     SortFields()
-    now := A_TickCount, soon := 0, work := false
+    now := A_TickCount, soon := 0, work := false, ants := AntsLeft() && AntsOk()
     for t in Quest.tasks {
         if (t.kind = "pollen")
             work := true
@@ -308,7 +312,7 @@ PickJob() {
     }
     if (soon && (soon.ready <= now || !work))
         Quest.field := soon.field, Quest.mob := soon.mob, Quest.ready := soon.ready
-    else if work
+    else if (work || ants)              ; FarmTrip does the ants when there's a free pass, and farms until then
         Quest.field := BestQuestField(), Quest.mob := ""
     else
         return false
@@ -381,7 +385,7 @@ QuestNow(list) {
             out.complete := false
         out.bars := out.bars || one.bars
         for t in one.tasks
-            if (t.kind != "")
+            if (t.kind != "" && (t.kind != "ant" || AntsOk()))
                 out.tasks.Push(t)
             else if (t.pct < 100)
                 Quest.skipped .= (Quest.skipped = "" ? "" : ", ") Trim(RegExReplace(t.text, "[\d.,]*\s*/.*$"))
@@ -458,7 +462,7 @@ QuestTick(force := false) {
     }
     return false
 }
-TaskPlace(t) => t.kind = "mob" ? t.mob : t.HasProp("color") ? t.color : t.fields.Length ? t.fields[1] : "any"
+TaskPlace(t) => t.kind = "mob" || t.kind = "ant" ? t.mob : t.HasProp("color") ? t.color : t.fields.Length ? t.fields[1] : "any"
 TaskKeys(tasks) {
     out := ""
     if Quest.all {                      ; many tasks, so only what they need counts, not every number
