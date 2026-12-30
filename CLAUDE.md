@@ -1,5 +1,5 @@
 # Funny Bee Macro: read this first
-A public Bee Swarm Simulator (Roblox) farming macro in AutoHotkey v2. Two owners work on it in turns with their own Claude, never at the same time. **Everything on `main` goes to every player's PC by itself within 10 minutes**, so only push what works.
+A public Bee Swarm Simulator (Roblox) farming macro in AutoHotkey v2. Two owners work on it in turns with their own AI helper (Claude or ChatGPT Codex), never at the same time. **Everything on `main` goes to every player's PC by itself within 10 minutes**, so only push what works.
 
 ## Every session
 1. Clock in: `git pull --rebase origin main`. Read the last lines of WORKLOG.md.
@@ -27,3 +27,5 @@ A public Bee Swarm Simulator (Roblox) farming macro in AutoHotkey v2. Two owners
 - lib/Menu.ahk, Popup.ahk: the UI. lib/Mouse.ahk: second monitor support. lib/See.ahk: screen capture and UI scale. lib/Update.ahk: auto-update.
 - AutoHotkey names ignore upper/lower case: a local `fields` hides the global FIELDS.
 - Players' logs and pictures are in the `logs` folder next to the macro. Look there first when something goes wrong.
+
+(CLAUDE.md and AGENTS.md are the same file for two different helpers. Change both together.)
