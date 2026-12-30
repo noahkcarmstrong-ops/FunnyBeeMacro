@@ -36,7 +36,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Update.ahk
 #Include lib\Chams.ahk
 
-global VERSION := "0.36"
+global VERSION := "0.37"
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Figure 8", "Sweep"]
 global GOALS := ["Until I press Stop", "Honey", "Minutes", "Bags"]

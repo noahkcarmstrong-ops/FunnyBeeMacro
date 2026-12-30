@@ -1,5 +1,5 @@
 ; The menu. Everything is drawn by hand so it can move: buttons are little springs, values slide in
-; from the side you clicked, rows drop in when it opens, and a bee flies through the honey on top.
+; from the side you clicked, rows drop in when it opens, and a bee flies loops in the corner.
 global Ui := {rows: [], btns: [], fonts: Map(), brushes: Map(), hover: 0, down: 0, edit: 0, t: 0, shown: 0
     , h: 0, bee: {x: 60, y: 22, trail: []}, drops: [], sparks: [], tip: "", hook: 0, w: 360, busy: 0, anim: false, home: 0, icon: 0, mdc: 0, gfx: 0, now: 0, drew: 0, pump: 0, painting: false}
 global MENU_ROWS := []
@@ -593,12 +593,6 @@ Honey(gfx, t) {
     PaintBtn(gfx, Ui.min, 274, 9, 34, 28, 11, 255), PaintBtn(gfx, Ui.close, 314, 9, 34, 28, 11, 255)
     ; the left corner bee flies loops and looks where it's going
     Bee(gfx, 25 + 9 * Sin(t * 1.5), 27 + 5 * Sin(t * 3), t, 0.85 * Cos(t * 1.5), 8, Running)
-    if (Mod(t, 11) < 4.2) {             ; now and then a friend flies across
-        s1 := Mod(t, 11) / 4.2, x := -20 + 400 * s1
-        loop 6
-            Gdip_FillEllipse(gfx, Brush(0x8A6A10, 120 - A_Index * 18), x - 12 - A_Index * 9, 44 + 5 * Sin((s1 * 14) - A_Index * 0.5) - 1, 3, 3)
-        Bee(gfx, x, 42 + 5 * Sin(s1 * 14), t, 0.95, 5)
-    }
     Unclip(gfx, keep)
 }
 ; Our own blocky bee: a real little cube that turns the way it flies. turn: 0 faces you, + faces right.

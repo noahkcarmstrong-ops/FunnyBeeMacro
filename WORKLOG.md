@@ -8,3 +8,4 @@
   From bigAbomb1234 (from his folder, he never pushed): recovery when the field is lost, tighter field edges, faster scans, better token tracking, steadier bear speed, boxes around tokens (Chams, F6), a full bag means 95%, no reset unless the bag reads empty. Changed when merging: leaving a field early no longer stops the run, it walks home and sells.
 - His C# rewrite is saved on `next` in drafts/standalone. It's an early preview without sprinklers, second monitor support or updates.
 - Next: a safer walk home and claiming a hive after joining (drafts on `next`), then trying the New stuff switch.
+- 0.37: removed the bee that flew across the menu. The one in the corner stays.
