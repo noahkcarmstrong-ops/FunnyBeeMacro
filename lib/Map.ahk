@@ -12,7 +12,7 @@ global CLIFF := ["down d", "jump 100", "go 2", "down w", "go 1.8", "up w", "go 3
 global PLACES := Map(
     "Sunflower", {bees: 0, long: 10, wide: 16.5, path: ["s 9", "sd 6.75", "turn 2", "d 29"]},
     "Dandelion", {bees: 0, long: 18, wide: 9, path: ["sa 39", "a 14", "turn -2"]},
-    "Mushroom", {bees: 0, long: 11.5, wide: 16, path: ["sa 36", "turn 4", "w 31.5"]},
+    "Mushroom", {bees: 0, long: 11.5, wide: 16, blind: "aw", path: ["sa 36", "turn 4", "w 31.5"]},
     "Blue Flower", {bees: 0, long: 21.5, wide: 8.5, path: ["sa 86.875", "a 28", "turn -2"]},
     "Clover", {bees: 0, long: 14.5, wide: 13, path: ["sa 44.75", "a 52.5", "sd 2.8", "s 7.7", "a 20.5", "w 5.5"]},
     "Strawberry", {bees: 5, long: 11, wide: 13, path: ["sa 67.5", "turn 4", "w 31", "wa 7", "a 33.25", "wa 6.75", "turn -2"]},

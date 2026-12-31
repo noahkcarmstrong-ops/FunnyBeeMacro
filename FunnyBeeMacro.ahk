@@ -1938,14 +1938,20 @@ FindHive(fromRamp := true, first := "") {            ; fromRamp: the way home en
         Steer(way), tiles := fromRamp && way = "a" && HOMES.Has(Stat.field) ? SkipHives(HOMES[Stat.field]) : 0
         ; We know which one is yours, so go over that spot slowly. The button needs a moment, and running past it was a miss sometimes
         if (fromRamp && way = "a" && n) {
-            loop 8 {
-                Steer(""), Wait(300)
-                if AtHive()
-                    return true
-                if (Tour.list.Length && A_Index <= 6)
-                    Snapshot("step-hive-" A_Index)
-                Move("a", 1.2), tiles += 1.2
+            ; Some hives are thicker, and then we stand too far from the wall. So back and forth over it, a bit closer every time
+            for row in ["a", "d", "a"] {
+                if (A_Index > 1)
+                    Move("w", 2)
+                loop 8 {
+                    Steer(""), Wait(280)
+                    if AtHive()
+                        return true
+                    if (Tour.list.Length && A_Index <= 6)
+                        Snapshot("step-hive-" A_Index)
+                    Move(row, 1.2), tiles += row = "a" ? 1.2 : -1.2
+                }
             }
+            Move("s", 3)
             Log("Stepped over your hive's spot, but no button (blue " PromptBlue() ")")
             Steer("a")
         }
@@ -2000,7 +2006,6 @@ NowIn(name) {
 }
 ; Is Roblox's own menu open by accident? With it open no key walks anymore, they jump between Leave and Add Friend instead.
 ; Its blue Resume button gives it away. Press that and go on.
-global MenuWanted := 0
 WatchMenu() {
     static last := 0
     if (A_TickCount - last < 1200 || A_TickCount - MenuWanted < 4000)

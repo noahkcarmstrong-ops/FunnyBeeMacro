@@ -160,6 +160,84 @@ ToScreen(side, ahead) {
     d := Lens.back + ahead, z := Max(1, d * Lens.c + Lens.up * Lens.s)
     return [Round(windowWidth / 2 + Lens.f * side / z), Round(windowHeight / 2 + Lens.f * (Lens.up * Lens.c - d * Lens.s) / z)]
 }
+; The flowers stand exactly one tile apart, everywhere. Laying that grid over the picture tells how far the camera is and
+; where you stand between two flowers, to about a tenth of a tile, in every look and without any edge in sight.
+; The edges only have to say which flower it is.
+global GridCode := 0, GridAt := -99999, GridFit := 0
+GridLock(scan0, stride, &x, &y) {
+    global GridCode, GridAt, GridFit, CamFar, PosX, PosY
+    static tab := Buffer(16384), k := Buffer(128), at := Buffer(512), out := Buffer(1280), weak := 0
+    if !GridCode {
+        loop 1024
+            NumPut("double", Cos((A_Index - 1) * 6.283185307 / 1024), tab, (A_Index - 1) * 8), NumPut("double", Sin((A_Index - 1) * 6.283185307 / 1024), tab, 8192 + (A_Index - 1) * 8)
+        LoadGridCode()
+    }
+    if (Tilt < 35)
+        return
+    far := []
+    if Hopping                          ; the distance stays the same, but how high are we right now?
+        for d in [-1.4, -0.7, 0, 0.7, 1.4]
+            far.Push([CamFar, Max(0, Lens.hop + d)])
+    else if (weak >= 3 && Mod(weak, 3) = 0)     ; lost it: a wall can push the camera in, so try every distance
+        loop 27
+            far.Push([4.4 + A_Index * 0.4, 0])
+    else
+        for d in [-0.5, -0.25, 0, 0.25, 0.5]
+            far.Push([Min(CAM_MOST, CamFar + d), 0])
+    for i, v in [windowWidth / 2, windowHeight / 2, Lens.f, Lens.c, Lens.s, 0, 1, -7, 0.14, 100, -5, 79, 1024, 5]
+        NumPut("double", v, k, (i - 1) * 8)
+    for i, v in far
+        NumPut("double", 0.9 + v[1] * Lens.s + v[2], "double", v[1] * Lens.c, at, (i - 1) * 16)
+    DllCall(GridCode, "ptr", scan0, "int", stride // 4, "int", windowWidth, "int", windowHeight, "ptr", tab, "ptr", k, "ptr", at, "int", far.Length, "ptr", out, "int")
+    best := 0, top := 0, fits := []
+    for i, v in far {
+        o := (i - 1) * 40, v1 := NumGet(out, o, "double"), v2 := NumGet(out, o + 8, "double"), v3 := NumGet(out, o + 16, "double"), v4 := NumGet(out, o + 24, "double")
+        side := (v1 ** 2 + v2 ** 2) * 10000, ahead := (v3 ** 2 + v4 ** 2) * 10000
+        fits.Push(side + ahead)
+        if (side + ahead > top && side > 7 && ahead > 7)
+            top := side + ahead, best := i, s1 := ATan2(v2, v1) / 6.283185307, a1 := ATan2(v4, v3) / 6.283185307
+    }
+    if (!best || top < 28) {
+        weak++
+        return
+    }
+    if (far.Length > 20) {              ; every distance tried: it has to stand out clearly
+        for i, f in fits
+            if (Abs(i - best) > 2 && f > top * 0.6)
+                return weak++
+    }
+    weak := 0, GridAt := A_TickCount, GridFit := top
+    if (!Hopping && Lens.hop = 0)
+        CamFar += (far[best][1] - CamFar) * (far.Length > 20 ? 1 : 0.4)
+    if !Here
+        return
+    dx := Here.wide - s1 - x, dy := Here.long - a1 - y
+    dx -= Round(dx), dy -= Round(dy)
+    x += dx, y += dy, PosX += dx, PosY += dy
+}
+ATan2(y, x) => DllCall("msvcrt\atan2", "double", y, "double", x, "cdecl double")
+LoadGridCode() {
+    global GridCode
+    text := ""
+    text .= "8w8e+kFXQVZBVUFUVVdWU0iB7DgBAABIY4QkuAEAAEiLvCSgAQAADym0JJAAAABIi5wkqAEAAA8pvCSgAAAARA8phCSwAAAARA8pjCTAAAAARA8plCTQ"
+    text .= "AAAARA8pnCTgAAAARA8ppCTwAAAARA8prCQAAQAARA8ptCQQAQAARA8pvCQgAQAAhcAPju0EAABJicxEicFIweAEQYnXRY2pav///0yLhCSwAQAASI23"
+    text .= "ACAAAEUx9o2pOP///0iLlCTAAQAATAHATYnBSYnYRInzSImEJIgAAABFie5Fif1Jif+J70iJ9Q8fAPJBDyxwWPJBDxAp8kUPLFBI8kUPEFEI8kEPEEgo"
+    text .= "hfYPjk8EAADyQQ8QWCDyRQ8QYFAxyWZBDyjiSIlUJHDyQQ8QUEBEiepmRA8owWZEDyjLiZwkhAAAAGZFDyjURInzTIlMJHhBif5mRA8o+UUx2/IPEVwk"
+    text .= "CPJED1nNZkQPKPHyQQ8QeBjyQQ8QWDDyDxFMJBhMiedmRA8o2fIPEUwkOGZEDyjhZkkPfs1mRA8o7PIPEUwkMPIPEUwkKPIPEUwkIPIPEWwkEOsLg8EB"
+    text .= "Oc4PhC0CAABmD+/tZkEPKOVmDyjH8g8q6fIPWeryQQ9Y6vIPWOXyD1nE8kEPWMFmDy/Yd8jyDxB0JBDyD1lkJAjyQQ8QSBDyD1n38g9c9PIPWfHyD17w"
+    text .= "8kEPWHAI8kQPLM5Bg/lkfpVEOct+kPJBDxBgYPIPWOzyD1ns8g8sxSX/AwAA8kEPECzH8g8QdMUA8g8RbCRA8g8RdCRIRYXSD45Y////RA+vyom0JIAA"
+    text .= "AADyQQ8QKDHA8kQPEWwkaPJEDxBsJEjyQQ8QcDjyRA8RVCRQ8kQPEFQkQPIPEXwkWIlcJEBMicNBidDyRA8RTCRgDx9EAABmD+//ZkQPKMnyDyr48g9Z"
+    text .= "+vIPWP7yRA9Zz/JED17I8kQPWM3yQQ8s0YH6DgEAAA+OwwAAAEE51g+OugAAAPIPWPxEAcryRQ9Y2kGDwwFIY9LyRQ9Y5fJED1jDixSX8g9Z/PIPLPeB"
+    text .= "5v8DAADyRQ8QDPfyDxB89QAPtvZBifSJ1sHuEPJFD1j58kQPWPdAD7b2g8YSRDnmfV8PttKDwhJEOeJ9VPIPWHwkKPJED1hMJCDyDxF8JCjyDxB8JDDy"
+    text .= "RA8RTCQg8kEPWPryDxF8JDDyDxB8JDjyQQ9Y/fIPEXwkOPIPEHwkGPIPWPvyDxF8JBgPH4QAAAAAAIPAAUE5wg+F/P7//4u0JIAAAACDwQFEicLyRA8Q"
+    text .= "VCRQSYnY8g8QfCRYi1wkQPJEDxBMJGDyRA8QbCRoOc4Phdj9//8PH0QAAGZJD27NQYnVSItUJHBJifxmRQ8o60SJ90yLTCR4QYneZkUPKN+LnCSEAAAA"
+    text .= "8g8RShjyDxFKEPIPEUoI8g8RCvIPEUogQYH73AUAAA+OlAAAAPIPEFwkGPJBDxBAaPIPWcNmQQ8vwHZ98kEPXthmQQ8ow/IPEEwkIPIPWcPyDxFaIPIP"
+    text .= "XMhmQQ8oxvIPWcPyQQ9eyPIPEQryDxBMJCjyD1zIZkEPKMXyD1nD8kEPXsjyDxFKCPIPEEwkMPIPXMhmQQ8oxPIPWcPyQQ9eyPIPEUoQ8g8QTCQ48g9c"
+    text .= "yPJBD17I8g8RShhEOdtBD0zbSYPBEEiDwihMOYwkiAAAAA+F/vv//0GJ3g8otCSQAAAARInwDyi8JKAAAABEDyiEJLAAAABEDyiMJMAAAABEDyiUJNAA"
+    text .= "AABEDyicJOAAAABEDyikJPAAAABEDyisJAABAABEDyi0JBABAABEDyi8JCABAABIgcQ4AQAAW15fXUFcQV1BXkFfw/IPEUoYRTHb8g8RShDyDxFKCPIP"
+    text .= "EQryDxFKIOlR////RTH26Wn///8="
+    GridCode := LoadCode(text)
+}
 ; Takes one look at the field. Returns tokens as {side, ahead} in tiles from you, remembers how much
 ; grass is in each direction, and corrects your position from the edges of the field.
 LookAround() {
@@ -185,6 +263,8 @@ LookAround() {
         }
     }
     Gdip_LockBits(bmp, 0, 0, windowWidth, windowHeight, &stride, &scan0, &data)
+    if (Here && Cam = RouteCam || !Here && FieldLocked)
+        GridLock(scan0, stride, &seenX, &seenY), SetGeometry(taken - ScreenLag)
     DllCall(EdgeCode, "ptr", scan0, "int", stride // 4, "int", windowWidth, "int", windowHeight, "ptr", work, "ptr", sides, "ptr", Geo)
     Grass := Map()
     row := windowWidth // 4 + 1
@@ -552,13 +632,13 @@ Relocate(see, seenX, seenY) {
     global Target, PosX, PosY, SpeedFix, FixCount, BearNew, CamFar, CamTime, BigOff
     static same := 0, lastRatio := 0, ratioTime := 0
     ; A wall behind you pushes the camera closer, and then everything looks bigger. The field's known width tells how much.
-    if (FieldLocked && !Hopping && see[1].lines >= 5 && see[2].lines >= 5 && see[1].off <= 0.5 && see[2].off <= 0.5) {
+    if (FieldLocked && !Hopping && A_TickCount - GridAt > 1500 && see[1].lines >= 7 && see[2].lines >= 7 && see[1].off <= 0.5 && see[2].off <= 0.5) {
         ratio := 2 * Here.wide / Max(1, see[1].far + see[2].far)
         ; Something standing on the edge makes the field look narrower too, but not by the same amount look after look.
         same := Abs(ratio - lastRatio) < 0.06 ? same + 1 : 0, lastRatio := ratio, ratioTime := A_TickCount
         if (same >= 3 && ratio > 0.6 && ratio < 1.6 && Abs(ratio - 1) > 0.04)
             CamFar := Max(7, Min(CAM_MOST, CamFar * (1 + 0.4 * (ratio - 1)))), lastRatio /= 1 + 0.4 * (ratio - 1)
-    } else if (A_TickCount - ratioTime > 3000 && CamFar < CAM_FAR)
+    } else if (A_TickCount - ratioTime > 3000 && A_TickCount - GridAt > 1500 && CamFar < CAM_FAR)
         CamFar += (CAM_FAR - CamFar) * 0.03     ; no wall behind you anymore
     if (Hopping && S["Debug"] && see[1].lines >= 5 && see[2].lines >= 5 && see[1].off <= 0.5 && see[2].off <= 0.5 && HopLog.Length < 400)
         HopLog.Push(Round(NowMs() - ScreenLag - HopAt) ":" Round(2 * Here.wide / Max(1, see[1].far + see[2].far), 3) ":" Round(Lens.up, 2))
@@ -572,6 +652,11 @@ Relocate(see, seenX, seenY) {
     ok := []
     for e in see
         ok.Push(e.lines >= (A_Index = 4 ? 3 : 5) && e.off <= 1.5)
+    ; sides where something big hides the end of the field (Map.ahk, blind): they only count together with the opposite end
+    if Here.HasProp("blind")
+        for i, way in ["d", "a", "w", "s"]
+            if (InStr(Here.blind, way) && !(ok[i - 1 + 2 * Mod(i, 2)] && Abs(see[i].far + see[i - 1 + 2 * Mod(i, 2)].far - 2 * (i < 3 ? Here.wide : Here.long)) <= 1.5))
+                ok[i] := false
     spots := [Middle(ok[1], see[1].far, ok[2], see[2].far, "wide", seenX)
         , Middle(ok[3], see[3].far, ok[4], see[4].far, "long", seenY)]
     if (FixCount < 0)
@@ -601,7 +686,14 @@ Relocate(see, seenX, seenY) {
             ; on the error, not the player's changing absolute position.
             i := A_Index, j := i * 2
             paired := ok[j-1] && ok[j] && Abs(see[j-1].far + see[j].far - 2*half) <= 2
-            clear := A_Index = 1 ? (ok[1] && see[1].off <= 0.5 || ok[2] && see[2].off <= 0.5) : (ok[3] && see[3].off <= 0.5 || ok[4] && see[4].off <= 0.5)
+            clear := A_Index = 1 ? (ok[1] && see[1].lines >= 8 || ok[2] && see[2].lines >= 8) : (ok[3] && see[3].lines >= 7 || ok[4] && see[4].lines >= 6)
+            if (A_TickCount - GridAt < 500) {       ; locked on the flowers: only whole flowers can be wrong
+                off := Abs(off) < 0.75 ? 0 : Round(off)
+                if !off {
+                    votes[i] := 0, far[i] := 0, FixCount++
+                    continue
+                }
+            }
             if (Abs(off) < 0.3 || (!paired && Abs(off) > 3 && !clear)) {
                 votes[i] := 0, far[i] := 0
                 continue
@@ -624,7 +716,7 @@ Relocate(see, seenX, seenY) {
             if big
                 Log("Position was off by " Round(off, 1) (i = 1 ? " sideways" : " ahead") ", fixed"), Target := 0
             else
-                off := Max(-1.5, Min(1.5, off * (paired ? 0.65 : 0.5)))
+                off := A_TickCount - GridAt < 500 ? off : Max(-1.5, Min(1.5, off * (paired ? 0.65 : 0.5)))
             ; Keep prior sightings in the corrected coordinate system.
             if Sight.pose               ; the picture the AI is still looking at too
                 i = 1 ? Sight.pose.x += off : Sight.pose.y += off
@@ -644,6 +736,8 @@ Relocate(see, seenX, seenY) {
             }
         }
         FixCount++
+        if (!FieldLocked && A_TickCount - GridAt < 500)
+            off := Abs(off) < 0.75 ? 0 : Round(off)
         share := FieldLocked || Abs(off) > 2.5 ? 1 : 0.8
         far[A_Index] := 0
         ; learn your speed on straight runs: how far did we really get compared to what we thought?
@@ -758,6 +852,26 @@ __attribute__((ms_abi,section(".text.b"))) int edges(const unsigned *px,int pitc
       out[d*3]=pick<0?0:E[d][pick][0];out[d*3+1]=pick<0?0:E[d][pick][1];out[d*3+2]=pick<0?0:E[d][pick][2];}
   }
   return 0;}
+(* Locks onto the flowers: they stand exactly one tile apart. For every guess of where the camera is (height, distance) it lays
+   that grid over the ground and measures how well it fits and how far it is shifted. k: middle x, y, zoom, cos, sin, 0, 1, -7, .14,
+   100, -5, 79, 1024. at: pairs of height and distance. out, for each: fit and shift to the side, fit and shift ahead (cos, sin). *)
+__attribute__((ms_abi,section(".text.a"))) int grid(const unsigned*px,int pitch,int W,int H,const double*T,const double*k,const double*at,int m,double*out){
+  int nmax=0;const double*C=T,*Sn=T+1024;
+  for(int q=0;q<m;q++){double up=at[q*2],back=at[q*2+1],zero=k[5];
+    double ga=zero,gb=zero,gc=zero,gd=zero,ta=zero,tb=zero,tc=zero,td=zero,gr=zero,N=zero;int n=0;
+    int I=(int)k[9],J=(int)k[11];
+    for(int j=0;j<J;j++){double ah=k[10]+k[8]*j,D=back+ah,z=D*k[3]+up*k[4];if(z<k[6])continue;
+      int y=(int)(k[1]+k[2]*(up*k[3]-D*k[4])/z);if(y<=100||y>=H-150)continue;
+      int ta1=(int)((ah+k[12])*k[12])&1023;double ca=C[ta1],sa=Sn[ta1];
+      for(int i=0;i<I;i++){double sd=k[7]+k[8]*i;int x=(int)(k[0]+k[2]*sd/z);if(x<=270||x>=W-200)continue;
+        int t=(int)((sd+k[12])*k[12])&1023;double cs=C[t],ss=Sn[t];
+        unsigned c=px[y*pitch+x];int R=c>>16&255,G=c>>8&255,B=c&255;
+        ta+=cs;tb+=ss;tc+=ca;td+=sa;N+=k[6];n++;
+        if(G>R+18&&G>B+18){ga+=cs;gb+=ss;gc+=ca;gd+=sa;gr+=k[6];}}}
+    double*o=out+q*5;o[0]=o[1]=o[2]=o[3]=zero;o[4]=zero;
+    if(n>1500&&gr*k[13]>N){double f=gr/N;o[0]=(ga-f*ta)/N;o[1]=(gb-f*tb)/N;o[2]=(gc-f*tc)/N;o[3]=(gd-f*td)/N;o[4]=f;}
+    if(n>nmax)nmax=n;}
+  return nmax;}
 (* The token eyes. 1: find things that stand out from the flowers. 2: look at the colors in rings around the middle of
    each one. 3: a small forest of decision trees, trained on real labelled pictures, says if it's a token and which kind.
    out: x, y, radius (in 4 px cells), kind, score. c: work buffer, 9 x cells ints. mode 1 (training): out features only. *)

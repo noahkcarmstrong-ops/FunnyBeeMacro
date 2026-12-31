@@ -360,7 +360,7 @@ WatchView() {
     global OddView, CamTime
     static strange := 0, looked := 0, oddTime := 0, field := "", want := ""
     out := Max(Abs(PosX), Abs(PosY))
-    if (Checking || !CamTime || out > 3 || A_TickCount - looked < 300 || A_TickCount < ViewRest)
+    if (Here.HasProp("blind") || Checking || !CamTime || out > 3 || A_TickCount - looked < 300 || A_TickCount < ViewRest)
         return
     looked := A_TickCount
     if (field != Stat.field)
@@ -382,7 +382,7 @@ WatchEdges() {
     global BigOff, CamTime, Quarter
     static swaps := 0, swapTime := 0
     static n := 0, events := [], rest := 0, pause := 12000
-    if (Checking || !CamTime || A_TickCount < rest)
+    if (Here.HasProp("blind") || Checking || !CamTime || A_TickCount < rest)
         return n := 0
     ; Both ends in sight, and together they make the width where the length should be (or the other way around): a quarter turn
     ends := LastSee[1].lines >= 6 && LastSee[2].lines >= 6 && Max(LastSee[1].off, LastSee[2].off) <= 0.5 ? LastSee[1].far + LastSee[2].far : 0
@@ -390,11 +390,15 @@ WatchEdges() {
     if (Abs(Here.long - Here.wide) >= 2.5) {
         swapped := ends && Abs(ends - 2 * Here.long) < 2.5 && Abs(ends - 2 * Here.wide) > 3.5 || tall && Abs(tall - 2 * Here.wide) < 2.5 && Abs(tall - 2 * Here.long) > 3.5
         right := ends && Abs(ends - 2 * Here.wide) < 2 || tall && Abs(tall - 2 * Here.long) < 2
-        if (right || A_TickCount - swapTime > 8000)
+        static rightAt := 0
+        if right
+            rightAt := A_TickCount
+        if (right || A_TickCount - swapTime > 4000)
             swaps := 0
+        swapped := swapped && A_TickCount - rightAt > 3000      ; just saw it lie the right way around? Then it still does
         if (swapped && !right && ++swaps) {
             swapTime := A_TickCount
-            if (swaps >= 6)
+            if (swaps >= 14)
                 return (swaps := 0, Quarter := true, CamTime := 0, Log("Length and width are swapped, so the camera got turned"))
         }
     }
@@ -415,11 +419,14 @@ CheckCam(place) {
     global CamTime, Cam, RouteCam, PosX, PosY, FixCount, NoWayHome, Tracks, Target, Bump
     if (A_TickCount - CamTime < 2500)
         return
-    global OddView
+    global OddView, BigOff
     if Quarter
         return (CamTime := A_TickCount, Orient(place))
     if OddView
         return (OddView := false, CamTime := A_TickCount, RightWay(place, false, true))
+    ; the flowers line up with us, so the camera can only be straight or turned by exactly a quarter
+    if (A_TickCount - GridAt < 400 && GridFit > 45 && (BigOff <= 6 || place.HasProp("blind")))
+        return (CamTime := A_TickCount, BigOff := 0)
     asked := !CamTime, CamTime := A_TickCount, was := 999
     global CamChecked := A_TickCount
     loop 2 {                            ; two looks that say the same, so a bubble or a bee can't fool it
@@ -511,7 +518,7 @@ StraightEdge() {
     loop 4 {
         LookAround()
         for i, e in LastSee
-            if (e.lines >= (i = 4 ? 4 : 6) && e.off <= 0.5) {
+            if (e.lines >= [8, 8, 7, 6][i]) {       ; nearly all lines of sight end in one straight row. Slanted, hardly two of them do
                 good++
                 break
             }

@@ -69,8 +69,8 @@ DrawChams(spots, tween := false) {
         Lens.up += HopHeight(NowMs() - ScreenLag) - wasHop          ; a hop lifts the camera, so the marks have to follow it
         Gdip_GraphicsClear(gfx, 0)
         if Here {
-            left := -Here.wide - cx, right := Here.wide - cx
-            front := Here.long - cy, back := -Here.long - cy
+            left := -Here.wide + 0.45 - cx, right := Here.wide - 0.45 - cx      ; the sizes include half a tile around it
+            front := Here.long - 0.45 - cy, back := -Here.long + 0.45 - cy
             ; what lies behind the camera can't be drawn, that used to throw the outline all over the place. Stop at the bottom of the screen
             back := Max(back, (Lens.up / (Lens.s + 0.72 * Lens.c) - Lens.up * Lens.s) / Lens.c - Lens.back)
             corners := [ToScreen(left,front),ToScreen(right,front),ToScreen(right,back),ToScreen(left,back)]

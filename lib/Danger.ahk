@@ -44,9 +44,9 @@ ReadNames() {
             for name in list1
                 if ((off := Near(text, name)) <= (StrLen(name) > 9 ? 2 : 1) && off < best)
                     best := off, foe.name := name, foe.boss := list1 != NORMAL
-        if (Near(text, "Bloom") <= (InStr(text, "/") || InStr(text, "150") ? 2 : 1)) {       ; a flower with a bar, not a mob
+        if (Near(text, "Puffshroom") <= 3 || Near(text, "Planter") <= 1 || Near(text, "Sprout") <= 1 || Near(text, "Bloom") <= (InStr(text, "/") || InStr(text, "150") ? 2 : 1)) {       ; things with a bar that do nothing to you
             Blooms.Push({x: foe.x, y: foe.y, at: A_TickCount}), foe.seen := -99
-            Log("Only a Bloom (" Trim(text) ")")
+            Log("Harmless (" Trim(text) ")")
             return
         }
         if (S["Debug"] && foe.name = "")

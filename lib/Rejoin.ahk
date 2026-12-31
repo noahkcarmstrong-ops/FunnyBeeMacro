@@ -17,6 +17,7 @@ SeesDisconnect(read := false) {
     return found || text ~= "i)disconnected|connection (error|lost)|reconnect|error code|same account|been kicked"
 }
 ; Checked while it works. Called from Guard() all the time, so mostly it does nothing.
+global MenuWanted := 0                  ; when the macro itself opened the Roblox menu
 WatchConnection() {
     static last := 0, slow := 0
     if (Rejoining || A_TickCount - last < 3000)
