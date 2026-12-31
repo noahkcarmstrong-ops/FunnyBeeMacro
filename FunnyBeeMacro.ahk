@@ -311,7 +311,7 @@ Guard() {
         throw StopRun("Time limit reached")
     if !WinActive(S["Target"])
         PauseUntilBack()
-    WatchConnection()
+    WatchConnection(), WatchMenu()
     MouseTick()
 }
 ; You clicked something else: let go of everything, then carry on from the same spot when you return.
@@ -1413,8 +1413,17 @@ WalkToGrass() {
         LookAround()
         if SeesField()
             return true
-        if !Patch
-            break
+        if !Patch {                     ; nothing green in this direction, so look the other ways too
+            loop 3 {
+                Turn(2), Wait(200)
+                global RouteCam := Cam
+                LookAround()
+                if Patch
+                    break
+            }
+            if !Patch
+                break
+        }
         keys := TowardKeys(Patch.side, Patch.ahead)
         Steer(keys)
         Tap("space", 60)                ; small steps and logs are in the way sometimes
@@ -1989,11 +1998,53 @@ NowIn(name) {
     loop 4
         LookAround(), Wait(40)
 }
+; Is Roblox's own menu open by accident? With it open no key walks anymore, they jump between Leave and Add Friend instead.
+; Its blue Resume button gives it away. Press that and go on.
+global MenuWanted := 0
+WatchMenu() {
+    static last := 0
+    if (A_TickCount - last < 1200 || A_TickCount - MenuWanted < 4000)
+        return
+    last := A_TickCount
+    if !(y := MenuOpen())
+        return
+    Log("The Roblox menu was open, closing it"), Snapshot("menu-open")
+    ReleaseAll()
+    PointAt(windowWidth // 2 + 268, y), Sleep(350), Click("Down"), Sleep(90), Click("Up"), Sleep(600)
+    PointAt(350, offsetY + 100)
+    if MenuOpen()
+        Send("{" KEYMAP["esc"] " down}"), Sleep(60), Send("{" KEYMAP["esc"] " up}"), Sleep(600)
+}
+MenuOpen() {                            ; how far down the Resume button is, 0 when there's no menu
+    UpdateWindow()
+    if (windowWidth < 700 || windowHeight < 400)
+        return 0
+    top := windowHeight // 2, h := windowHeight - top - 20, rows := 0, y := 0
+    bmp := Grab(windowX + windowWidth // 2 + 118 "|" windowY + top "|" 304 "|" h)
+    IsBlue(x, y) => (v := Rgb(Gdip_GetPixel(bmp, x, y) & 0xFFFFFF), v[1] < 62 && v[2] > 34 && v[2] < 82 && v[3] > 88 && v[3] < 150 && v[3] - v[1] > 55 && v[3] - v[2] > 38)
+    loop h // 9 {
+        at := A_Index * 9 - 5, hits := 0
+        loop 12
+            hits += IsBlue(A_Index * 20 + 22, at)
+        if (hits >= 7 && !IsBlue(4, at) && !IsBlue(299, at)) {      ; as wide as the button, not a blue floor
+            rows++
+            continue
+        }
+        if (hits <= 2 && rows >= 3 && rows <= 6) {
+            y := top + at - 9 - rows * 9 // 2
+            break
+        }
+        rows := 0
+    }
+    Gdip_DisposeImage(bmp)
+    return y
+}
 OpenGameMenu() {
+    global MenuWanted := A_TickCount
     if !Tour.list.Length
         return (Tap("esc"), Wait(220))
     ; While testing with a helper on this PC: Esc is its emergency stop, so the button in the corner instead
-    PointAt(39, offsetY + 24), Wait(400), Click("Down"), Wait(100), Click("Up"), Wait(900)
+    PointAt(39, offsetY + 24), Wait(400), Click("Down"), Wait(100), Click("Up"), Wait(500), PointAt(350, offsetY + 100), Wait(300)
 }
 ResetToHive() {
     ReleaseAll()
