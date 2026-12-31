@@ -1098,7 +1098,7 @@ GetTokens(place) {
         }
         Move(keys, Min(FieldStep(), Max(0.25, Abs(dx) > 0.3 && Abs(dy) > 0.3 ? Min(Abs(dx), Abs(dy)) * 1.414 : far)))
         LookAround()
-        if (Threats().Length || SellNow || PollenPct() >= SELL_AT) {
+        if (Threats().Length || SellNow || Fleeing || PollenPct() >= SELL_AT) {
             Steer("")
             break
         }
@@ -1363,7 +1363,7 @@ FieldFromMessages() {
 }
 ; Checks the arrival, puts the sprinklers down, and remembers a way that missed so it isn't used again.
 Arrive(way) {
-    global Here := 0, FixCount := -1, SpeedFix := SpeedFixes[OnBear], PosX, PosY, NameTime
+    global Here := 0, FixCount := -1, SpeedFix := SpeedFixes[OnBear], PosX, PosY, NameTime, Fleeing := 0, Blooms := []
     ok := SeesField(), walked := false
     loop 3                              ; a flash or a cloud of honey can cover the whole screen for a few seconds
         if !ok
@@ -1498,6 +1498,11 @@ RunSteps(list) {
                     RunSteps(StrSplit(SubStr(step, StrLen(part[1]) + 2), ","))
                 continue
             case "via": return ViaField(part[2], Number(part[3]), Number(part[4]))
+            case "cannon":              ; the yellow one by Pineapple and Stump. Only fires when its button shows, so look for the spot
+                if !YellowCannon() {
+                    global RouteMissed := true
+                    return
+                }
             case "portal": Steer(""), Wait(200), Tap("e", 60), Wait(1500)
             case "glide": KeyDown("space"), Sleep(1), KeyUp("space"), Sleep(1), KeyDown("space"), Sleep(1), KeyUp("space")
             case "drop": KeyDown("space"), Sleep(1), KeyUp("space")
@@ -1509,6 +1514,23 @@ RunSteps(list) {
         if (Tour.list.Length && !FlyDue && Dirs != "")
             Snapshot("step-" StrReplace(Stat.field, " ") "-" Format("{:02}", i) "-" StrReplace(step, " "))
     }
+}
+YellowCannon() {
+    Steer(""), Wait(900)
+    for way in ["", "w 1.2", "a 1.2", "a 1.2", "s 1.2", "s 1.2", "d 1.2", "d 1.2", "d 1.2", "w 1.2", "w 1.2", "w 1.2"] {
+        if (way != "")
+            part := StrSplit(way, " "), Move(part[1], Number(part[2])), Steer(""), Wait(250)
+        if (PromptBlue() < 20)
+            continue
+        text := PromptText() PromptText(100)
+        Log("The button here says: " SubStr(text, 1, 60) " (try " A_Index ")")
+        if (text ~= "i)shop|enter|leave|open|hive|honey|talk|claim|donate|collect")
+            continue
+        Tap("e", 100), Wait(3000)
+        return true
+    }
+    Log("Didn't find the yellow cannon's button"), Snapshot("no-yellow-cannon")
+    return false
 }
 ; How much of the ground around you is that dark red floor?
 RedFloor() {
@@ -1698,6 +1720,7 @@ StartRun(here1) {
         } catch Error as e {            ; never leave keys held and "Running" on after a crash
             LogError(e)
             ReleaseAll()
+            TourFresh()
             crashes := A_TickCount - crashTime > 600000 ? 0 : crashes, crashTime := A_TickCount
             if (S["Night"] = "On" && Running && ++crashes <= 8) {
                 Sleep 2000
@@ -1806,7 +1829,7 @@ FarmTrip() {
     Stat.field := FieldNow()
     want := Quest.on ? Quest.field : MyField()
     if (Stat.field != want)
-        Tell("You died in " want " twice! I'll farm " Stat.field " for a few minutes, then go back.")
+        Tell(want " is too dangerous right now. I'll farm " Stat.field " for a few minutes, then go back.")
     if (Stat.field = Quest.field)
         Quest.until := 0
     Status("Running to " Stat.field)
@@ -1877,8 +1900,11 @@ GoHome() {
     Log("Leaving from " Round(PosX, 1) ", " Round(PosY, 1) " in " Stat.field)
     field := Stat.field
     global Here := 0
+    global RouteMissed := false
     RunSteps(HOMES[field])
     FinishTurn(), Steer("")
+    if (RouteMissed && FindMyself())    ; that way didn't work, but there's another field close by to go home from
+        return GoHome()
     LookToward(RouteCam)
     last := HOMES[field][HOMES[field].Length]
     if (last = "wall" ? HomeByWall(true) : last = "row" ? FindHive(false, "d") : FindHive())
@@ -1899,6 +1925,19 @@ FindHive(fromRamp := true, first := "") {            ; fromRamp: the way home en
         if (A_Index = 2)                ; at the end of the row, behind the last pillar. Back out of that corner and up to the wall again
             Move("s", 6), Move(way, 7), Move("w", 9), Move("s", 4.2)
         Steer(way), tiles := fromRamp && way = "a" && HOMES.Has(Stat.field) ? SkipHives(HOMES[Stat.field]) : 0
+        ; We know which one is yours, so go over that spot slowly. The button needs a moment, and running past it was a miss sometimes
+        if (fromRamp && way = "a" && n) {
+            loop 8 {
+                Steer(""), Wait(300)
+                if AtHive()
+                    return true
+                if (Tour.list.Length && A_Index <= 6)
+                    Snapshot("step-hive-" A_Index)
+                Move("a", 1.2), tiles += 1.2
+            }
+            Log("Stepped over your hive's spot, but no button (blue " PromptBlue() ")")
+            Steer("a")
+        }
         while (tiles < 62) {
             Walk(0.5), tiles += 0.5
             if ((PromptBlue() < 20 && !MakingHoney()) || !AtHive())
@@ -1911,6 +1950,7 @@ FindHive(fromRamp := true, first := "") {            ; fromRamp: the way home en
                 }
                 Move(way = "a" ? "d" : "a", 1.2), Steer("")
             }
+            Steer(way)
         }
         Steer("")
     }
@@ -1947,6 +1987,12 @@ NowIn(name) {
     loop 4
         LookAround(), Wait(40)
 }
+OpenGameMenu() {
+    if !Tour.list.Length
+        return (Tap("esc"), Wait(220))
+    ; While testing with a helper on this PC: Esc is its emergency stop, so the button in the corner instead
+    PointAt(39, offsetY + 24), Wait(300), Click("Down"), Wait(80), Click("Up"), Wait(500), PointAt(350, offsetY + 100)
+}
 ResetToHive() {
     ReleaseAll()
     global Here := 0, Foes := [], Health := 1
@@ -1958,7 +2004,7 @@ ResetToHive() {
         Wait(150)
         if (!LetBagGo && PollenPct() >= 1)
             throw StopRun("Can't confirm an empty bag. No reset.")
-        Tap("esc"), Wait(220)
+        OpenGameMenu()
         Tap("r"), Wait(220)
         Tap("enter")
         t0 := A_TickCount
@@ -2081,7 +2127,9 @@ FarmLoop(guessed) {
             if (Foes.Length && Risky(spot[1], spot[2]))     ; a mob is standing there, so farm the other side
                 spot := [-spot[1], -spot[2]]
             global FarmedAt := A_TickCount
-            if !evading && !GetTokens(place) {
+            if Foes.Length
+                Brake(place, 0.4), NameFoes()
+            if !evading && !Fleeing && !GetTokens(place) {
                 Status(Foes.Length && Foes[1].boss ? "Farming around the boss" : "Farming")
                 if (Foes.Length && Risky(spot[1], spot[2]))
                     Steer(""), Wait(120), LookAround()

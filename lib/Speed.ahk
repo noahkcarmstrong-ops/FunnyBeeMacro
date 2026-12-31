@@ -20,7 +20,11 @@ DoubtSpeed(why := "") {
 ; It remembers how far down the page the movespeed was, so it's quick.
 CheckSpeed() {
     static row := Integer(IniRead(INI, "Speed", "row", 0)), tried := 0
-    global SpeedDoubt, DoubtAt, SpeedTries
+    global SpeedDoubt, DoubtAt, SpeedTries, SpeedTime
+    ; Read not long ago, like before an update? Then that still counts. If it changed, the field edges notice
+    if (!SpeedTime && IniRead(INI, "Speed", "game", "") = GameId() && IniRead(INI, "Speed", "was", "") = S["Speed"])
+        try if (DateDiff(A_NowUTC, IniRead(INI, "Speed", "at"), "Hours") < 6)
+            SpeedTime := A_TickCount
     DoubtSpeed()
     if (SpeedTime && SpeedDoubt = "" && A_TickCount - SpeedTime < 1800000 || SpeedTries >= 2 && A_TickCount - tried < 300000 || SpeedBoosted())    ; Haste would be in the number too
         return
@@ -84,6 +88,8 @@ ReadSpeed(&row, quick) {
             if (v || (A_Index = 2 && !reads.Length))
                 break
         }
+        if (S["Debug"] && !v && !quick && at <= 26 && Mod(at, 4) = 1)
+            Gdip_SaveBitmapToFile(bmp, A_ScriptDir "\logs\speed-miss-" Format("{:02}", at) ".jpg")
         if (v || page ~= "i)sp[ec]{2}d")
             Gdip_SaveBitmapToFile(bmp, A_ScriptDir "\logs\speed-page.jpg")
         Gdip_DisposeImage(bmp)
@@ -115,6 +121,7 @@ ReadSpeed(&row, quick) {
     Log("Movespeed from the game: " Format("{:g}", v) ", read in " Round((A_TickCount - t0) / 1000, 1) " s")
     S["Speed"] := Format("{:g}", v), SpeedTime := A_TickCount, SpeedTries := 0
     SaveSettings(), SetSpeed()
+    IniWrite(A_NowUTC, INI, "Speed", "at"), IniWrite(S["Speed"], INI, "Speed", "was"), IniWrite(GameId(), INI, "Speed", "game")
     return true
 }
 ; Clicks the cog and checks that its page came up. If the button isn't exactly there, looks around a bit.

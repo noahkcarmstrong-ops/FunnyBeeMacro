@@ -1,7 +1,7 @@
 ; Eyes for the field: finds tokens and measures how far the edges of the field are. The scans run as
 ; compiled C so a look takes a few milliseconds. The source is at the bottom of this file (gcc -O2, 64-bit).
 global ScanCode := 0, EdgeCode := 0, TokenBrain := 0
-global Tilt := 20, Geo := Buffer(24, 0), Lens := {}
+global Tilt := 20, Geo := Buffer(32, 0), Lens := {}
 LoadCode(text) {
     size := 0
     DllCall("crypt32\CryptStringToBinary", "str", text, "uint", 0, "uint", 1, "ptr", 0, "uint*", &size, "ptr", 0, "ptr", 0)
@@ -93,32 +93,47 @@ LoadTokenCode() {
     text .= "AIP/Tw+P+v7//0iLtCQ4BQAAjQS/SJhIjQSGi7Qk4AAAAIlQDIkwi7Qk5AAAAESJSBCJcASLtCToAAAAjQz2RI0EjYgTAABJY8hBwfgfSGnJrYvbaEjB"
     text .= "+SxEKcGJSAiNRwGJhCTUAAAA6Zb+//8="
     ScanCode := LoadCode(text), text := ""
-    text .= "QVdEichBVkFVQVRVV4nXVlNBjVgDSIHs6AAAAEWFwEEPSdiDwANIiYwkMAEAAEyLrCRQAQAARImEJEABAABMi7wkYAEAAMH7AkWFyUSJjCRIAQAAQQ9J"
-    text .= "wcH4AkGJxo1DAYlEJBxJY8FIiUQkSEGD+P18T4naQcdFAAAAAAC4AQAAAIPiAYP7AXw4hdJ0GkHHRIUAAAAAALgCAAAAg/sCfCEPH4AAAAAAQcdEhQAA"
-    text .= "AAAAQcdEhQQAAAAASIPAAjnDfeaDvCRIAQAAAw+O7gAAAEhjRCQcTIm8JGABAABFMeQx7USNBL0AAAAAAf9IweACRInCSIkEJE2NXAUASIuEJDABAAAP"
-    text .= "H0AAi3QkHIPFAUljzEHHAwAAAABBAfSDvCRAAQAAA35+TGPHTY18jQAxyYlsJAhOjRSAMfZJicjrHZCDxgFDi0yHBEmDwhAB8UOJTIMESYPAAUQ5w35E"
-    text .= "QYtKCEGJyQ+27Q+2yUHB6RBFD7bJQTnJQQ9NyUSNSRJBOel9woP9cHe6QYnpa+0qQSnJMclFa8lkQTnpD5/BAc7rpJCLbCQISIs0JAHXSQHzRDn1D4xS"
-    text .= "////TIu8JGABAACLjCRAAQAAx0QkDAAAAABJvs/3U+Olm8QgTIm8JGABAABNie9Mi6wkYAEAAMHpHwOMJEABAADR+UhjwUiJBCSLhCRIAQAAwegfA4Qk"
-    text .= "SAEAANH4SJhIiUQkeEiLRCRISYnAScHgBEkpwEi4wwDNWMIi54FJweACSffojYHy/v//gcGGAQAASJhIiUQkMEhjwUiLjCRYAQAASIlEJFCLhCRAAQAA"
-    text .= "TAHCScH4P0jB+gmD6ARMKcJImEiJVCQoSIlEJBCLhCRIAQAAg+gESJhIiUQkIIuEJEABAAAtvgAAAEiYSIlEJDiLRCQMRTHbx0QkCJDo//+D+ANBD5XD"
-    text .= "QYPDAoP4AUEPn8Ix2w8fAItEJAg9Mfj//w+MKQQAAEWE0g+EIAQAAD3PBwAAD449BQAAi4QkSAEAAMdEJBgAAAAAMf/HRCRg/////0yLZCR4LZUAAACJ"
-    text .= "XCRkSJhIiUwkaEiJRCRAi4QkSAEAAESIVCRzg+htRIlcJHRImEiJRCRY6SUBAABmkEhjhCRAAQAATDnAfktIgfp8AQAAfg1Jgfo5AgAAD45dBAAAi4Qk"
-    text .= "QAEAAC1oAQAASJhJOcF+IouEJEgBAACD6E9ImEg50H0RTDlUJEgPjy4EAABmDx9EAABJwfgCSY1JA0mNQgNNhclJD0nJRY1YAUjB+QJNhdJJD0nCTI1S"
-    text .= "A0GJyUjB+AJIhdJMD0nSScH6AkSJ0kE5yw+MzAIAAEWNSAIx27kCAAAARDnQD42oAgAAQSnCQQ+vykGD+gVBD5/DQSHbi3QkHA+v1g+vxkaNFApEAcJB"
-    text .= "AcFEAcBNY9JIY9JImE1jyUeLFJdHKxSPRSsUl0UDFIdrwVxFa9JkQTnCfglFhNsPhVIEAACNBEmNBIFBOcIPj2gCAACDRCQYAYHH9AEAAItEJAyD+AEP"
-    text .= "jmgCAACD+AIPhC8DAACB/ygjAAAPjzsDAACJ+YtcJAj32U1jVQRIY8lNidBMD6/RTInQScH6P0n37kljRQBIwfoHTCnSRYnCQcHqH0yNDAJFAcJMic5B"
-    text .= "0fpNY9JMKdZNAcpIgf7PBwAAD47mAgAATWNdEIHr9AEAAEiBwfQBAABIY9tJD6/bSInYSJlJ9/lIicVJ9+5JacPoAwAASMH9P0jB+gdIAdhJidBImUkp"
-    text .= "6EljbQhJ9/lIicNJ9+5IiwQkSMH7P0jB+gdIKdpJY10MTI0MAkgPr8tIadvoAwAASInISffuSInISCnZSMH4P0jB+gdIKdBIAehJD6/DSJlJ9/pJicJJ"
-    text .= "9+5IichJwfo/SMH6B0wp0k6NFCJJ9+5Iwfk/SMH6B0gp0UgB6UkPr8tIichImUj3/kiJwUn37kiLBCRIwfk/SMH6B0gpykwB4kkBwA+I/gEAAEw5TCQQ"
-    text .= "D47zAQAASDlUJCAPjugBAABMOVQkKA+P3QEAAE2FyQ+fwEmB+AUBAAAPj4oAAACEwA+EggAAAEiF0n4NSYH6AgIAAA+OsAEAAEg5VCRAfQtMOVQkSA+P"
-    text .= "ngEAAEw5TCQwfR9MOUQkUH4YSDlUJFh9EUw5VCRID49+AQAAZg8fRAAATDlMJDgPjO38//+LhCRAAQAALWgBAABImEw5yA+NLv3//0hjhCRAAQAATDnA"
-    text .= "D4/7/P//6Rj9//9Jgfg1AQAAf5mEwHSV6X7///9mDx9EAACNUAFFMdvpX/3//w8fRAAARCnBg/kFD5/D6TH9//9mLg8fhAAAAAAAiXwkYMdEJBgAAAAA"
-    text .= "6Yz9//8PH4AAAAAAgf9oQgAAD4/cAAAAi1QkDIn7i0wkCPfbhdIPRN/pk/3//2YPH0QAAIN8JAwBD4/g+///gXwkCIgTAAAPjtL7//9BidmF2w+E7AAA"
-    text .= "AInYjRRbiVkEwegfAdjR+IXSSJiLhISAAAAAiQGNQgMPScKNU//B+AI52A9M0IXbjUMDD0nDSGPSwfgCi5SUgAAAAEiYK5SEgAAAAEGJ0YNEJAwBi0Qk"
-    text .= "DEiDwQxEiUn8g/gED4UW+///SIHE6AAAADHAW15fXUFcQV1BXkFfw2YPH0QAAIH/wF0AAH8Qi1wkCIn56dL8//8PH0QAAItcJGRIi0wkaEQPtlQkc0SL"
-    text .= "XCR0i0QkYIXAeAxEOVwkGHwFg/sXflCBRCQI6AMAAItEJAg9WBsAAA+Fyfr//0GJ2YXbD4Ua////Zg8fRAAAxwEAAAAAx0EEAAAAAOlQ////Zg8fRAAA"
-    text .= "gUQkCOgDAADpk/r//w8fAESNSwGF2358SGPDi3QkYEiNhISAAAAA6xEPH4AAAAAAiRBIg+gEhdt0IotQ/Exjw0GNWP858n/oi0QkYESJy0KJhISAAAAA"
-    text .= "6WT///+LRCRgRTHARInLQomEhIAAAADpTf///8dEJBgJAAAAi1wkZEiLTCRoRA+2VCRzRItcJHTpGP///0xjw+uv"
+    text .= "8w8e+kFXRInIQVZBVUmJzUFUVVeJ11ZTQY1YA0iB7EgFAABFhcBBD0nYg8ADRImEJKAFAABMi7wksAUAAESJjCSoBQAAwfsCRYXJQQ9JwcH4AkGJxo1D"
+    text .= "AYlEJFhJY8FIiYQkgAAAAEGD+P18TInaQccHAAAAALgBAAAAg+IBg/sBfDaF0nQZQccEhwAAAAC4AgAAAIP7AnwgDx+AAAAAAEHHBIcAAAAAQcdEhwQA"
+    text .= "AAAASIPAAjnDfeeDvCSoBQAAAw+O2AAAAEhjRCRYRTHkMe1NielEjQS9AAAAAAH/SMHgAk2NHAdmLg8fhAAAAAAAi3QkWIPFAUlj1EHHAwAAAABBAfSD"
+    text .= "vCSgBQAAAw+OfgAAAEhjz02NLJeJbCQIMdKJfCQQTY0UiTH26yAPH0QAAIPGAUGLTJUESYPCEAHxQYlMkwRIg8IBOdN+PUGLSgiJzw+27Q+2ycHvEEAP"
+    text .= "tv85zw9Nz415EjnvfcmD/XB3wYnva+0qKc8xyWv/ZDnvD5/BAc7rrw8fQACLbCQIi3wkEEkBw0QBx0Q59Q+MUf///0jHRCQ4AAAAAIuMJKAFAABJvs/3"
+    text .= "U+Olm8QgSMeEJKgAAAAAAAAAwekfA4wkoAUAANH5SGPBSIlEJBCLhCSoBQAAwegfA4QkqAUAANH4SJhIiUQkGEiLhCSAAAAASYnAScHgBEkpwEi4wwDN"
+    text .= "WMIi54FJweACSffojYHy/v//gcGGAQAASJhIiUQkYEhjwUiJhCSIAAAAi4QkoAUAAEwBwknB+D9IwfoJg+gETCnCSJhIiVQkUEiJRCRAi4QkqAUAAIPo"
+    text .= "BEiYSIlEJEiLhCSgBQAALb4AAABImEiJRCRoSItEJDgx28dEJAiQ6P//x4QkpAAAAAAAAACD+AOJRCQ0icHHhCSYAAAAAAAAAA+Vw4PDAoP4AYlcJHBB"
+    text .= "D5/ADx9EAACLRCQIPTH4//8PjAkFAABFhMAPhAAFAAA9zwcAAA+OnQgAAIOEJKQAAAABMe1FMe2LhCSoBQAAx0QkIAAAAABIi5wkwAUAAC2VAAAAx0Qk"
+    text .= "KAAAAABImMdEJFwAAAAASIlEJHiLhCSoBQAAx0QkdP////+D6G2JjCScAAAASJhEiIQkowAAAEiJhCSQAAAA6YgBAAAPH0QAAEhjhCSgBQAATDnAfktJ"
+    text .= "gft8AQAAfg1Jgfo5AgAAD47FBwAAi4QkoAUAAC1oAQAASJhJOcF+IouEJKgFAACD6E9ImEw52H0RTDmUJIAAAAAPj5MHAAAPHwBJwfgCSY1JA0mNUgNN"
+    text .= "hclJD0nJSMH5Ak2F0kkPSdJNjVMDichIwfoCTYXbTQ9J00WNWAFJwfoCRYnRQTnLD4ytAwAAQY1AAjH2uQIAAABEOdIPjYkDAABBKdJBD6/KQYP6BUEP"
+    text .= "n8NBIfNr8VyLfCRYRA+vzw+v10WNFAFFAcEB0EQBwk1j0k1jyUiYSGPSR4sUl0UrFIdHKxSPRQMUl0Vr0mRBOfJ+CUWE2w+F7wcAAESJ0It0JCiZ9/m5"
+    text .= "DQAAAEGJwoP+A34ki0QkXJn3/mvALT13BQAAfhNIY8jB+B9IackfhetRSMH5JSnBRDnRD41sAgAAQYP9AX4Sg0QkIAGLRCQgg/gCD4VcAgAARAFUJFxF"
+    text .= "Me2DRCQoAYlsJHTHRCQgAAAAAIHF9AEAAIN8JDQBD47KAgAASIN8JDgCD4Q2BgAAgf0oIwAAD49CBgAAiemLdCQI99lMY1MESGPJTYnQTA+v0UyJ0EnB"
+    text .= "+j9J9+5IYwNIwfoHTCnSRYnCQcHqH0yNDAJFAcJMic9B0fpNY9JMKddNAcpIgf/PBwAAD47uBQAATGNbEIHu9AEAAEiBwfQBAABIY/ZJD6/zSInwSJlJ"
+    text .= "9/lJicRJ9+5JacPoAwAAScH8P0jB+gdIAfBJidBImU0p4ExjYwhJ9/lIicZJ9+5Ii0QkEEjB/j9IwfoHSCnySGNzDEyNDAJID6/OSGn26AMAAEiJyEn3"
+    text .= "7kiJyEjB+D9IwfoHSCnQTAHgSQ+vw0iZSff6SYnCSffuScH6P0jB+gdMKdJMi1QkGEkB0kgp8UiLdCQYSInISMH5P0n37kjB+gdIKdFMAeFJD6/LSInI"
+    text .= "SJlI9/9IicFJ9+5Ii0QkEEjB+T9IwfoHSCnKTI0cMkkBwA+I+gQAAEw5TCRAD47vBAAATDlcJEgPjuQEAABMOVQkUA+P2QQAAE2FyQ+fwEmB+AUBAAAP"
+    text .= "j/YAAACEwA+E7gAAAE2F234NSYH6AgIAAA+OrAQAAEw5XCR4fQ5MOZQkgAAAAA+PlwQAAEw5TCRgfShMOYQkiAAAAH4eTDmcJJAAAAB9FEw5lCSAAAAA"
+    text .= "D49uBAAAZg8fRAAATDlMJGgPjHX8//+LhCSgBQAALWgBAABImEw5yA+Ntvz//0hjhCSgBQAATDnAD4+D/P//6aD8///HRCQgAAAAAEGDxQFEOWwkcA+F"
+    text .= "rv3//4t0JHSF9g+Iov3//4u8JJgAAACD/0cPj5L9//9IY8eJtITAAAAAi7QkpAAAAIm0hOABAACNRwGJhCSYAAAA6Wv9//9mDx9EAABJgfg1AQAAD48s"
+    text .= "////hMAPhCT////pCv///2YPH0QAAGvxXESNSgFFMdvpffz//5BEKcGD+QVAD5/G6U/8//+Qgf1oQgAAD4+EAwAAie6LTCQI995Ig3wkOAAPRPXpNP3/"
+    text .= "/2YPH0QAAIN8JDQBD48A+///gXwkCIgTAAAPjvL6//+LhCSYAAAAhcAPjnYDAABIY9hIY8FMibwksAUAAEUx5EiNBMBIjbQkwAAAAEjB4wJMi7wkqAAA"
+    text .= "AEjB4ARMjSweSIlEJCBmLg8fhAAAAAAAiz4x0jHAMclBup+GAQC9/////0UxyWYuDx+EAAAAAABEi5wUwAAAAEWJ2EEp+EGBwPQBAABBgfjoAwAAdyVE"
+    text .= "i4QU4AEAAEE56HQYQYPBAUQB2EU52kSJxUUPT9NEOdlBD0zLSIPCBEg503W0mUH3+UWF5H52icpNY8Qx7UQp0k+NBECJ18HvHwHXSI2UJAADAADR/0wB"
+    text .= "+ol8JAhOjRyCkESLAkSJxynHgf+8AgAAfyiJx0Qpx4H/vAIAAH8bRDlKBH0Ni3wkCIkCRIlKBIl6CL0BAAAADx8ASIPCDEk503W/he11RUGD/At/P4t8"
+    text .= "JHBBOfl8Nklj1EiLfCQgRCnRQYPEAUiNFFJIjRSXiYQUAAMAAInIwegfRImMFAQDAAAByNH4iYQUCAMAAEiDxgRJOfUPhcn+//9Mi7wksAUAAEiLRCQ4"
+    text .= "SIGEJKgAAACQAAAARImkhLAAAABIg8ABSIlEJDhIi4QkqAAAAEg9QAIAAA+Fx/j//0iNhCQAAwAATIu0JLgFAABIx0QkEAAAAABIiUQkCEiLXCQQSIu0"
+    text .= "JMAFAABEi1ReGInYRYXSD4XDAgAAMf9Bvf////9Bv/////9Ii0wkCI00QESJbCQgRIn6SI2EJAADAABIKcFIi0QkEEmJwUiDwAJIiUQkGElj6YX/D4VY"
+    text .= "AQAARoukjLAAAABIY8ZFheQPjvABAABIjYQkAAMAAEUx20WNutwFAABMjQQISWPESI0EQE2NLIBMicDrFJCLWARBOdtED0zbSIPADEk5xXQTRYXSdOhE"
+    text .= "OTh+40iDwAxMOeh18kaNLN0AAAAAiVQkNDHAu/////9FKd1MY91FjbrcBQAAT40c20nB4wRMiVwkKOsqSItUJChMY9tPjRxbTo0cmkKLlBwAAwAAQTkQ"
+    text .= "D0/Yg8ABSYPADEQ54HQsRYXSdAVFOTh/6kWLWARHjRybRQHbRTnrfNqF23m4icODwAFJg8AMRDngddSLVCQ063gPH4AAAAAAgf3AXQAAfxCLdCQIienp"
+    text .= "y/n//w8fRAAARA+2hCSjAAAAi4wknAAAAIFEJAjoAwAAi0QkCD1YGwAAD4VZ9///i4QkmAAAAIXAD4+K/P//RTHk6QH+//9mkIFEJAjoAwAA6TP3//+L"
+    text .= "XCQgRDlMJBAPRNpIY8ZMjRyFBAAAAE+NBB5PjVwe/IXbD4iEAAAASGPbSI1s7QBIweUESI0cW0iNXJ0Ai6wcAAMAAEGJK0SLnBwEAwAARYkYRIuEHAgD"
+    text .= "AABFiUSGCEmDwQGDxgNIgcGQAAAATDlMJBgPhSX+//9IgUQkCCABAABIg3wkGARIx0QkEAIAAAAPhbD9//9IgcRIBQAAMcBbXl9dQVxBXUFeQV/DQccE"
+    text .= "hgAAAABFMcBBx0SGBAAAAADrmItcJHSLtCSYAAAARA+2hCSjAAAAi4wknAAAAInY99DB6B+D/kcPnsKEwg+E0f7//4tEJHBBOcUPjcT+//9IY8aJnITA"
+    text .= "AAAAi5wkpAAAAImchOABAACNRgGJhCSYAAAA6Z3+//9Ei4ycsAAAAEWFyQ+OLP3//4P4AUSJTCQgi5yctAAAAEG9/////xn2iUQkKEyLRCQIMf+D5gJF"
+    text .= "MeRMibQkuAUAAEG//////4PGAol0JBgPH4AAAAAAhdt+dEGLcARIi0QkCEGLKIP+A0iNkJAAAABBD5/GMcnrEWYPH0QAAIPBAUiDwgw52XRFiwJEi0oE"
+    text .= "AehGjRwORCnQBRQFAAA9KAoAAHfaQTn7D5/ARITwdM+LRCQYQTnBQQ9N+0QPTelFD038g8EBSIPCDDnZdbyQQYPEAUmDwAxEOWQkIA+Fdf///4tEJChM"
+    text .= "i7QkuAUAAOla/P//"
     EdgeCode := LoadCode(text)
 }
 ; Where the camera is, in tiles, zoomed all the way out: it circles CamFar tiles around your head.
@@ -127,7 +142,8 @@ global CamFar := 14.6, CAM_FAR := 14.6, CAM_MOST := 15.2       ; all the way out
 SetGeometry(at := 0) {                   ; at: when the picture was made, for hopping
     a := Tilt * 0.0174533, c1 := Cos(a), s1 := Sin(a), up := 0.9 + CamFar * s1 + (at ? HopHeight(at) : 0), back := CamFar * c1
     Lens.c := c1, Lens.s := s1, Lens.up := up, Lens.hop := at ? HopHeight(at) : 0, Lens.back := back, Lens.f := windowHeight * 0.71407
-    for v in [back * c1 + up * s1, c1, up * c1 - back * s1, s1, Lens.f, up]
+    long1 := Here ? 2 * Here.long - (Here.HasProp("shade") ? Here.shade : 0) : 0, wide1 := Here ? 2 * Here.wide : 0      ; 0: size not known yet
+    for v in [back * c1 + up * s1, c1, up * c1 - back * s1, s1, Lens.f, up, wide1, long1]
         NumPut("int", Round(v * 1000), Geo, (A_Index - 1) * 4)
 }
 ; Screen position to tiles from you and back. high = tiles above the ground.
@@ -673,17 +689,17 @@ EdgeAhead(keys) => Grass.Has(keys) && Grass[keys] < 0.10
 (* Distance from you to where the grass ends: right, left, front, back, in 1/1000 tiles, each with its
    number of agreeing lines and their spread. out: 4 x (distance, lines, spread). *)
 __attribute__((ms_abi,section(".text.b"))) int edges(const unsigned *px,int pitch,int W,int H,int *cum,int *out,const int *g){
-  int w=W/4,h=H/4,S=w+1; long long k=H;
+  int w=W/4,h=H/4,S=w+1,E[4][12][3],N[4]; long long k=H;
   for(int x=0;x<=w;x++)cum[x]=0;
   for(int y=0;y<h;y++){int row=0;cum[(y+1)*S]=0;
     for(int x=0;x<w;x++){unsigned c=px[(y*4+2)*pitch+x*4+2];int R=c>>16&255,G=c>>8&255,B=c&255,m=R>B?R:B;
       row+=(G>m+18&&(G>112||(G-m)*100>G*42));cum[(y+1)*S+x+1]=cum[y*S+x+1]+row;}}
   for(int d=0;d<4;d++){
-    int list[24],n=0;
+    int cand[72],ray[72],n=0,r=0;
     for(int o=-6000;o<=6000;o+=1000){
       if(d>1&&o>-2000&&o<2000)continue;
       if(d<2&&o>5000)continue;
-      int good=-1,tail=0;
+      int good=-1,tail=0,sum=0,cnt=0,back=0,need=d==3?2:3;r++;
       for(int t=0;t<=(d<2?17000:d==2?24000:9000);t+=500){
         int s=d==0?t:d==1?-t:o,a=d==2?t:d==3?-t:o;
         long long z=g[0]+(long long)a*g[1]/1000,z1=z-g[1]/2,z2=z+g[1]/2; if(z1<2000)break;
@@ -694,12 +710,30 @@ __attribute__((ms_abi,section(".text.b"))) int edges(const unsigned *px,int pitc
         if(HIT(0,0,262,515)||HIT(0,H-149,310,H)||HIT(W/2-270,H-109,W/2+390,H)||HIT(W-190,380,W,570)||HIT(W-360,H-79,W,H))break;
         int x0=X0/4,x1=X1/4,y0=Y0/4,y1=Y1/4;if(x1<x0+2)x1=x0+2;if(y1<y0+1)y1=y0+1;
         int v=SUM(x0,y0,x1,y1);
-        if(v*100>92*(x1-x0)*(y1-y0)&&x1-x0>5&&y1-y0>5){tail=9;break;} (* solid green without flowers: the green gate *)
-        if(v*100>13*(x1-x0)*(y1-y0)){good=t;tail=0;}else tail++;
+        if(v*100>92*(x1-x0)*(y1-y0)&&x1-x0>5&&y1-y0>5){if(good>=0&&n<72&&tail<need){cand[n]=good;ray[n++]=r;}break;} (* solid green without flowers: the green gate *)
+        (* less than a third of the grass there was on the way: behind a fence there's often another field, that's no grass of ours *)
+        int A=(x1-x0)*(y1-y0),p=v*100/A,want=cnt>3&&sum/cnt*45/100>13?sum/cnt*45/100:13;
+        if(p>want&&(tail<2||++back>=2)){good=t;tail=back=0;sum+=p;cnt++;}
+        else{if(p<=want)back=0;if(++tail==need&&good>=0&&n<72){cand[n]=good;ray[n++]=r;}}
       }
-      if(good>=0&&tail>=(d==3?2:3)&&n<24){int i=n++;while(i>0&&list[i-1]>good){list[i]=list[i-1];i--;}list[i]=good;}
     }
-    out[d*3]=n?list[n/2]:0;out[d*3+1]=n;out[d*3+2]=n?list[(n*3)/4<n?(n*3)/4:n-1]-list[n/4]:0;
+    (* A field ends in a straight line, so where most lines of sight agree. Things in the way end anywhere. All good spots, best first *)
+    int m=0;
+    for(int i=0;i<n;i++){int c=0,last=-1,mn=99999,mx=0,sm=0;
+      for(int k=0;k<n;k++){int e=cand[k]-cand[i];if(e<=500&&e>=-500&&ray[k]!=last){last=ray[k];c++;sm+=cand[k];if(cand[k]<mn)mn=cand[k];if(cand[k]>mx)mx=cand[k];}}
+      int v=sm/c,dup=0;for(int k=0;k<m;k++)if(E[d][k][0]-v<=700&&v-E[d][k][0]<=700){dup=1;if(c>E[d][k][1]){E[d][k][0]=v;E[d][k][1]=c;E[d][k][2]=(mx-mn)/2;}}
+      if(!dup&&m<12&&c>=(d==3?2:3)){E[d][m][0]=v;E[d][m][1]=c;E[d][m++][2]=(mx-mn)/2;}}
+    N[d]=m;
+  }
+  for(int q=0;q<4;q+=2){
+    int size=g[6+q/2],p0=-1,p1=-1,ps=0;
+    (* both ends together make the known size of the field: that's no accident *)
+    if(size)for(int i=0;i<N[q];i++)for(int k=0;k<N[q+1];k++){int e=E[q][i][0]+E[q+1][k][0]-size,c=E[q][i][1]+E[q+1][k][1];
+      if(e<=1300&&e>=-1300&&c>ps&&E[q][i][1]>=4&&E[q+1][k][1]>=(q?2:4)){ps=c;p0=i;p1=k;}}
+    for(int d=q;d<q+2;d++){int pick=ps?(d==q?p0:p1):-1,top=0;
+      if(!ps){for(int i=0;i<N[d];i++)if((!size||E[d][i][0]<=size+1500)&&E[d][i][1]>top)top=E[d][i][1];
+        for(int i=0;i<N[d];i++)if((!size||E[d][i][0]<=size+1500)&&E[d][i][1]*10>=top*7&&(pick<0||E[d][i][0]>E[d][pick][0]))pick=i;}
+      out[d*3]=pick<0?0:E[d][pick][0];out[d*3+1]=pick<0?0:E[d][pick][1];out[d*3+2]=pick<0?0:E[d][pick][2];}
   }
   return 0;}
 (* The token eyes. 1: find things that stand out from the flowers. 2: look at the colors in rings around the middle of

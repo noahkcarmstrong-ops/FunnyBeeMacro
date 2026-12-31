@@ -62,11 +62,15 @@ HomeByWall(sure := false) {              ; sure: we just walked a known way home
         }
         ; the cannon's platform looks the same as the wall from close by, so a step aside and once more
         near1 := OwnsHive() && IniRead(INI, "Hive", "slot", 0) = 1
-        Move("a", near1 ? 5 : 10), Steer("w")
-        loop 7 {
-            Walk(1.5)
-            if (AtHive() && OnPad())
-                return ViewKnown := true
+        for side in near1 ? [5, 6, 6] : [10, 8] {
+            if (A_Index > 1)
+                Move("s", 3)
+            Move("a", side), Steer("w")
+            loop 7 {
+                Walk(1.5)
+                if (AtHive() && OnPad())
+                    return ViewKnown := true
+            }
         }
         ; now up against the wall, behind the pads. The buttons only show on them, about 4 tiles back
         Move("s", 4.2), Steer("")

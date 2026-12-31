@@ -39,3 +39,19 @@ TourNext(ok, why := "") {
     Log("Tour " Tour.list[Tour.at] ": " (ok ? "good" : "BAD " why) ", " Round((A_TickCount - Tour.t0) / 1000) " s. So far " Tour.good " good, " Tour.bad " bad")
     Tour.at := Mod(Tour.at, Tour.list.Length) + 1, Tour.t0 := A_TickCount
 }
+; A helper on this PC starts and stops the tests through settings.ini: [Test] do=start, here or stop. Nobody has to press anything.
+SetTimer TourOrders, 2000
+TourOrders() {
+    static file := A_ScriptDir "\settings.ini"
+    what := IniRead(file, "Test", "do", "")
+    if (what = "")
+        return
+    IniDelete file, "Test", "do"
+    Log("Asked by settings.ini to " what)
+    if (what = "stop")
+        return Running && StopMacro("Stopped")
+    if Running
+        return
+    try WinActivate(S["Target"]), WinWaitActive(S["Target"], , 3)
+    SetTimer(() => StartMacro(what = "here"), -200)
+}

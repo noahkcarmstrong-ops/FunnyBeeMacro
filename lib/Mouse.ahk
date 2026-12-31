@@ -58,7 +58,7 @@ MouseTick(now := false) {
 ; You clicked on something else. Roblox only listens to keys while it's in front, so go back to it right
 ; after your click. Only typing gets more time, so your words don't end up in the game.
 BackToGame() {
-    clicked := A_TickCount, typed := 0, text := A_Cursor = "IBeam", t0 := A_TickCount
+    clicked := A_TickCount, typed := 0, text := A_Cursor = "IBeam", t0 := A_TickCount, told := 0
     KeyTouched()                        ; forget the keys from before
     loop {
         Sleep 20
@@ -80,10 +80,14 @@ BackToGame() {
             if (A_TimeIdle < 6000)
                 continue                ; you're in the menu, take your time
         } else if typed {
-            if (A_TickCount - typed < 3500)
+            if (A_TickCount - typed < 3500 && A_TickCount - t0 < 20000)      ; a key that got stuck looks like typing forever
                 continue
         } else if (A_TickCount - clicked < (text ? 4000 : Here ? 250 : 80))
             continue                    ; a text box: you probably want to type
+        if (!told && A_TickCount - t0 > 6000) {       ; so we can see in the log what's in the way
+            told := 1
+            try Log("Waiting for Roblox. In front: " WinGetProcessName("A") " (" WinGetTitle("A") ")")
+        }
         try WinActivate S["Target"]
         if WinWaitActive(S["Target"], , 0.4) {
             Log("Back in the game after " Round((A_TickCount - t0) / 1000, 1) " s")

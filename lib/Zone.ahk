@@ -536,7 +536,8 @@ Orient(place, turned := true) {          ; turned: do we know that it was?
     if (Quarter || long && (Sideways(place) || huge && !SideVote))
         Turn(2), Wait(200), turned := true
     Quarter := false
-    Reset() => (FixCount := -1, PosX := PosY := 0, Tracks := [], Target := 0, Bump := 0, Settle())
+    ; nothing was turned: then we still know where we are, and looking around once is enough
+    Reset() => turned ? (FixCount := -1, PosX := PosY := 0, Tracks := [], Target := 0, Bump := 0, Settle()) : 0
     Reset()
     if (want != "")
         loop 3 {
@@ -548,8 +549,8 @@ Orient(place, turned := true) {          ; turned: do we know that it was?
             }
             if known := Alike(ViewNow(), want) > 0.45
                 break
-            known := FaceKnownWay(Stat.field, false, 0.45), Reset()
-            if known
+            known := FaceKnownWay(Stat.field, false, 0.45), turned := turned || known && !FacedWas, Reset()
+            if (known || !turned)
                 break
             if (long && Sideways(place))        ; from this spot it may see more of it
                 Turn(2), Wait(200), Reset(), turned := true

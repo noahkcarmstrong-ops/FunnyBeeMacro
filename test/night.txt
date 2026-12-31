@@ -13,7 +13,7 @@ UpdateWindow() => true
 GoalDone() => false
 OnGrass() => false
 AtHive() => false
-HomeByWall() => false
+HomeByWall(p*) => false
 ReleaseAll() {
 }
 ResetToHive() {
