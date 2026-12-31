@@ -1136,7 +1136,7 @@ PlaceSprinklers(place) {                ; false only if this really isn't a fiel
         Send S["SprinklerKey"]
         Wait(A_Index < spots.Length ? 700 : 450)
         if (RedMessage() && A_Index > 1) {      ; still too close: a bit further away from the middle, once more
-            Log("Sprinkler " A_Index " was too close at x=" Round(PosX, 1) " y=" Round(PosY, 1) ", moving over")
+            Log("Sprinkler " A_Index " was too close at x=" Round(PosX, 1) " y=" Round(PosY, 1) ", moving over"), S["Debug"] && Snapshot("too-close")
             GoToSpot(spot[1] * 1.35, spot[2] * 1.35, place), Steer("")
             Wait(700)
             Send S["SprinklerKey"]
