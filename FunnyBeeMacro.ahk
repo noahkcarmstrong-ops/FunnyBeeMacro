@@ -47,7 +47,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Chams.ahk
 
 global VERSION := "0.47"
-global NEWS := "It walks around big flowers and rocks, fixes a turned camera, and updates while farming."    ; the popup after an update says this. Change it with every VERSION
+global NEWS := "It hops so mobs can't hit you, has a new ESP with token timers, and finds the way home much better."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Figure 8", "Sweep"]
 global GOALS := ["Until I press Stop", "Honey", "Minutes", "Bags"]
@@ -331,6 +331,7 @@ PauseUntilBack() {
         HoldMouse()
     TrackTime := 0, Dirs := going
     PausedMs += A_TickCount - t0
+    global StatusTime := A_TickCount
 }
 Wait(ms) {
     end := A_TickCount + ms, paused := PausedMs
@@ -1656,6 +1657,7 @@ StartRun(here1) {
     Running := true
     Stat.start := A_TickCount, Stat.bags := 0, Stat.tokens := 0, Stat.field := here1 ? "Finding your zone" : S["Field"], Stat.pct := PollenPct()
     global ZoneField := "", ZoneSure := true
+    global StatusTime := A_TickCount
     Resume(), TourStart()
     HideMenu()
     try ClosePage()                     ; an open page covers a part of the field

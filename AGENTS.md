@@ -31,13 +31,13 @@ A public Bee Swarm Simulator (Roblox) farming macro in AutoHotkey v2. Two owners
 ## Core parts
 - FunnyBeeMacro.ahk: main loop (StartMacro, FarmTrip, Farm, GetTokens, GoHome, Convert), sprinklers, HUD.
 - lib/Tokens.ahk + tokens.txt: token eyes (compiled C, source in the comment at the bottom, plus trained decision trees), token choice, field edges, position.
-- lib/Danger.ahk: mobs, health, dodging, farming around bosses. lib/Zone.ahk: camera direction, start in a zone.
+- lib/Danger.ahk: mobs, health, hopping, farming around bosses. lib/Zone.ahk: camera direction, start in a zone.
 - lib/Map.ahk: routes, flights, ways home, field sizes. lib/Walk.ahk + Speed.ahk: live movespeed math.
 - lib/Quest.ahk: reads quests, picks the best field (YIELD table). lib/Honey.ahk: honey reader and goal.
 - lib/Menu.ahk, Popup.ahk: the UI. lib/Mouse.ahk: second monitor support. lib/See.ahk: screen capture and UI scale. lib/Update.ahk: auto-update.
 - lib/Solid.ahk: solid objects in a field. It notices when the picture stands still while keys are down, remembers the spot and walks around it.
 - test/: the pretend game and the zone test. Linux with wine, xvfb and openbox. It should run on Windows with AutoHotkey too, but nobody tried that yet.
-- lib/Know.ahk: which zone am I in (F2).
+- lib/Know.ahk: which zone am I in (F2). lib/Chams.ahk: the ESP. lib/Tour.ahk: test mode for the real game, only on with [Test] in settings.ini.
 - lib/Rejoin.ahk: reconnecting and getting out of trouble. lib/Claim.ahk: claiming a hive.
 - lib/Sight.ahk + lib/Eyes.ahk: the token AI. Eyes runs as its own process (ONNX Runtime, graphics card or processor) and gets pictures through shared memory. Its files are on the branch `eyes`, pinned by commit and SHA-256 in Sight.ahk, downloaded once into `eyes\`. lib/Tokens.ahk has the old detector as a backup, and the tracking.
 - FunnyBeeMacro.exe: one file with the engine, exe/Boot.ahk and the whole macro packed inside. It unpacks to %LOCALAPPDATA%\FunnyBeeMacro (or next to a FunnyBeeMacro.ahk that is already there) and starts it. It updates itself after opening, so it only needs a rebuild when exe/ changes or once in a while: `node exe/build.mjs path/to/AutoHotkey64.exe`.

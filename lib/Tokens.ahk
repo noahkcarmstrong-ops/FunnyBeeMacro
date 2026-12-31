@@ -276,7 +276,7 @@ FindGrass(work, row) {
 ; What each kind is worth. Tabby Love is permanent, so it always wins. Kinds come from the token brain.
 global KINDS := ["Honey", "Focus", "Tabby", "Bomb", "Haste", "Ability"]
 global WORTH := Map("Honey", 1.2, "Focus", 2.2, "Tabby", 6, "Bomb", 2, "Haste", 2, "Ability", 2)
-global HopLog := []
+global HopLog := [], Gone := []
 global Tracks := [], Lives := Map(), Target := 0
 ; How long a kind stays on the ground, in seconds. Starts as a guess and learns from watching.
 LifeOf(kind) {
@@ -405,13 +405,35 @@ Remember(list, now := A_TickCount) {         ; now: when the picture was taken
             }
         }
     }
+    i := Gone.Length
+    while (i > 0) {                     ; away for good: that's how long it lay there
+        g := Gone[i--]
+        if (now - g.last < 1800)
+            continue
+        Gone.RemoveAt(i + 1)
+        if (g.hits >= 6 && g.fresh && !g.touched && InSight(g.x, g.y)) {
+            age := (g.last - g.first) / 1000 + Min(0.15, Sight.lag / 1000)      ; it dropped a bit before the first look, and was gone a bit after the last
+            if Tour.list.Length
+                Log("Watched " g.kind ": " Round(age, 2) " s, " g.hits " looks")
+            LearnLife(g.kind, age)
+        }
+    }
     for spot in list {
-        if !spot.matched
-            Tracks.Push({x: spot.x, y: spot.y, lastX: spot.x, lastY: spot.y, vx: Sight.on ? list.vx : 0, vy: Sight.on ? list.vy : 0, sure: spot.sure, wide: spot.wide, tall: spot.tall, kind: spot.kind, px:spot.px, py:spot.py, radius:spot.radius, first: now, last: now, hits: 1, missed: 0, other: 0, fresh: InSight(spot.x, spot.y), alternate:"", tries: 0, at: 0, here: true})
+        if !spot.matched {
+            back := 0
+            for i, g in Gone
+                if (Abs(g.x - spot.x) < 1 && Abs(g.y - spot.y) < 1 && (g.kind = spot.kind || !back))
+                    back := g, at1 := i
+            if back
+                Gone.RemoveAt(at1)
+            Tracks.Push({x: spot.x, y: spot.y, lastX: spot.x, lastY: spot.y, vx: Sight.on ? list.vx : 0, vy: Sight.on ? list.vy : 0, sure: spot.sure, wide: spot.wide, tall: spot.tall, kind: spot.kind, px:spot.px, py:spot.py, radius:spot.radius, first: back ? back.first : now, last: now, hits: back ? back.hits + 1 : 1, missed: 0, other: 0, fresh: back ? back.fresh : InSight(spot.x, spot.y), alternate:"", near: 0, tries: 0, at: 0, here: true})
+        }
     }
     i := Tracks.Length
     while (i > 0) {
         t1 := Tracks[i], d := Sqrt((t1.x - PosX) ** 2 + (t1.y - PosY) ** 2)
+        if (d < 3)                      ; close enough that you may pick it up while running past
+            t1.near := now
         if (!t1.here && d > 1.6)        ; right next to you it can be hidden behind you
             t1.missed++
         if (t1.at && now > t1.at && !t1.here && now - t1.last > 150) {     ; we were on it and it's gone: got it
@@ -420,12 +442,8 @@ Remember(list, now := A_TickCount) {         ; now: when the picture was taken
                 Target := 0
         } else if (t1.hits < 2 ? t1.missed >= 2 || now - t1.last > 220 + slow : now - t1.last > 420 + slow) {
             age := (t1.last - t1.first) / 1000
-            if (Sight.on && t1.hits >= 4 && !t1.tries && !t1.at && d > 2 && t1.fresh && InSight(t1.x, t1.y)) {
-                age += Min(0.15, Sight.lag / 1000)          ; it dropped a bit before the first look, and was gone a bit after the last
-                if Tour.list.Length
-                    Log("Watched " t1.kind ": " Round(age, 2) " s, " t1.hits " looks, sure " Round(t1.sure, 2))
-                LearnLife(t1.kind, age)
-            }
+            if (Sight.on && t1.hits >= 2)           ; bees and flashes hide it for a moment. Don't start its clock again when it's back
+                Gone.Push({kind: t1.kind, x: t1.x, y: t1.y, first: t1.first, last: t1.last, hits: t1.hits, fresh: t1.fresh, touched: t1.tries || t1.at || now - t1.near < 1500})
             if (!Sight.on && t1.hits >= 5 && !t1.tries && age < 40) {    ; watched it despawn, so learn from it
                 life := LifeOf(t1.kind)
                 Lives[t1.kind] := Max(4, Min(40, life + (age - life) * (age > life ? 0.4 : 0.05)))
