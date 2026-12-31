@@ -385,8 +385,8 @@ WatchEdges() {
     if (Checking || !CamTime || A_TickCount < rest)
         return n := 0
     ; Both ends in sight, and together they make the width where the length should be (or the other way around): a quarter turn
-    ends := LastSee[1].lines >= 8 && LastSee[2].lines >= 8 && Max(LastSee[1].off, LastSee[2].off) <= 0.5 ? LastSee[1].far + LastSee[2].far : 0
-    tall := LastSee[3].lines >= 8 && LastSee[4].lines >= 8 && Max(LastSee[3].off, LastSee[4].off) <= 0.5 ? LastSee[3].far + LastSee[4].far : 0
+    ends := LastSee[1].lines >= 6 && LastSee[2].lines >= 6 && Max(LastSee[1].off, LastSee[2].off) <= 0.5 ? LastSee[1].far + LastSee[2].far : 0
+    tall := LastSee[3].lines >= 6 && LastSee[4].lines >= 6 && Max(LastSee[3].off, LastSee[4].off) <= 0.5 ? LastSee[3].far + LastSee[4].far : 0
     if (Abs(Here.long - Here.wide) >= 2.5) {
         swapped := ends && Abs(ends - 2 * Here.long) < 2.5 && Abs(ends - 2 * Here.wide) > 3.5 || tall && Abs(tall - 2 * Here.wide) < 2.5 && Abs(tall - 2 * Here.long) > 3.5
         right := ends && Abs(ends - 2 * Here.wide) < 2 || tall && Abs(tall - 2 * Here.long) < 2

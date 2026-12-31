@@ -8,6 +8,7 @@ global Hopping := 0, HopEnd := 0
 ; the bears and beetles kill with one hit. There's nothing to win here, so it leaves, sells and farms somewhere else for a while.
 ; Reading the name over the health bar is an idea from Aurex (fenixJK, GPL-3.0).
 global DEADLY := ["Vicious Bee", "Windy Bee", "King Beetle", "Tunnel Bear", "Commando Chick", "Cave Monster"]
+global NORMAL := ["Ladybug", "Rhino Beetle", "Mantis", "Spider", "Scorpion", "Werewolf", "Aphid", "Fire Ant"]
 global BIG := ["Mondo Chick", "Coconut Crab", "Stump Snail"]        ; it farms around these
 global Fleeing := 0, Blooms := []
 ; Who is that? Reads the name once for every new mob, and only when standing still or braked: reading takes a moment.
@@ -37,21 +38,17 @@ ReadNames() {
         try for line in OcrLines(large, foe.asked = 2 ? 100 : 0)
             text .= line.text " "
         Gdip_DisposeImage(large), Gdip_DisposeImage(bmp)
-        for list1 in [DEADLY, BIG]
+        ; the name that fits best, and it has to fit well: Rhino Beetle and King Beetle are only a few letters apart
+        best := 99
+        for list1 in [NORMAL, DEADLY, BIG]
             for name in list1
-                if (Near(text, name) <= (StrLen(name) > 9 ? 2 : 1))
-                    foe.name := name, foe.boss := true
+                if ((off := Near(text, name)) <= (StrLen(name) > 9 ? 2 : 1) && off < best)
+                    best := off, foe.name := name, foe.boss := list1 != NORMAL
         if (Near(text, "Bloom") <= (InStr(text, "/") || InStr(text, "150") ? 2 : 1)) {       ; a flower with a bar, not a mob
             Blooms.Push({x: foe.x, y: foe.y, at: A_TickCount}), foe.seen := -99
             Log("Only a Bloom (" Trim(text) ")")
             return
         }
-        if (foe.name = "")
-            for name in ["Ladybug", "Rhino Beetle", "Mantis", "Spider", "Scorpion", "Werewolf", "Aphid", "Fire Ant"]
-                if (Near(text, name) <= 2) {
-                    foe.name := name
-                    break
-                }
         if (S["Debug"] && foe.name = "")
             Log("Can't read who that is: " Trim(text))
         if (foe.name != "")

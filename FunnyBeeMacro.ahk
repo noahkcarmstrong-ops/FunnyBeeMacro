@@ -567,7 +567,7 @@ PromptBlue() {                          ; how much of the prompt area is that bl
         y := A_Index * 5 - 3
         loop 40 {
             v := Rgb(Gdip_GetPixel(bmp, A_Index * 10 - 5, y) & 0xFFFFFF)
-            if (v[3] > 165 && v[3] < 230 && v[3] - v[1] > 95 && v[2] > 95 && v[2] < 155)
+            if (v[3] > 160 && v[3] - v[1] > 95 && v[3] - v[2] > 55 && v[2] > 90 && v[2] < 172)     ; see-through: over snow it is a lot brighter
                 hits++
         }
     }
@@ -1516,10 +1516,12 @@ RunSteps(list) {
     }
 }
 YellowCannon() {
-    Steer(""), Wait(900)
-    for way in ["", "w 1.2", "a 1.2", "a 1.2", "s 1.2", "s 1.2", "d 1.2", "d 1.2", "d 1.2", "w 1.2", "w 1.2", "w 1.2"] {
+    Steer(""), Wait(1200)
+    for way in ["", "a 0.8", "a 0.8", "d 2.4", "d 0.8", "a 1.6", "w 0.8", "w 0.8", "s 2.4", "s 0.8"] {
         if (way != "")
             part := StrSplit(way, " "), Move(part[1], Number(part[2])), Steer(""), Wait(250)
+        if Tour.list.Length
+            Snapshot("cannon-" Format("{:02}", A_Index)), Log("Cannon spot " A_Index ": blue " PromptBlue())
         if (PromptBlue() < 20)
             continue
         text := PromptText() PromptText(100)
@@ -1991,7 +1993,7 @@ OpenGameMenu() {
     if !Tour.list.Length
         return (Tap("esc"), Wait(220))
     ; While testing with a helper on this PC: Esc is its emergency stop, so the button in the corner instead
-    PointAt(39, offsetY + 24), Wait(300), Click("Down"), Wait(80), Click("Up"), Wait(500), PointAt(350, offsetY + 100)
+    PointAt(39, offsetY + 24), Wait(400), Click("Down"), Wait(100), Click("Up"), Wait(900)
 }
 ResetToHive() {
     ReleaseAll()
