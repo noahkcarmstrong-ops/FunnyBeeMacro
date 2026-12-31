@@ -21,7 +21,7 @@ global PLACES := Map(
     "Bamboo", {bees: 5, long: 19.5, wide: 9, path: ["sa 67.5", "turn 4", "w 23.5", "wd 31.5", "d 10", "turn 2"]},
     "Pineapple", {bees: 10, long: 11.5, wide: 16.5, path: ["sa 67.5", "turn 4", "w 30", "wd 20", "turn 2", "w 43.5", "d 18", "w 6"
         , "turn -2", "w 65.5", "d 1.5"]},
-    "Stump", {bees: 10, long: 12, wide: 12, path: ["sa 67.5", "turn 4", "w 30", "wd 20", "turn 2", "w 43.5", "d 18", "w 6"
+    "Stump", {bees: 10, long: 12, wide: 12, blind: "wasd", path: ["sa 67.5", "turn 4", "w 30", "wd 20", "turn 2", "w 43.5", "d 18", "w 6"
         , "turn -2", "w 43", "wd 30", "d 24", "s 10", "turn 2"]},
     "Cactus", {bees: 15, long: 9, wide: 16.5, path: Join(LANE, ["w 49.5", "turn 4", "a 13.5"])},
     "Pumpkin", {bees: 15, long: 8.5, wide: 16.5, path: Join(LANE, ["d 3.75", "w 38", "wd 18", "w 10"])},

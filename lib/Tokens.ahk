@@ -655,7 +655,7 @@ Relocate(see, seenX, seenY) {
     ; sides where something big hides the end of the field (Map.ahk, blind): they only count together with the opposite end
     if Here.HasProp("blind")
         for i, way in ["d", "a", "w", "s"]
-            if (InStr(Here.blind, way) && !(ok[i - 1 + 2 * Mod(i, 2)] && Abs(see[i].far + see[i - 1 + 2 * Mod(i, 2)].far - 2 * (i < 3 ? Here.wide : Here.long)) <= 1.5))
+            if (InStr(Here.blind, way) && see[i].lines < [11, 11, 10, 8][i] && !(ok[i - 1 + 2 * Mod(i, 2)] && Abs(see[i].far + see[i - 1 + 2 * Mod(i, 2)].far - 2 * (i < 3 ? Here.wide : Here.long)) <= 1.5))
                 ok[i] := false
     spots := [Middle(ok[1], see[1].far, ok[2], see[2].far, "wide", seenX)
         , Middle(ok[3], see[3].far, ok[4], see[4].far, "long", seenY)]

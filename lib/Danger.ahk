@@ -80,7 +80,7 @@ HopTick() {
     now := A_TickCount
     static pic := 0
     if (Tour.list.Length && Here && Running && now - pic > 25000)
-        pic := now, Snapshot("snapshot")
+        pic := now, Snapshot("esp-" StrReplace(Stat.field, " ")), Log("Outline at " Round(PosX, 2) ", " Round(PosY, 2) ", locked " (now - GridAt) " ms ago, fit " Round(GridFit) ", camera " Round(CamFar, 1))
     if (!Here || !Running) {
         HopOff(), near := 0
         return
