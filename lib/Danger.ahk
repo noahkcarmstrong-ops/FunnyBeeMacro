@@ -6,9 +6,12 @@
 global Hopping := 0, HopEnd := 0
 ; Called while walking and after every look, so it has to be quick.
 HopTick() {
-    global Hopping, HopEnd
+    global Hopping, HopEnd, HopAt, HopDown
     static near := 0, nearTime := 0, gone := 0
     now := A_TickCount
+    static pic := 0
+    if (Tour.list.Length && Here && Running && now - pic > 25000)
+        pic := now, Snapshot("snapshot")
     if (!Here || !Running) {
         HopOff(), near := 0
         return
@@ -21,20 +24,36 @@ HopTick() {
         gone := now, near := near || now
     else if (now - gone > 1500)
         near := 0
+    if Hopping {                        ; one press for every hop, so we always know how high we are right now
+        if (HopDown && now - HopDown > 110)
+            KeyUp("space"), HopDown := 0
+        if (!HopDown && NowMs() - HopAt > (HOP_TIME + HOP_LAG) * 1000 + 90)
+            KeyDown("space"), HopDown := now, HopAt := NowMs()
+    }
     ; The bees have to see it as a danger first, so not the moment it shows up. Once hit there's no reason to wait.
     if (near && !Hopping && now - HopEnd > 700 && (now - near > 900 || now - HurtTime < 1500))
-        KeyDown("space"), Hopping := now, Log("Mobs! Hopping, so they can't hit me")
+        Hopping := now, Log("Mobs! Hopping, so they can't hit me")
     else if (Hopping && !near)
         HopOff(), Log("Mobs are gone, " Round(Health * 100) "% health")
     else if (Hopping && now - Hopping > 20000)      ; a short stop, in case the bees lost interest
         HopOff()
-    else if (Hopping && !Held.Has("space"))         ; something let go of every key
-        KeyDown("space")
 }
 HopOff() {
-    global Hopping, HopEnd
+    global Hopping, HopEnd, HopDown := 0
     if Hopping
         Hopping := 0, HopEnd := A_TickCount, KeyUp("space")
+}
+; How many tiles off the ground at that moment? The camera goes up with you, so everything on the ground looks farther away.
+; Measured in the real game with jump power 80: 0.82 s in the air and 5.2 tiles higher at the top. Roblox: time = power / 98, height grows with its square.
+global HopAt := -99999, HopDown := 0, HOP_LAG := -0.04, JumpPower := Number(IniRead(A_ScriptDir "\settings.ini", "Speed", "jump", 80))
+global HOP_TIME := JumpPower / 98.1, HOP_TOP := JumpPower ** 2 * 0.000812
+SetJump(power) {
+    global JumpPower := power, HOP_TIME := power / 98.1, HOP_TOP := power ** 2 * 0.000812
+    IniWrite power, INI, "Speed", "jump"
+}
+HopHeight(at) {
+    s := ((at - HopAt) / 1000 - HOP_LAG) / HOP_TIME
+    return s <= 0 || s >= 1 ? 0 : 4 * HOP_TOP * s * (1 - s)
 }
 global Foes := [], Health := 1, HurtTime := 0, MobCode := 0, SprinklersDue := false, FoeTime := 0, MondoUntil := 0
 

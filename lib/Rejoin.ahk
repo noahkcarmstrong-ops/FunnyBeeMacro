@@ -1,6 +1,7 @@
 ; Keeps a run going all night: joins again after losing the connection, and gets itself out of trouble instead of stopping.
 ; The disconnect picture, the join link and the order of the steps are from Natro Macro (GPL v3).
 bitmaps["disconnected"] := Gdip_BitmapFromBase64("iVBORw0KGgoAAAANSUhEUgAAAGQAAAASBAMAAABft2a7AAAAElBMVEU5Oz38/Pz8/f39/f3+/v7///+Pg9IaAAAALElEQVR42mMYBcMGCAoKCikbQ4ELFIRCQQiU72wMBUqCgoIMoSSDUS100AIAwSaP+Z3P8L8AAAAASUVORK5CYII=")
+global StatusTime := A_TickCount            ; when something last changed
 global Rejoining := false, Rescues := [], Rejoins := 0, LetBagGo := false, GaveUp := []
 
 ; The gray "Disconnected" box in the middle of the game.
@@ -21,6 +22,12 @@ WatchConnection() {
     if (Rejoining || A_TickCount - last < 3000)
         return
     last := A_TickCount
+    ; The same step for this long? Then it's stuck somewhere. It once stood in a corner for 20 minutes, until Roblox kicked it out
+    if (Running && !Here && StatusTime && A_TickCount - StatusTime > 150000 && !(Stat.status ~= "i)honey|wait|movespeed")) {
+        global StatusTime := A_TickCount
+        Snapshot("stuck")
+        throw StopRun("Stuck at: " Stat.status)
+    }
     if SeesDisconnect(A_TickCount - slow > 45000 && (slow := A_TickCount))
         throw StopRun("Disconnected")
 }

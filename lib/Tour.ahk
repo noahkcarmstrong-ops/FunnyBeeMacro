@@ -9,7 +9,7 @@ TourFresh() {
     Sleep 3000
     if (now != FileStamp() || RunWait(ENGINE ' /ErrorStdOut /validate "' A_ScriptFullPath '"', , "Hide"))
         return
-    Log("Testing goes on with the new files"), ReleaseAll()
+    Log("Testing goes on with the new files"), ReleaseAll(), IniWrite(Tour.at, INI, "Test", "at")
     Restart(true)
 }
 TourStart() {
@@ -23,6 +23,8 @@ TourStart() {
     } else
         for name in StrSplit(want, ",", " ")
             (PLACES.Has(name)) && Tour.list.Push(name)
+    if (Tour.list.Length && A_Args.Length)
+        Tour.at := Max(1, Min(Tour.list.Length, Integer("0" IniRead(INI, "Test", "at", 1))))
     if Tour.list.Length
         Log("Tour through " Tour.list.Length " zones, selling at " SELL_AT "%")
 }

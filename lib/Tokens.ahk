@@ -124,9 +124,9 @@ LoadTokenCode() {
 ; Where the camera is, in tiles, zoomed all the way out: it circles CamFar tiles around your head.
 ; Measured from the flower grid in real pictures, and kept exact by the known width of the field.
 global CamFar := 14.6, CAM_FAR := 14.6, CAM_MOST := 15.2       ; all the way out is as far as it goes, walls only push it closer
-SetGeometry() {
-    a := Tilt * 0.0174533, c1 := Cos(a), s1 := Sin(a), up := 0.9 + CamFar * s1, back := CamFar * c1
-    Lens.c := c1, Lens.s := s1, Lens.up := up, Lens.back := back, Lens.f := windowHeight * 0.71407
+SetGeometry(at := 0) {                   ; at: when the picture was made, for hopping
+    a := Tilt * 0.0174533, c1 := Cos(a), s1 := Sin(a), up := 0.9 + CamFar * s1 + (at ? HopHeight(at) : 0), back := CamFar * c1
+    Lens.c := c1, Lens.s := s1, Lens.up := up, Lens.hop := at ? HopHeight(at) : 0, Lens.back := back, Lens.f := windowHeight * 0.71407
     for v in [back * c1 + up * s1, c1, up * c1 - back * s1, s1, Lens.f, up]
         NumPut("int", Round(v * 1000), Geo, (A_Index - 1) * 4)
 }
@@ -154,7 +154,7 @@ LookAround() {
     taken := NowMs()
     bmp := Grab(windowX "|" windowY "|" windowWidth "|" windowHeight)
     Track(0)
-    seen := PosAt(taken - ScreenLag), seenX := seen.x, seenY := seen.y      ; where you were in this picture
+    seen := PosAt(taken - ScreenLag), seenX := seen.x, seenY := seen.y, SetGeometry(taken - ScreenLag)      ; where you were in this picture
     if (FieldLocked && A_TickCount - MoveReadAt >= 32 && windowHeight >= offsetY+86) {
         strip := Gdip_CloneBitmapArea(bmp, 0, offsetY+48, windowWidth, 38)
         if strip {
@@ -175,6 +175,21 @@ LookAround() {
         o := (A_Index - 1) * 12, see.Push({far: NumGet(sides, o, "int") / 1000, lines: NumGet(sides, o + 4, "int"), off: NumGet(sides, o + 8, "int") / 1000})
     if (Here && Here.HasProp("shade") && see[3].lines)
         see[3].far += Here.shade
+    ; The shadow of a giant rose or tree takes all the green out of the grass, and then the field seems to end there.
+    ; So: is it simply dark and gray behind that edge? Then it can't tell us that we're somewhere completely different.
+    for i, e in see {
+        e.dark := 0
+        if e.lines
+            loop 7 {
+                o := (A_Index - 4) * 1.4, d := e.far + 1.3
+                p := i = 1 ? ToScreen(d, o) : i = 2 ? ToScreen(-d, o) : i = 3 ? ToScreen(o, d) : ToScreen(o, -d)
+                if (p[1] < 4 || p[2] < 4 || p[1] > windowWidth - 4 || p[2] > windowHeight - 4)
+                    continue
+                v := Rgb(NumGet(scan0 + p[2] * stride + p[1] * 4, "uint") & 0xFFFFFF), most := Max(v[1], v[2], v[3])
+                e.dark += most > 14 && most < 78 && most - Min(v[1], v[2], v[3]) < 24
+            }
+        e.dark := e.dark >= 4
+    }
     global LastSee := see
     if !Here
         FindGrass(work, row)
@@ -261,6 +276,7 @@ FindGrass(work, row) {
 ; What each kind is worth. Tabby Love is permanent, so it always wins. Kinds come from the token brain.
 global KINDS := ["Honey", "Focus", "Tabby", "Bomb", "Haste", "Ability"]
 global WORTH := Map("Honey", 1.2, "Focus", 2.2, "Tabby", 6, "Bomb", 2, "Haste", 2, "Ability", 2)
+global HopLog := []
 global Tracks := [], Lives := Map(), Target := 0
 ; How long a kind stays on the ground, in seconds. Starts as a guess and learns from watching.
 LifeOf(kind) {
@@ -269,6 +285,38 @@ LifeOf(kind) {
     if !Lives.Has(kind)
         Lives[kind] := Number(IniRead(INI, "Tokens", kind " life", 10))
     return Lives[kind]
+}
+; The real time a kind lies there on your account: your bees and gear can make it longer. Three out of four watched ones were gone by then.
+global Watched := Map()
+LearnLife(kind, age) {
+    if (age < 2 || age > 30)
+        return
+    if !Watched.Has(kind)
+        Watched[kind] := StrSplit(IniRead(INI, "TokenTimes", kind, ""), ",")
+    list := Watched[kind], list.Push(Round(age, 2))
+    if (list.Length > 16)
+        list.RemoveAt(1)
+    text := ""
+    for v in list
+        text .= (A_Index > 1 ? "," : "") v
+    IniWrite text, INI, "TokenTimes", kind
+}
+TokenTime(kind) {                       ; seconds from when it drops until it's gone
+    if !Watched.Has(kind)
+        Watched[kind] := StrSplit(IniRead(INI, "TokenTimes", kind, ""), ",")
+    base := SIGHT_LIFE.Has(kind) ? SIGHT_LIFE[kind] : LifeOf(kind), list := Watched[kind]
+    if (list.Length < 5)
+        return base
+    text := ""
+    for v in list
+        text .= v "`n"
+    seen := Number(StrSplit(Sort(RTrim(text, "`n"), "N"), "`n")[Ceil(list.Length * 0.75)])
+    return SIGHT_LIFE.Has(kind) ? Max(base, Min(base * 2, seen)) : seen      ; twice as long at most, for duplicated ones
+}
+; Was this spot already in the picture half a second ago? Then a token showing up there really is new.
+InSight(x, y) {
+    p := PosAt(NowMs() - 600), at := ToScreen(x - p.x, y - p.y)
+    return at[1] > 260 && at[1] < windowWidth - 60 && at[2] > 120 && at[2] < windowHeight - 60
 }
 ; Tokens lie still. If all of them seem to have moved the same way, it was us: pushed, slowed down or sped up.
 HoldStill(list, now) {
@@ -359,7 +407,7 @@ Remember(list, now := A_TickCount) {         ; now: when the picture was taken
     }
     for spot in list {
         if !spot.matched
-            Tracks.Push({x: spot.x, y: spot.y, lastX: spot.x, lastY: spot.y, vx: Sight.on ? list.vx : 0, vy: Sight.on ? list.vy : 0, sure: spot.sure, wide: spot.wide, tall: spot.tall, kind: spot.kind, px:spot.px, py:spot.py, radius:spot.radius, first: now, last: now, hits: 1, missed: 0, other: 0, alternate:"", tries: 0, at: 0, here: true})
+            Tracks.Push({x: spot.x, y: spot.y, lastX: spot.x, lastY: spot.y, vx: Sight.on ? list.vx : 0, vy: Sight.on ? list.vy : 0, sure: spot.sure, wide: spot.wide, tall: spot.tall, kind: spot.kind, px:spot.px, py:spot.py, radius:spot.radius, first: now, last: now, hits: 1, missed: 0, other: 0, fresh: InSight(spot.x, spot.y), alternate:"", tries: 0, at: 0, here: true})
     }
     i := Tracks.Length
     while (i > 0) {
@@ -372,6 +420,12 @@ Remember(list, now := A_TickCount) {         ; now: when the picture was taken
                 Target := 0
         } else if (t1.hits < 2 ? t1.missed >= 2 || now - t1.last > 220 + slow : now - t1.last > 420 + slow) {
             age := (t1.last - t1.first) / 1000
+            if (Sight.on && t1.hits >= 4 && !t1.tries && !t1.at && d > 2 && t1.fresh && InSight(t1.x, t1.y)) {
+                age += Min(0.15, Sight.lag / 1000)          ; it dropped a bit before the first look, and was gone a bit after the last
+                if Tour.list.Length
+                    Log("Watched " t1.kind ": " Round(age, 2) " s, " t1.hits " looks, sure " Round(t1.sure, 2))
+                LearnLife(t1.kind, age)
+            }
             if (!Sight.on && t1.hits >= 5 && !t1.tries && age < 40) {    ; watched it despawn, so learn from it
                 life := LifeOf(t1.kind)
                 Lives[t1.kind] := Max(4, Min(40, life + (age - life) * (age > life ? 0.4 : 0.05)))
@@ -467,6 +521,14 @@ Relocate(see, seenX, seenY) {
             CamFar := Max(7, Min(CAM_MOST, CamFar * (1 + 0.4 * (ratio - 1)))), lastRatio /= 1 + 0.4 * (ratio - 1)
     } else if (A_TickCount - ratioTime > 3000 && CamFar < CAM_FAR)
         CamFar += (CAM_FAR - CamFar) * 0.03     ; no wall behind you anymore
+    if (Hopping && S["Debug"] && see[1].lines >= 5 && see[2].lines >= 5 && see[1].off <= 0.5 && see[2].off <= 0.5 && HopLog.Length < 400)
+        HopLog.Push(Round(NowMs() - ScreenLag - HopAt) ":" Round(2 * Here.wide / Max(1, see[1].far + see[2].far), 3) ":" Round(Lens.up, 2))
+    if (!Hopping && HopLog.Length > 20) {
+        text := ""
+        for v in HopLog
+            text .= v " "
+        Log("Hop data " text), HopLog.Length := 0
+    }
     static far := [0, 0], anchor := [0, 0, 0, 0], heading := [0, 0], votes := [0, 0]
     ok := []
     for e in see
@@ -482,16 +544,16 @@ Relocate(see, seenX, seenY) {
             continue
         }
         off := real - (A_Index = 1 ? seenX : seenY)
+        if (Abs(off) > 2.5 && (A_Index = 1 ? ok[1] && see[1].dark || ok[2] && see[2].dark : ok[3] && see[3].dark || ok[4] && see[4].dark)) {
+            votes[A_Index] := 0, far[A_Index] := 0
+            continue
+        }
         if FieldLocked {
             ; Track() moves the player. Only realign when successive scans agree
             ; on the error, not the player's changing absolute position.
             i := A_Index, j := i * 2
             paired := ok[j-1] && ok[j] && Abs(see[j-1].far + see[j].far - 2*half) <= 2
             clear := A_Index = 1 ? (ok[1] && see[1].off <= 0.5 || ok[2] && see[2].off <= 0.5) : (ok[3] && see[3].off <= 0.5 || ok[4] && see[4].off <= 0.5)
-            if (Hopping && Abs(off) < 7) {        ; in the air everything looks up to 20% farther away
-                votes[i] := 0, far[i] := 0
-                continue
-            }
             if (Abs(off) < 0.3 || (!paired && Abs(off) > 3 && !clear)) {
                 votes[i] := 0, far[i] := 0
                 continue

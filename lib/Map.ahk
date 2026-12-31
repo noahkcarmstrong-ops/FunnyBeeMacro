@@ -60,6 +60,7 @@ Join(a, b) {
 ; Ways home, from the middle of each field to the ramp side of the hives. Resetting would be faster,
 ; but it empties your bag, so a bag with pollen always gets walked home. "portal" presses E and waits.
 ; "via Cactus x y": now standing in Cactus around x, y. It finds its exact spot there and goes on with that field's way home.
+; "snow a,b,c": only when not on that red floor.
 ; "red a,b,c": only when standing on the red floor behind the fence: those steps go through the arch with the 5.
 ; "row": left of all the hives, so to the right along them until yours.
 ; "wall": in front of the hives, so straight to them. The others end against the ramp.
@@ -77,7 +78,7 @@ global HOMES := Map(
     "Stump", ["d 40.5", "turn 2", "d 22.5", "s 22.5", "d 13", "w 40.5", "s 5.5", "d 10", "jump 50", "d 4", "wait 1100", "portal", "wait 1500", "w 34", "s 1.5", "d 35", "s 2.7"],
     "Cactus", ["s 8", "sa 10", "s 14.5", "a 28", "w 36", "d 3", "w 4", "a 4", "w 27", "wa 2.75", "w 90", "s 1.5", "d 35", "s 2.7"],
     "Pumpkin", ["d 9", "turn -4", "s 9", "down s", "down a", "go 14", "jump 200", "go 14", "up s", "up a", "w 36", "wd 4.5", "wa 4.5", "w 27", "wa 3", "w 85.5", "s 1.5", "d 35", "s 2.7"],
-    "Pine Tree", ["w 31", "d 95", "turn -4", "w 20", "wa 3", "w 18", "wd 6", "d 10", "a 2", "down w", "go 6", "jump 200", "go 145", "up w", "s 1.5", "d 40", "w 11", "floor", "d 70", "red s 6,d 9,w 22", "w 10", "d 70", "w 50", "a 7", "w 14", "a 8", "w 20", "s 1.5", "d 35", "s 2.7"],
+    "Pine Tree", ["w 31", "d 95", "turn -4", "w 20", "wa 3", "w 18", "wd 6", "d 10", "a 2", "down w", "go 6", "jump 200", "go 145", "up w", "s 1.5", "floor", "red d 40,s 6,d 9,w 22", "snow s 4.5,d 40,w 11,d 70", "w 10", "d 70", "w 50", "a 7", "w 14", "a 8", "w 20", "s 1.5", "d 35", "s 2.7"],
     "Rose", ["w 12", "a 20", "d 8", "turn -2", "a 35", "w 41", "a 9", "w 28", "a 7", "w 14", "a 8", "w 20", "s 1.5", "d 35", "s 2.7"],
     "Mountain Top", ["s 3", "a 1", "s 3", "a 1", "s 3", "a 1", "s 3", "a 1", "s 3", "a 1", "s 3", "a 1", "s 3", "a 1", "s 3", "a 1", "s 3", "a 1", "s 3", "a 1", "s 3", "a 1", "s 3", "a 1", "s 3", "a 1", "s 3", "a 1", "s 3", "a 1", "wd 36", "w 100", "d 32", "w 37", "s 1.5", "d 35", "s 2.7"],
     "Coconut", ["d 20.25", "down s", "go 22.5", "jump 50", "go 31.5", "up s", "a 33.75", "w 13.5", "s 1.5", "d 10", "s 2.7"],

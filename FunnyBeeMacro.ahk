@@ -152,8 +152,9 @@ Log(msg) {
     try FileAppend FormatTime(, "HH:mm:ss") "  " msg "`n", "logs\" FormatTime(, "yyyy-MM-dd") ".txt"
 }
 Status(msg) {
+    global StatusTime
     if (Stat.status != msg)
-        Log(msg)
+        Log(msg), StatusTime := A_TickCount
     Stat.status := msg
 }
 
@@ -1487,20 +1488,22 @@ RunSteps(list) {
                 KeyDown("e"), FlyDue := Clock() + 100
                 Steer(n ? n : ""), WaitUntil(FlyDue), KeyUp("e")
             case "wall", "row": continue
-            case "floor":               ; two looks from two sides, a snowman can hide a lot of it
-                FinishTurn(), Wait(150), floor1 := RedFloor()
+            case "floor":               ; two looks, a snowman or a bee can hide a lot of it
+                FinishTurn(), Wait(250), floor1 := RedFloor(), Wait(400), floor1 := Max(floor1, RedFloor())
+                Log("Red floor " floor1 "%" (floor1 >= 18 ? ", so through the arch" : ""))
                 continue
-            case "red":
-                Wait(150), share := Max(RedFloor(), floor1)
-                Log("Red floor " share "%" (share >= 20 ? ", so through the arch" : ""))
-                if (share >= 20)
-                    RunSteps(StrSplit(SubStr(step, 5), ","))
+            case "red", "snow":
+                if ((part[1] = "red") = (floor1 >= 18))
+                    RunSteps(StrSplit(SubStr(step, StrLen(part[1]) + 2), ","))
                 continue
             case "via": return ViaField(part[2], Number(part[3]), Number(part[4]))
             case "portal": Steer(""), Wait(200), Tap("e", 60), Wait(1500)
             case "glide": KeyDown("space"), Sleep(1), KeyUp("space"), Sleep(1), KeyDown("space"), Sleep(1), KeyUp("space")
             case "drop": KeyDown("space"), Sleep(1), KeyUp("space")
-            default: Move(part[1], Number(n), i = 1 && part[1] = "sa" ? "hop" : true)    ; hop only across the open plaza
+            default:
+                if (step = "s 2.7" && i = list.Length && AtHive() && OnPad())      ; already standing on our own pad
+                    continue
+                Move(part[1], Number(n), i = 1 && part[1] = "sa" ? "hop" : true)    ; hop only across the open plaza
         }
         if (Tour.list.Length && !FlyDue && Dirs != "")
             Snapshot("step-" StrReplace(Stat.field, " ") "-" Format("{:02}", i) "-" StrReplace(step, " "))
@@ -1831,7 +1834,7 @@ FarmAndSell() {
 }
 ; Resetting empties your bag, so with pollen in it we walk home instead. Returns true if we got there.
 GoHome() {
-    global AtHome := false
+    global ViewKnown, AtHome := false
     if (PollenPct() = 0) {
         global NoWayHome := false
         ResetToHive()
@@ -1877,7 +1880,7 @@ GoHome() {
     LookToward(RouteCam)
     last := HOMES[field][HOMES[field].Length]
     if (last = "wall" ? HomeByWall(true) : last = "row" ? FindHive(false, "d") : FindHive())
-        return AtHome := true
+        return AtHome := ViewKnown := true
     Snapshot("no-hive-walking")
     if HomeByWall(HOMES[field][HOMES[field].Length] != "wall")
         return AtHome := true
@@ -1891,7 +1894,7 @@ FindHive(fromRamp := true, first := "") {            ; fromRamp: the way home en
     ; Coming from the plaza we could stand at any hive. Yours is on the right with a low number, so look there first
     n := OwnsHive() ? IniRead(INI, "Hive", "slot", 0) : 0, right := !fromRamp && IsInteger(n) && n >= 1 && n <= 3
     for way in right || first = "d" ? ["d", "a"] : ["a", "d"] {
-        if (A_Index = 2 && !fromRamp)   ; at the end of the row, behind the last pillar. Back out of that corner and up to the wall again
+        if (A_Index = 2)                ; at the end of the row, behind the last pillar. Back out of that corner and up to the wall again
             Move("s", 6), Move(way, 7), Move("w", 9), Move("s", 4.2)
         Steer(way), tiles := fromRamp && way = "a" && HOMES.Has(Stat.field) ? SkipHives(HOMES[Stat.field]) : 0
         while (tiles < 62) {

@@ -70,9 +70,12 @@ ReadSpeed(&row, quick) {
                     v := n
                 reads.Push(n)
             }
-            for l in lines
+            for l in lines {
                 if (l.text ~= "i)sp[ec]{2}d")
                     about .= l.text "|"
+                if (RegExMatch(l.text, "i)jump\s*p\w+\D{0,4}(\d{2,3})", &j) && j[1] >= 40 && j[1] <= 200 && j[1] != JumpPower)
+                    Log("Jump power from the game: " j[1]), SetJump(Number(j[1]))
+            }
             if (A_Index = 1) {
                 page := ""
                 for l in lines
