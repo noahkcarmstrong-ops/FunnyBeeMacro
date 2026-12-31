@@ -1,7 +1,7 @@
 ; Keeps a run going all night: joins again after losing the connection, and gets itself out of trouble instead of stopping.
 ; The disconnect picture, the join link and the order of the steps are from Natro Macro (GPL v3).
 bitmaps["disconnected"] := Gdip_BitmapFromBase64("iVBORw0KGgoAAAANSUhEUgAAAGQAAAASBAMAAABft2a7AAAAElBMVEU5Oz38/Pz8/f39/f3+/v7///+Pg9IaAAAALElEQVR42mMYBcMGCAoKCikbQ4ELFIRCQQiU72wMBUqCgoIMoSSDUS100AIAwSaP+Z3P8L8AAAAASUVORK5CYII=")
-global Rejoining := false, Rescues := [], Rejoins := 0
+global Rejoining := false, Rescues := [], Rejoins := 0, LetBagGo := false, GaveUp := []
 
 ; The gray "Disconnected" box in the middle of the game.
 SeesDisconnect(read := false) {
@@ -29,9 +29,8 @@ Offline() => !WinExist(S["Target"]) || WinExist("Roblox Crash") || SeesDisconnec
 ; Something ended the run. True: it's fixed, go on farming.
 Rescue(why) {
     global Rescues, Here, AtHome, ViewKnown, NoWayHome, Foes, Tracks, Target
-    if (S["Night"] = "Off" || why ~= "i)^stopped$|time limit|cost items|needs you|not in a zone|flowers here|stand in a field|choose")
-        return false
-    if (A_TickCount - Stat.start < 60000 && !Rejoins && !Offline())      ; right after Start you're still there to help
+    early := A_TickCount - Stat.start < 60000 && !A_Args.Length      ; started by itself after an update or an error? Then nobody is watching
+    if (S["Night"] = "Off" || why ~= "i)^stopped$|time limit|cost items|needs you|choose" || early && why ~= "i)not in a zone|flowers here|stand in a field")
         return false
     ReleaseAll()
     Log("Trouble: " why)
@@ -42,33 +41,35 @@ Rescue(why) {
     Rescues.Push(A_TickCount)
     Here := 0, NoWayHome := false, Foes := [], Tracks := [], Target := 0, AtHome := false
     bag := PollenPct()
-    if (Rescues.Length <= 2) {          ; just try again from where we are
+    if (Rescues.Length <= 1) {          ; just try again from where we are, once. More tries only cost time
         Status("Trying again"), Sleep(2500)
         return Running
     }
-    if (bag > 0 && !WaitForHelp())      ; somebody walked it to the hive, or pressed Stop
-        return Running
-    return Rejoin("I kept getting stuck")
+    if (GiveUpBag(why) && Running)
+        return true
+    return Running && Rejoin("I kept getting stuck")
 }
-; Lost with pollen in the bag. If you're at the PC you can walk home, otherwise joining again is the last way out. True: nobody came.
-WaitForHelp() {
-    global PausedMs
-    Tell("I'm stuck with pollen in your bag. Walk to your hive, or I'll join again in 3 minutes.")
-    Status("Stuck. Walk to your hive, please")
-    t0 := A_TickCount
-    while (A_TickCount - t0 < 180000 || A_TimeIdle < 60000) {
-        Sleep 500
-        if !Running
-            return false
-        if Offline()
-            break
-        if (WinActive(S["Target"]) && AtHive()) {
-            PausedMs += A_TickCount - t0
-            return false
-        }
-    }
-    PausedMs += A_TickCount - t0
-    return true
+; Still lost after two tries: reset. That empties the bag, but one bag is worth less than the rest of the night (Noah decided this).
+; Only with "Never stop" on, and never as the first answer. True: standing at the hive again.
+GiveUpBag(why) {
+    global LetBagGo := true, GaveUp, AtHome
+    while (GaveUp.Length && A_TickCount - GaveUp[1] > 1200000)
+        GaveUp.RemoveAt(1)
+    GaveUp.Push(A_TickCount)
+    if (GaveUp.Length > 3)              ; resetting again and again doesn't help either
+        return LetBagGo := false
+    Snapshot("gave-up-bag"), Log("Gave up a bag at " Round(PollenPct()) "% so the run goes on: " why)
+    Tell("I got lost, so I reset. That bag is gone, but I keep farming.")
+    try {
+        ResetToHive(), Tour.t0 := A_TickCount + 1
+        return AtHome := true
+    } catch StopRun as e {
+        if (!Running || e.Message ~= "^stopped$|Time limit")
+            throw e
+        Log("The reset didn't work: " e.Message)
+        return false
+    } finally
+        LetBagGo := false
 }
 ; Closes Roblox, joins Bee Swarm again and claims a hive. Keeps trying until it works or you press Stop.
 Rejoin(why) {

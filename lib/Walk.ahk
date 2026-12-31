@@ -7,6 +7,7 @@ Walk(n)
 	while (walked < n)
 	{
 		Guard()    ; stops at once if you press Stop, waits if you leave Roblox
+		HopTick()  ; mobs
 		TurnTick() ; the camera can turn while we run
 		if (FieldLocked && LastSpeed && A_TickCount - MoveReadAt < 32) {
 			; Use the latest frame between reads, without capturing identical icons in a tight loop.

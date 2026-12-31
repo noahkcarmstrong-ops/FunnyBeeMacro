@@ -9,7 +9,7 @@ import hashlib, os, re, shutil, subprocess, sys, tempfile, time
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 WIN = os.name == 'nt'
 SWAP = ['PromptBlue', 'PollenPct', 'BoostLine', 'UpdateBoosts', 'RedMessage', 'FieldFromMessages', 'WrongField', 'Snapshot', 'FieldNow']
-START = 'if A_Args.Length && A_Args[1] = "/start"\n    SetTimer(StartMacro, -500)\nStartUpdates()\nStartSight()\n'
+START = 'if A_Args.Length && A_Args[1] = "/start"\n    SetTimer(() => StartMacro(), -500)\nStartUpdates()\nStartSight()\n'
 
 def read(p):
     return open(p, encoding='utf-8-sig').read().replace('\r\n', '\n')
@@ -127,4 +127,4 @@ def main():
     if fails: sys.exit(1)
     if not want and not mix and code_hash() == before:
         open(done, 'w', newline='\n').write(before + '\n' + '\n'.join(rows) + '\n')
-main()
+if __name__ == "__main__": main()

@@ -11,7 +11,7 @@ global ZoneField := "", ZoneSure := true
 ; How much red and blue there is in the flowers around you: [colored share of the picture, blue share of the colored part, green share]
 FlowerMix() {
     UpdateWindow()
-    bmp := Grab(windowX "|" windowY "|" windowWidth "|" windowHeight), red := blue := green := n := 0
+    bmp := Grab(windowX "|" windowY "|" windowWidth "|" windowHeight), red := blue := green := all := n := 0
     Gdip_LockBits(bmp, 0, 0, windowWidth, windowHeight, &stride, &scan0, &data)
     y := windowHeight * 35 // 100
     while (y < windowHeight * 88 // 100) {
@@ -21,14 +21,25 @@ FlowerMix() {
             ; compared with each other, so night doesn't matter
             if (g > r * 1.25 && g > b * 1.25)
                 green += g > 35
-            else if (r > g * 2 && r > b * 2)
-                red += r > 70
-            else if (b > r * 1.7 && b > g * 1.35)
-                blue += b > 70
+            else if (r > g * 2 && r > b * 2 && r > 70)
+                all++, red += Grassy(line, x - 6)
+            else if (b > r * 1.7 && b > g * 1.35 && b > 70)
+                all++, blue += Grassy(line, x - 6)
         }
     }
     Gdip_UnlockBits(bmp, &data), Gdip_DisposeImage(bmp)
-    return [(red + blue) / n, blue / Max(1, red + blue), green / n]
+    return [all / n, blue / Max(1, red + blue), green / n, (red + blue) / n]
+}
+; A flower has grass left and right of it. Walls, fire and bombs don't, and they made Blue Flower look like Cactus.
+Grassy(line, x) {
+    left := right := false
+    loop Max(2, windowHeight // 200) {
+        c := NumGet(line + (x - A_Index * 6) * 4, "uint"), g := c >> 8 & 255, left := left || g > (c >> 16 & 255) * 1.25 && g > (c & 255) * 1.25
+        c := NumGet(line + (x + A_Index * 6) * 4, "uint"), g := c >> 8 & 255, right := right || g > (c >> 16 & 255) * 1.25 && g > (c & 255) * 1.25
+        if (left && right)
+            return 1
+    }
+    return 0
 }
 ; Points for how well a zone fits what we see. 0 is a perfect fit, every point less is a real difference.
 ZoneFits(mix, spans, looks) {
@@ -37,17 +48,17 @@ ZoneFits(mix, spans, looks) {
         points := 0, colored := f[2] + f[3]
         if (mix[3] > 0.05) {
             seen := mix[1] / mix[3]      ; colored flowers against grass: about 0.7 where all of them are
-            if (mix[1] > 0.012 && colored)
-                points -= Min(9, ((mix[2] - f[3] / colored) / 0.16) ** 2)
+            if (mix[4] > 0.008 && colored)
+                points -= Min(7, ((mix[2] - f[3] / colored) / 0.16) ** 2)
             points -= Min(4, (Max(0, Abs(seen - colored * 0.0065) - 0.12) / 0.15) ** 2)
         }
-        place := PLACES[name], best := 9
+        place := PLACES[name], best := 16
         for turned in [false, true] {   ; we don't know which way we look at it yet
             w := 2 * (turned ? place.long : place.wide), l := 2 * (turned ? place.wide : place.long), off := 0
             if spans[1]
-                off += Min(4.5, ((spans[1] - w) / 1.3) ** 2)
+                off += Min(8, ((spans[1] - w) / 1.3) ** 2)
             if spans[2]
-                off += Min(4.5, ((spans[2] - l) / 1.3) ** 2)
+                off += Min(8, ((spans[2] - l) / 1.3) ** 2)
             best := Min(best, off)
         }
         points -= best
@@ -82,9 +93,9 @@ KnowZone(&sure) {
         }
         Turn(2)
     }
-    mix := [0, 0, 0]
+    mix := [0, 0, 0, 0]
     for m in mixes
-        loop 3
+        loop 4
             mix[A_Index] += m[A_Index] / 4
     list := ZoneFits(mix, spans, looks), lead := list[1].points - list[2].points
     Log(Format("Zone by looks: colored {:.2f}, of that blue {:.2f}, green {:.2f}, size {:.0f} x {:.0f} -> {} {:.1f}, {} {:.1f}, {} {:.1f}"
@@ -98,6 +109,25 @@ KnowZone(&sure) {
     }
     sure := lead >= 3
     return list[1].name
+}
+; Before leaving a zone we only guessed: the way home is written for one zone, so wait for the game to say its name.
+; Every token and every bit of instant honey shows it.
+MakeSure() {
+    if (ZoneField = "" || ZoneSure)
+        return
+    Status("Making sure which zone this is"), HoldMouse()
+    loop 40 {
+        if ((name := FieldFromMessages()) != "") {
+            if (name != Stat.field)
+                Log("The game says this is " name ", not " Stat.field), MoveInto(name)
+            global ZoneSure := true
+            return
+        }
+        Wait(500)
+        if (Mod(A_Index, 6) = 0)        ; new flowers give new messages
+            Move(["w", "d", "s", "a"][Mod(A_Index // 6, 4) + 1], 2), Steer("")
+    }
+    Log("The game never said which zone this is")
 }
 ; It turned out to be another zone than we thought: stay here and go on in the right one.
 class OtherZone extends Error {

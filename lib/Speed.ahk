@@ -96,11 +96,13 @@ ReadSpeed(&row, quick) {
         down += step
         Wait(quick ? 100 : 180)
     }
-    MenuTab(252, TabOff)                ; close it again
+    MenuTab(252, TabOff), ClosePage()   ; close it again
     if ((list || Quest.on) && !SeesQuests())
         MenuTab(84, TabOff)             ; and put your quest list back
-    if SpeedBoosted()                   ; a boost started while reading, so don't trust it
+    if SpeedBoosted() {                 ; a boost started while reading, so don't trust it
+        Log("A boost started while reading the movespeed. Trying later")
         return false
+    }
     if !v {
         Log("Couldn't find the movespeed on the System page. Using " S["Speed"] " (saw: " SubStr(about, 1, 300) ")")
         return false
@@ -114,20 +116,42 @@ ReadSpeed(&row, quick) {
 }
 ; Clicks the cog and checks that its page came up. If the button isn't exactly there, looks around a bit.
 OpenSystemPage(list) {
-    global TabOff
+    global TabOff, PageOpen
     for off in [0, -14, 14] {
         MenuTab(252, off, 160)
         t0 := A_TickCount, open := false
         while (!open && A_TickCount - t0 < 900)      ; go on the moment it's there
             open := SystemPage()
         if open {
-            TabOff := off
+            TabOff := off, PageOpen := true
             return true
         }
+        PageOpen := true                ; not sure, so it gets checked later
         if (list && !SeesQuests())      ; hit another button: put the quest list back
             MenuTab(84, off)
     }
     return false
+}
+; A click can get lost, and then the page covers the left of the field for the whole trip. So look if it's really gone.
+global PageOpen := false
+ClosePage() {
+    global PageOpen
+    loop 4 {
+        ; It slides in and out, so one look can catch it halfway. Only what stays the same for a few looks counts, open as well
+        ; as gone: clicking when it's just sliding away opens it again. Reading takes a while, so it counts looks, not time
+        gone := open := 0
+        loop 14 {
+            SystemPage() ? (open++, gone := 0) : (gone++, open := 0)
+            if (gone >= 3)
+                return PageOpen := false
+            if (open >= 5)
+                break
+            Wait(100)
+        }
+        Log("The System page is still open, closing it")
+        MenuTab(252, A_Index = 3 ? 0 : TabOff, 500)
+    }
+    Log("The System page doesn't close"), Snapshot("page-stays-open")
 }
 SystemPage() {
     UpdateWindow()
@@ -137,7 +161,7 @@ SystemPage() {
             text .= l.text "|"
     Gdip_DisposeImage(bmp)
     hits := 0
-    for word in ["System", "Promo", "Redeem", "Options", "Music", "Pollen Text", "Trade Req", "Auto-Jelly", "Character", "Movespeed", "Jump Power", "Attack", "Capacity", "Convert"]
+    for word in ["System", "Promo", "Redeem", "Options", "Music", "Pollen Text", "Trade Req", "Auto-Jelly", "Character", "Movespeed", "Jump Power", "Attack", "Capacity", "Convert", "Instant", "Bomb Pollen", "Flame Pollen", "Per Pollen", "At Hive", "Unique", "Effective", "Critical", "Defense"]
         hits += InStr(text, word) > 0
     return hits >= 3
 }

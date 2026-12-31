@@ -184,7 +184,7 @@ LookAround() {
         Relocate(see, seenX, seenY)
         if FieldLocked
             WatchView(), WatchEdges()
-        LookForMobs(scan0, stride)
+        LookForMobs(scan0, stride), HopTick()
         ; only look for tokens inside the field
         for v in [-Here.wide - PosX + 0.6, Here.wide - PosX - 0.6, -Here.long - PosY + 0.6, Here.long - PosY - 0.6, Lens.back]
             NumPut("int", Round(v * 1000), lim, (A_Index - 1) * 4)
@@ -459,7 +459,7 @@ Relocate(see, seenX, seenY) {
     global Target, PosX, PosY, SpeedFix, FixCount, BearNew, CamFar, CamTime, BigOff
     static same := 0, lastRatio := 0, ratioTime := 0
     ; A wall behind you pushes the camera closer, and then everything looks bigger. The field's known width tells how much.
-    if (FieldLocked && see[1].lines >= 5 && see[2].lines >= 5 && see[1].off <= 0.5 && see[2].off <= 0.5) {
+    if (FieldLocked && !Hopping && see[1].lines >= 5 && see[2].lines >= 5 && see[1].off <= 0.5 && see[2].off <= 0.5) {
         ratio := 2 * Here.wide / Max(1, see[1].far + see[2].far)
         ; Something standing on the edge makes the field look narrower too, but not by the same amount look after look.
         same := Abs(ratio - lastRatio) < 0.06 ? same + 1 : 0, lastRatio := ratio, ratioTime := A_TickCount
@@ -488,6 +488,10 @@ Relocate(see, seenX, seenY) {
             i := A_Index, j := i * 2
             paired := ok[j-1] && ok[j] && Abs(see[j-1].far + see[j].far - 2*half) <= 2
             clear := A_Index = 1 ? (ok[1] && see[1].off <= 0.5 || ok[2] && see[2].off <= 0.5) : (ok[3] && see[3].off <= 0.5 || ok[4] && see[4].off <= 0.5)
+            if (Hopping && Abs(off) < 7) {        ; in the air everything looks up to 20% farther away
+                votes[i] := 0, far[i] := 0
+                continue
+            }
             if (Abs(off) < 0.3 || (!paired && Abs(off) > 3 && !clear)) {
                 votes[i] := 0, far[i] := 0
                 continue

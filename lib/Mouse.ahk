@@ -48,6 +48,9 @@ MouseTick(now := false) {
         if !OverGame()
             return
     }
+    MouseGetPos &mx, &my                ; on the game's own buttons? Holding there would open and close its menus
+    if (mx < 340 * UiSize && my < (offsetY + 780) * UiSize || my < (offsetY + 60) * UiSize)
+        PointAt(350, offsetY + 100), Sleep(20), MouseSpot := CursorSpot()
     Click "Down"
     Holding := true
 }
