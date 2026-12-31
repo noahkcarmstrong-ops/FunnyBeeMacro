@@ -25,7 +25,84 @@ AnyPrompt() => PromptBlue() >= 20 || SeesPrompt("e_button")
 PromptWords(text) {
     if (Near(text, "Claim Hive") <= 2 && !(text ~= "i)claimed|already"))
         return "claim"
-    return Near(text, "Make Honey") <= 3 || Near(text, "Making Honey") <= 3 ? "own" : "other"
+    return HiveWords(text) ? "own" : "other"
+}
+; "Make Honey" and "Stop Making Honey", but not the leaderboard's "You've made 479,824,149 Honey": it stood there for 6 minutes trying to sell.
+HiveWords(text) => (Near(text, "Make Honey") <= 2 || Near(text, "Making Honey") <= 2) && !(text ~= "i)\bmade\b|you.?ve|\d[\d,. ]{4,}")
+; Lost somewhere on the plaza: the wall of hives is big and golden, so look around for it, walk up to it and go along the hives.
+HomeByWall(sure := false) {              ; sure: we just walked a known way home, so the direction is right even when fog hides the wall
+    global Cam, RouteCam, ViewKnown, Here := 0
+    Status("Looking for the hives"), Steer(""), LetGo()
+    Zoom("zoomout"), SetTilt(20), Wait(150)
+    ; We counted every turn of the camera, so normally we know which way the hives are. Only after a fresh start it has to look
+    if ViewKnown {
+        LookToward(0), Wait(200), RouteCam := 0
+        if (!sure && WallShare() < 12)
+            ViewKnown := false
+    }
+    knew := ViewKnown
+    loop knew ? 1 : 3 {
+        n := A_Index
+        if (!knew && n = 1 && !FaceHives())
+            return false
+        if (n > 1)                      ; that wasn't straight at them, so a bit to the side
+            Turn(n = 2 ? 1 : -2), Wait(200), Cam := RouteCam := 0
+        Log("Walking to the wall of hives" (knew ? "" : ", direction " n))
+        if WalkUp()
+            return ViewKnown := true
+        ; A fence, a shop or a present in between? There's always a way around, so try next to it. Closer means more wall in sight
+        for side in ["d 7", "d 7", "d 7", "a 28", "a 7", "a 7"] {
+            if ((share := WallShare()) >= 24 || share < 4)     ; there already, or too foggy to tell what helps
+                break
+            Log("Something is between me and the hives (" share "), trying " side)
+            part := StrSplit(side, " "), Move(part[1], Number(part[2])), before := WallShare()
+            Steer("w"), Tap("space", 60), Walk(5)
+            if (WallShare() >= before + 3 && WalkUp())
+                return ViewKnown := true
+        }
+        ; the cannon's platform looks the same as the wall from close by, so a step aside and once more
+        near1 := OwnsHive() && IniRead(INI, "Hive", "slot", 0) = 1
+        Move("a", near1 ? 5 : 10), Steer("w")
+        loop 7 {
+            Walk(1.5)
+            if (AtHive() && OnPad())
+                return ViewKnown := true
+        }
+        ; now up against the wall, behind the pads. The buttons only show on them, about 4 tiles back
+        Move("s", 4.2), Steer("")
+        if (AtHive() || FindHive(false))
+            return ViewKnown := true
+    }
+    return false
+}
+
+; Straight on until the picture stops changing. True: at the hive.
+WalkUp() {
+    last := still := 0
+    loop 35 {                           ; from anywhere on the plaza. The wall keeps growing until we stand against it
+        share := WallShare(), still := share >= 4 && Abs(share - last) <= 1 ? still + 1 : 0, last := share
+        if (still >= 4)
+            break
+        Steer("w")
+        if (Mod(A_Index, 2) = 0)        ; fences and presents can stand in the way
+            Tap("space", 60)
+        Walk(2)
+        if (AtHive() && OnPad())
+            return true
+    }
+    return false
+}
+; The button showed up while running or jumping past. Honey is only made standing on the pad, so stop and step back onto it.
+OnPad() {
+    Steer("")
+    for way in ["", "s", "s", "s", "a", "d", "d", "s"] {
+        if (way != "")
+            Move(way, 1.3), Steer("")
+        Wait(way = "" ? 700 : 350)      ; also for landing
+        if AtHive()
+            return true
+    }
+    return false
 }
 
 ; Called after every reset. "" = go on as always, "again" = reset once more, "claimed" = done.
@@ -91,14 +168,28 @@ FaceHives() {
     Cam := RouteCam := 0
     return true
 }
-PickWall(scores) {                      ; the middle of the wall, or 0 when this isn't the wall
-    best := 1, bestScore := -1
+PickWall(scores, likely := 0) {         ; the middle of the wall, or 0 when this isn't the wall. likely: this one unless it clearly isn't
+    most := Max(scores*), best := 0, bestScore := -1
+    if (most < 18)
+        return 0
+    if (likely && scores[likely] >= most * 0.6 && scores[Mod(likely + 3, 8) + 1] < scores[likely] / 2 + 3)
+        return likely
+    ; The brightest direction can be along the wall instead of at it. The middle of all directions that show it is straight ahead
     loop 8 {
-        score := scores[A_Index] * 2 + scores[Mod(A_Index, 8) + 1] + scores[Mod(A_Index + 6, 8) + 1]
-        if (score > bestScore)
-            best := A_Index, bestScore := score
+        i := A_Index, long1 := 0
+        while (long1 < 8 && scores[Mod(i + long1 - 1, 8) + 1] >= Max(12, most * 0.3))
+            long1++
+        if (long1 = 0 || long1 = 8 || scores[Mod(i + 6, 8) + 1] >= Max(12, most * 0.3))      ; only where it starts
+            continue
+        mid := i + (long1 - 1) / 2, sum := 0
+        loop long1
+            sum += scores[Mod(i + A_Index - 2, 8) + 1]
+        if (sum <= bestScore)
+            continue
+        one := Mod(Floor(mid) - 1, 8) + 1, two := Mod(Ceil(mid) - 1, 8) + 1
+        best := scores[one] >= scores[two] ? one : two, bestScore := sum
     }
-    return scores[best] >= 18 && scores[Mod(best + 3, 8) + 1] < scores[best] / 2 ? best : 0
+    return best && scores[Mod(best + 3, 8) + 1] < scores[best] / 2 + 3 ? best : 0
 }
 
 ; From the spawn to hive 1, then along the others and back, reading every prompt on the way.
@@ -167,8 +258,10 @@ TryHive(slot) {
 }
 ; Your back to the hive, like after a reset.
 FaceFields(sure) {
-    if (!FaceAway() && sure)            ; we turned to the hives ourselves, so we know the way
+    if sure                             ; we turned to the hives ourselves, so we know the way. Measuring again was one notch off sometimes
         LookToward(4)
+    else
+        FaceAway()
 }
 ; Pressed Start with pollen, so no resets. At a free hive it can still claim that one and sell.
 ClaimHere() {

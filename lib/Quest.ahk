@@ -552,14 +552,26 @@ MakingHoney() {
     return red > 35
 }
 AtHive() {
-    if (SeesPrompt("makehoney") || MakingHoney())
+    static told := 0, wrong := -9999
+    if SeesPrompt("makehoney")
         return true
-    if (PromptBlue() < 20)
+    red := MakingHoney()                ; the red base looks the same from close by, so the words have to be there too
+    if (red ? A_TickCount - wrong < 2000 : PromptBlue() < 20)      ; reading takes a moment, so not the same wrong sign at every step
         return false
     bmp := Grab(windowX + windowWidth // 2 - 200 "|" windowY + offsetY + 40 "|420|75")
-    text := ""
-    try for line in OcrLines(bmp, 0)
-        text .= line.text " "
+    ok := false, all := ""
+    for mode in red ? [0, 100, 85] : [0] {
+        text := ""
+        try for line in OcrLines(bmp, mode)
+            text .= line.text " "
+        all .= text "| "
+        if (ok := HiveWords(text))
+            break
+    }
     Gdip_DisposeImage(bmp)
-    return Near(text, "Make Honey") <= 3
+    if (red && !ok)
+        wrong := A_TickCount
+    if (red && A_TickCount - told > 15000)
+        told := A_TickCount, Log("Red at the top, it says: " SubStr(all, 1, 120) (ok ? "-> making honey" : "-> not the hive"))
+    return ok
 }

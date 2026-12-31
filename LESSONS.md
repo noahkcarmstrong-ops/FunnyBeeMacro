@@ -30,6 +30,15 @@ Read this before changing anything, and add to it with every fix: what went wron
 - **After a quarter turn the two ends of a field disagree**, and the position jumps back and forth by twice the difference between length and width.
 - **The camera is never farther than all the way out.** Something covering a field edge taught it a wrong zoom, and it stood 2 to 3 flowers off for 20 seconds.
 
+- **"Walk 75 tiles" ends somewhere else every time.** Boosts, bumps and landings change it, and Pine Tree's way home stopped 10 tiles short for weeks. Rule: walk until something solid stops you, so a little too far, and count only the short steps after it.
+- **A way home without pictures of every step is a guess.** One evening with a picture per step fixed more than all the reading before it.
+- **Decorations move in.** Beesmas put a present into the only opening. Rule: at the end look for the hives, don't count on the last steps.
+- **Standing next to the hive isn't on it.** It jumped past the pad and pressed E behind it. Stop, land, step back, then press.
+- **We know which way we look, so don't measure it again.** Looking for the wall a second time was one notch off at the first and last hive, and it ran past the cannon into the ticket shop.
+- **Outrunning mobs doesn't work, hopping does.** The search for the best escape took so long that the mob was there first.
+- **In the air everything on the ground looks farther away.** Position fixes were up to 15 flowers wrong while hopping, until the height was in the math.
+- **A shadow can take all the green out of grass.** Then the field seems to end there. Dark gray behind an edge can't move us far.
+
 ## Code
 - **Timers cut in anywhere.** Two of them used the same list and it crashed. Rule: code that shares a list with a timer runs in Critical.
 - **The menu's animation holds up everything slower than 17 ms.** After an update the checker and F1 to F8 never got switched on. Rule: startup, popups and updating run in Critical.
@@ -37,6 +46,11 @@ Read this before changing anything, and add to it with every fix: what went wron
 - **GitHub's raw files can be 5 minutes old.** Ask git for the newest commit and download from exactly that commit.
 - **A_Index in a while loop is the while's own**, not the outer loop's.
 - **Loading code (validate) freezes the keys.** Never while walking.
+
+- **A global in the main file below the first `return` never gets its value.** Put it into a lib file. And lib files load before INI exists: use A_ScriptDir there.
+- **Red isn't a button.** The red base looked like "Stop Making Honey" and it stood there selling for an hour. Read the words.
+- **Reading words takes most of a second.** Doing it at every step at the same wrong sign cost 20 minutes. Remember a "no" for 2 seconds.
+- **Every loop needs something that ends it.** WatchConnection throws when nothing new happened for 150 seconds outside a field.
 
 ## Working
 - **Find out which copy is running** before reading a log. There can be more than one on a PC.

@@ -1,7 +1,60 @@
 ; Staying alive. Every look at the field also looks for mobs (the HP bar over their head tells where
 ; they are and how far) and at your own health bar in the top right corner. If something gets close,
-; everything else waits: it runs a path that keeps the most distance, inside the field, while your
-; bees do the fighting. It never resets to get away.
+; it hops: mobs freeze and don't hit you while you keep jumping, as long as your bees were already fighting them
+; (the Bee Swarm wiki, Mobs). So it just goes on farming, and only steps around what stands right in front of it.
+; It never resets to get away.
+global Hopping := 0, HopEnd := 0
+; Called while walking and after every look, so it has to be quick.
+HopTick() {
+    global Hopping, HopEnd, HopAt, HopDown
+    static near := 0, nearTime := 0, gone := 0
+    now := A_TickCount
+    static pic := 0
+    if (Tour.list.Length && Here && Running && now - pic > 25000)
+        pic := now, Snapshot("snapshot")
+    if (!Here || !Running) {
+        HopOff(), near := 0
+        return
+    }
+    close := now - HurtTime < 2500
+    for foe in Foes
+        if (!foe.ghost && (foe.seen >= 2 || Hopping) && Sqrt((foe.x - PosX) ** 2 + (foe.y - PosY) ** 2) < (Hopping ? 17 : 9))
+            close := true
+    if close
+        gone := now, near := near || now
+    else if (now - gone > 1500)
+        near := 0
+    if Hopping {                        ; one press for every hop, so we always know how high we are right now
+        if (HopDown && now - HopDown > 110)
+            KeyUp("space"), HopDown := 0
+        if (!HopDown && NowMs() - HopAt > (HOP_TIME + HOP_LAG) * 1000 + 90)
+            KeyDown("space"), HopDown := now, HopAt := NowMs()
+    }
+    ; The bees have to see it as a danger first, so not the moment it shows up. Once hit there's no reason to wait.
+    if (near && !Hopping && now - HopEnd > 700 && (now - near > 900 || now - HurtTime < 1500))
+        Hopping := now, Log("Mobs! Hopping, so they can't hit me")
+    else if (Hopping && !near)
+        HopOff(), Log("Mobs are gone, " Round(Health * 100) "% health")
+    else if (Hopping && now - Hopping > 20000)      ; a short stop, in case the bees lost interest
+        HopOff()
+}
+HopOff() {
+    global Hopping, HopEnd, HopDown := 0
+    if Hopping
+        Hopping := 0, HopEnd := A_TickCount, KeyUp("space")
+}
+; How many tiles off the ground at that moment? The camera goes up with you, so everything on the ground looks farther away.
+; Measured in the real game with jump power 80: 0.82 s in the air and 5.2 tiles higher at the top. Roblox: time = power / 98, height grows with its square.
+global HopAt := -99999, HopDown := 0, HOP_LAG := -0.04, JumpPower := Number(IniRead(A_ScriptDir "\settings.ini", "Speed", "jump", 80))
+global HOP_TIME := JumpPower / 98.1, HOP_TOP := JumpPower ** 2 * 0.000812
+SetJump(power) {
+    global JumpPower := power, HOP_TIME := power / 98.1, HOP_TOP := power ** 2 * 0.000812
+    IniWrite power, INI, "Speed", "jump"
+}
+HopHeight(at) {
+    s := ((at - HopAt) / 1000 - HOP_LAG) / HOP_TIME
+    return s <= 0 || s >= 1 ? 0 : 4 * HOP_TOP * s * (1 - s)
+}
 global Foes := [], Health := 1, HurtTime := 0, MobCode := 0, SprinklersDue := false, FoeTime := 0, MondoUntil := 0
 
 ; Called by LookAround with the picture it already has, so this costs next to nothing.
@@ -17,7 +70,7 @@ LookForMobs(scan0, stride) {
         z := 12.6 * 140 * windowHeight / 1009 / (x2 - x1 + 1)       ; how far from the camera, in tiles
         side := ((x1 + x2) / 2 - windowWidth / 2) / Lens.f * z
         ahead := z * (Lens.c + (windowHeight / 2 - y) / Lens.f * Lens.s) - Lens.back
-        seen.Push({x: PosX + side, y: PosY + ahead, boss: NumGet(found, o + 12, "int"), last: now, ghost: false, seen: 1})
+        seen.Push({x: PosX + side, y: PosY + ahead, boss: NumGet(found, o + 12, "int") && Stat.field ~= "^(Mountain Top|Coconut|Stump|Pepper)$", last: now, ghost: false, seen: 1})
         seen[seen.Length].bar := [x1, y, x2]
         FoeTime := now
         if (seen[seen.Length].boss && Stat.field = "Mountain Top")
@@ -66,29 +119,31 @@ Threats() {
         if (foe.seen < 2 && !foe.boss)  ; one look can be a flicker, a real mob is still there in the next
             continue
         side := foe.x - PosX, ahead := foe.y - PosY
-        if (Sqrt(side ** 2 + ahead ** 2) < (foe.boss ? 9 + (1 - Health) * 4 : 5.2 + (1 - Health) * 6))
+        if (Sqrt(side ** 2 + ahead ** 2) < (foe.boss ? 9 + (1 - Health) * 4 : Hopping ? 3 : 5.2 + (1 - Health) * 6))
             near.Push({side: side, ahead: ahead, boss: foe.boss, ghost: foe.ghost})
     }
     return near
 }
 ; Would this spot bring us next to a mob?
 Risky(x, y) {
-    if (Health < 0.35 && Foes.Length)
+    if (Health < 0.35 && Foes.Length && !Hopping)
         return true
     for foe in Foes
-        if (Sqrt((foe.x - x) ** 2 + (foe.y - y) ** 2) < (foe.boss ? 8.5 : 4.6))
+        if (Sqrt((foe.x - x) ** 2 + (foe.y - y) ** 2) < (foe.boss ? 8.5 : Hopping ? 2.8 : 4.6))
             return true
     return false
 }
 Dodge(place) {
     global DangerShots
     dodged := false
+    static shot := 0
     loop 12 {
+        HopTick()
         near := Threats()
         if !near.Length
             break
-        if (S["Debug"] && DangerShots < 30 && !dodged)
-            DangerShots++, Snapshot("danger-" Format("{:02}", DangerShots))
+        if (S["Debug"] && DangerShots < 30 && !dodged && A_TickCount - shot > 2500)
+            shot := A_TickCount, DangerShots++, Snapshot("danger-" Format("{:02}", DangerShots))
         Status(near[1].boss ? "Boss! Going around him" : near[1].ghost ? "Got hit! Moving away" : "Mob! Keeping away")
         Brake(place, 0.35)              ; thinking takes a moment, don't run off the edge meanwhile
         best := BestEscape(near, place)

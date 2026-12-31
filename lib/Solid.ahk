@@ -87,6 +87,8 @@ WatchBump(scan0, stride) {
     changed := 0
     loop 180
         changed += Abs(vals[A_Index] - ref.v[A_Index]) > 60
+    if (changed < 3)                    ; nothing moves at all, not even a bee: the game is hanging, not us
+        return since := 0
     share := changed / 180
     if (seen < 25 || share >= moving * 0.4) {       ; first learn how much changes here when we do walk
         moving := seen < 25 ? (moving * seen + share) / (seen + 1) : moving * 0.96 + share * 0.04, seen++, since := 0

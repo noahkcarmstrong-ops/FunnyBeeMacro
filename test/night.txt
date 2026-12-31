@@ -1,0 +1,66 @@
+; Goes behind the real macro: the real start, the real loop, the real rescue. Only the game is pretend.
+global Night1 := {at: 0, resets: 0, joins: 0, trips: 0, homes: 0}, Bag1 := 50
+Prepare() => true
+PollenPct() => Bag1
+StartHoney() => ""
+SetupQuest(h) => ""
+Offline() => false
+WatchConnection() {
+}
+Snapshot(n) {
+}
+UpdateWindow() => true
+GoalDone() => false
+OnGrass() => false
+AtHive() => false
+HomeByWall(p*) => false
+ReleaseAll() {
+}
+ResetToHive() {
+    global Bag1
+    Night1.resets++
+    if (Mod(Night1.resets, 3) = 0)
+        throw StopRun("Couldn't find your hive. Have you claimed one?")
+    if (Bag1 > 0 && !LetBagGo)
+        Say("BAD: reset with pollen in the bag without permission")
+    Bag1 := 0
+}
+Rejoin(why) {
+    global Bag1 := 0, Rescues := [], GaveUp := []
+    Night1.joins++
+    return true
+}
+FarmTrip() {
+    global Bag1 := 50
+    n := ++Night1.at, list := StrSplit(FileRead("messages.txt", "UTF-8"), "`n", "`r")
+    Night1.trips++
+    if (n > list.Length) {
+        Say("night over: trips=" Night1.trips " resets=" Night1.resets " joins=" Night1.joins " running=" Running)
+        ExitApp()
+    }
+    what := list[n]
+    Say("trip " n ": " what), Sleep(40)
+    switch what {
+        case "ERROR": throw Error("something broke")
+        case "UNSET": return Nothing1.length
+        case "ZERO": return 1 // (n - n)
+        case "TIMER": SetTimer(() => Nothing2.x, -10), Sleep(60)
+        case "OK": return true
+        case "MISS": return false
+        default: throw StopRun(what)
+    }
+    return true
+}
+Say(t) => FileAppend(t "`n", "night-result.txt", "UTF-8")
+NightTest() {
+    S["Night"] := "On", S["MaxHours"] := 100, S["Goal"] := GOALS[1]
+    SetTimer(() => (Say("BAD: it hangs"), ExitApp()), -150000)
+    SetTimer Early, 5
+    StartMacro()
+    Say("BAD: the run ended after trip " Night1.at)
+    ExitApp()
+}
+Early() {
+    if Running
+        Stat.start := A_TickCount - 100000, SetTimer(Early, 0)
+}
