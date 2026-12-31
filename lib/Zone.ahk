@@ -333,7 +333,7 @@ WaitAtHive() {
             throw StopRun("stopped")
         if (WinActive(S["Target"]) && AtHive())
             break
-        if (S["Night"] != "Off" && A_TickCount - t0 > 180000 && GiveUpBag("don't know the way home from " Stat.field)) {
+        if (S["Night"] != "Off" && A_TickCount - t0 > (A_TimeIdlePhysical > 60000 ? 4000 : 60000) && GiveUpBag("don't know the way home from " Stat.field)) {
             PausedMs += A_TickCount - t0
             return true
         }

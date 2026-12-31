@@ -93,47 +93,48 @@ LoadTokenCode() {
     text .= "AIP/Tw+P+v7//0iLtCQ4BQAAjQS/SJhIjQSGi7Qk4AAAAIlQDIkwi7Qk5AAAAESJSBCJcASLtCToAAAAjQz2RI0EjYgTAABJY8hBwfgfSGnJrYvbaEjB"
     text .= "+SxEKcGJSAiNRwGJhCTUAAAA6Zb+//8="
     ScanCode := LoadCode(text), text := ""
-    text .= "8w8e+kFXRInIQVZBVUmJzUFUVVeJ11ZTQY1YA0iB7EgFAABFhcBBD0nYg8ADRImEJKAFAABMi7wksAUAAESJjCSoBQAAwfsCRYXJQQ9JwcH4AkGJxo1D"
-    text .= "AYlEJFhJY8FIiYQkgAAAAEGD+P18TInaQccHAAAAALgBAAAAg+IBg/sBfDaF0nQZQccEhwAAAAC4AgAAAIP7AnwgDx+AAAAAAEHHBIcAAAAAQcdEhwQA"
-    text .= "AAAASIPAAjnDfeeDvCSoBQAAAw+O2AAAAEhjRCRYRTHkMe1NielEjQS9AAAAAAH/SMHgAk2NHAdmLg8fhAAAAAAAi3QkWIPFAUlj1EHHAwAAAABBAfSD"
-    text .= "vCSgBQAAAw+OfgAAAEhjz02NLJeJbCQIMdKJfCQQTY0UiTH26yAPH0QAAIPGAUGLTJUESYPCEAHxQYlMkwRIg8IBOdN+PUGLSgiJzw+27Q+2ycHvEEAP"
-    text .= "tv85zw9Nz415EjnvfcmD/XB3wYnva+0qKc8xyWv/ZDnvD5/BAc7rrw8fQACLbCQIi3wkEEkBw0QBx0Q59Q+MUf///0jHRCQ4AAAAAIuMJKAFAABJvs/3"
-    text .= "U+Olm8QgSMeEJKgAAAAAAAAAwekfA4wkoAUAANH5SGPBSIlEJBCLhCSoBQAAwegfA4QkqAUAANH4SJhIiUQkGEiLhCSAAAAASYnAScHgBEkpwEi4wwDN"
-    text .= "WMIi54FJweACSffojYHy/v//gcGGAQAASJhIiUQkYEhjwUiJhCSIAAAAi4QkoAUAAEwBwknB+D9IwfoJg+gETCnCSJhIiVQkUEiJRCRAi4QkqAUAAIPo"
-    text .= "BEiYSIlEJEiLhCSgBQAALb4AAABImEiJRCRoSItEJDgx28dEJAiQ6P//x4QkpAAAAAAAAACD+AOJRCQ0icHHhCSYAAAAAAAAAA+Vw4PDAoP4AYlcJHBB"
-    text .= "D5/ADx9EAACLRCQIPTH4//8PjAkFAABFhMAPhAAFAAA9zwcAAA+OnQgAAIOEJKQAAAABMe1FMe2LhCSoBQAAx0QkIAAAAABIi5wkwAUAAC2VAAAAx0Qk"
-    text .= "KAAAAABImMdEJFwAAAAASIlEJHiLhCSoBQAAx0QkdP////+D6G2JjCScAAAASJhEiIQkowAAAEiJhCSQAAAA6YgBAAAPH0QAAEhjhCSgBQAATDnAfktJ"
-    text .= "gft8AQAAfg1Jgfo5AgAAD47FBwAAi4QkoAUAAC1oAQAASJhJOcF+IouEJKgFAACD6E9ImEw52H0RTDmUJIAAAAAPj5MHAAAPHwBJwfgCSY1JA0mNUgNN"
-    text .= "hclJD0nJSMH5Ak2F0kkPSdJNjVMDichIwfoCTYXbTQ9J00WNWAFJwfoCRYnRQTnLD4ytAwAAQY1AAjH2uQIAAABEOdIPjYkDAABBKdJBD6/KQYP6BUEP"
-    text .= "n8NBIfNr8VyLfCRYRA+vzw+v10WNFAFFAcEB0EQBwk1j0k1jyUiYSGPSR4sUl0UrFIdHKxSPRQMUl0Vr0mRBOfJ+CUWE2w+F7wcAAESJ0It0JCiZ9/m5"
-    text .= "DQAAAEGJwoP+A34ki0QkXJn3/mvALT13BQAAfhNIY8jB+B9IackfhetRSMH5JSnBRDnRD41sAgAAQYP9AX4Sg0QkIAGLRCQgg/gCD4VcAgAARAFUJFxF"
-    text .= "Me2DRCQoAYlsJHTHRCQgAAAAAIHF9AEAAIN8JDQBD47KAgAASIN8JDgCD4Q2BgAAgf0oIwAAD49CBgAAiemLdCQI99lMY1MESGPJTYnQTA+v0UyJ0EnB"
-    text .= "+j9J9+5IYwNIwfoHTCnSRYnCQcHqH0yNDAJFAcJMic9B0fpNY9JMKddNAcpIgf/PBwAAD47uBQAATGNbEIHu9AEAAEiBwfQBAABIY/ZJD6/zSInwSJlJ"
-    text .= "9/lJicRJ9+5JacPoAwAAScH8P0jB+gdIAfBJidBImU0p4ExjYwhJ9/lIicZJ9+5Ii0QkEEjB/j9IwfoHSCnySGNzDEyNDAJID6/OSGn26AMAAEiJyEn3"
-    text .= "7kiJyEjB+D9IwfoHSCnQTAHgSQ+vw0iZSff6SYnCSffuScH6P0jB+gdMKdJMi1QkGEkB0kgp8UiLdCQYSInISMH5P0n37kjB+gdIKdFMAeFJD6/LSInI"
-    text .= "SJlI9/9IicFJ9+5Ii0QkEEjB+T9IwfoHSCnKTI0cMkkBwA+I+gQAAEw5TCRAD47vBAAATDlcJEgPjuQEAABMOVQkUA+P2QQAAE2FyQ+fwEmB+AUBAAAP"
-    text .= "j/YAAACEwA+E7gAAAE2F234NSYH6AgIAAA+OrAQAAEw5XCR4fQ5MOZQkgAAAAA+PlwQAAEw5TCRgfShMOYQkiAAAAH4eTDmcJJAAAAB9FEw5lCSAAAAA"
-    text .= "D49uBAAAZg8fRAAATDlMJGgPjHX8//+LhCSgBQAALWgBAABImEw5yA+Ntvz//0hjhCSgBQAATDnAD4+D/P//6aD8///HRCQgAAAAAEGDxQFEOWwkcA+F"
-    text .= "rv3//4t0JHSF9g+Iov3//4u8JJgAAACD/0cPj5L9//9IY8eJtITAAAAAi7QkpAAAAIm0hOABAACNRwGJhCSYAAAA6Wv9//9mDx9EAABJgfg1AQAAD48s"
-    text .= "////hMAPhCT////pCv///2YPH0QAAGvxXESNSgFFMdvpffz//5BEKcGD+QVAD5/G6U/8//+Qgf1oQgAAD4+EAwAAie6LTCQI995Ig3wkOAAPRPXpNP3/"
-    text .= "/2YPH0QAAIN8JDQBD48A+///gXwkCIgTAAAPjvL6//+LhCSYAAAAhcAPjnYDAABIY9hIY8FMibwksAUAAEUx5EiNBMBIjbQkwAAAAEjB4wJMi7wkqAAA"
-    text .= "AEjB4ARMjSweSIlEJCBmLg8fhAAAAAAAiz4x0jHAMclBup+GAQC9/////0UxyWYuDx+EAAAAAABEi5wUwAAAAEWJ2EEp+EGBwPQBAABBgfjoAwAAdyVE"
-    text .= "i4QU4AEAAEE56HQYQYPBAUQB2EU52kSJxUUPT9NEOdlBD0zLSIPCBEg503W0mUH3+UWF5H52icpNY8Qx7UQp0k+NBECJ18HvHwHXSI2UJAADAADR/0wB"
-    text .= "+ol8JAhOjRyCkESLAkSJxynHgf+8AgAAfyiJx0Qpx4H/vAIAAH8bRDlKBH0Ni3wkCIkCRIlKBIl6CL0BAAAADx8ASIPCDEk503W/he11RUGD/At/P4t8"
-    text .= "JHBBOfl8Nklj1EiLfCQgRCnRQYPEAUiNFFJIjRSXiYQUAAMAAInIwegfRImMFAQDAAAByNH4iYQUCAMAAEiDxgRJOfUPhcn+//9Mi7wksAUAAEiLRCQ4"
-    text .= "SIGEJKgAAACQAAAARImkhLAAAABIg8ABSIlEJDhIi4QkqAAAAEg9QAIAAA+Fx/j//0iNhCQAAwAATIu0JLgFAABIx0QkEAAAAABIiUQkCEiLXCQQSIu0"
-    text .= "JMAFAABEi1ReGInYRYXSD4XDAgAAMf9Bvf////9Bv/////9Ii0wkCI00QESJbCQgRIn6SI2EJAADAABIKcFIi0QkEEmJwUiDwAJIiUQkGElj6YX/D4VY"
-    text .= "AQAARoukjLAAAABIY8ZFheQPjvABAABIjYQkAAMAAEUx20WNutwFAABMjQQISWPESI0EQE2NLIBMicDrFJCLWARBOdtED0zbSIPADEk5xXQTRYXSdOhE"
-    text .= "OTh+40iDwAxMOeh18kaNLN0AAAAAiVQkNDHAu/////9FKd1MY91FjbrcBQAAT40c20nB4wRMiVwkKOsqSItUJChMY9tPjRxbTo0cmkKLlBwAAwAAQTkQ"
-    text .= "D0/Yg8ABSYPADEQ54HQsRYXSdAVFOTh/6kWLWARHjRybRQHbRTnrfNqF23m4icODwAFJg8AMRDngddSLVCQ063gPH4AAAAAAgf3AXQAAfxCLdCQIienp"
-    text .= "y/n//w8fRAAARA+2hCSjAAAAi4wknAAAAIFEJAjoAwAAi0QkCD1YGwAAD4VZ9///i4QkmAAAAIXAD4+K/P//RTHk6QH+//9mkIFEJAjoAwAA6TP3//+L"
-    text .= "XCQgRDlMJBAPRNpIY8ZMjRyFBAAAAE+NBB5PjVwe/IXbD4iEAAAASGPbSI1s7QBIweUESI0cW0iNXJ0Ai6wcAAMAAEGJK0SLnBwEAwAARYkYRIuEHAgD"
-    text .= "AABFiUSGCEmDwQGDxgNIgcGQAAAATDlMJBgPhSX+//9IgUQkCCABAABIg3wkGARIx0QkEAIAAAAPhbD9//9IgcRIBQAAMcBbXl9dQVxBXUFeQV/DQccE"
-    text .= "hgAAAABFMcBBx0SGBAAAAADrmItcJHSLtCSYAAAARA+2hCSjAAAAi4wknAAAAInY99DB6B+D/kcPnsKEwg+E0f7//4tEJHBBOcUPjcT+//9IY8aJnITA"
-    text .= "AAAAi5wkpAAAAImchOABAACNRgGJhCSYAAAA6Z3+//9Ei4ycsAAAAEWFyQ+OLP3//4P4AUSJTCQgi5yctAAAAEG9/////xn2iUQkKEyLRCQIMf+D5gJF"
-    text .= "MeRMibQkuAUAAEG//////4PGAol0JBgPH4AAAAAAhdt+dEGLcARIi0QkCEGLKIP+A0iNkJAAAABBD5/GMcnrEWYPH0QAAIPBAUiDwgw52XRFiwJEi0oE"
-    text .= "AehGjRwORCnQBRQFAAA9KAoAAHfaQTn7D5/ARITwdM+LRCQYQTnBQQ9N+0QPTelFD038g8EBSIPCDDnZdbyQQYPEAUmDwAxEOWQkIA+Fdf///4tEJChM"
-    text .= "i7QkuAUAAOla/P//"
+    text .= "8w8e+kFXidBBjVEDQVZBVUmJzUFUVVdWQY1wA1NIgexIBQAARYXAQQ9J8ESJhCSgBQAATIu8JLAFAABEiYwkqAUAAMH+AkWFyUEPSdGNXgGJXCRYSWPZ"
+    text .= "wfoCSImcJIAAAABBidZBg/j9fE6J8UHHBwAAAAC6AQAAAIPhAYP+AXw4hcl0G0HHBJcAAAAAugIAAACD/gJ8ImYPH4QAAAAAAEHHBJcAAAAAQcdElwQA"
+    text .= "AAAASIPCAjnWfeeDvCSoBQAAAw+OJAEAAESNBIUAAAAAMe0BwEUx5EhjVCRYRIlEJBhNielIweICSY0cF0iJ0WaQi3wkWEGDxAFMY8XHAwAAAAAB/YO8"
+    text .= "JKAFAAADD47IAAAATGPQT40sh0SJZCQIRTHAiWwkEE+NFJFFMdvrJg8fAIP9cHR7QYPDAUOLVIUESYPCEEQB2kKJVIMESYPAAUQ5xn59QYtSCInXD7bu"
+    text .= "D7bSwe8QQA+2/zn6D0zXRI1iEkE57Hy8RI1l0kGD/EF3u0SNYgdBOex9skGJ7EEp1EFr1GREa+UORDnifp+Dxw4x0jnvD5zCQQHT65APH4AAAAAAKdUx"
+    text .= "0mvtZIH9YBIAAA+fwkEB0+lx////Dx+EAAAAAABEi2QkCItsJBCLfCQYSAHLAfhFOfQPjAX///9Ix0QkOAAAAACLjCSgBQAASb7P91PjpZvEIEjHhCSo"
+    text .= "AAAAAAAAAMHpHwOMJKAFAADR+UhjwUiJRCQQi4QkqAUAAMHoHwOEJKgFAADR+EiYSIlEJBhIi4QkgAAAAEmJwEnB4ARJKcBIuMMAzVjCIueBScHgAkn3"
+    text .= "6I2B8v7//4HBhgEAAEiYSIlEJGBIY8FIiYQkiAAAAIuEJKAFAABMAcJJwfg/SMH6CYPoBEwpwkiYSIlUJFBIiUQkQIuEJKgFAACD6ARImEiJRCRIi4Qk"
+    text .= "oAUAAC2+AAAASJhIiUQkaEiLRCQ4MdvHRCQIkOj//8eEJKQAAAAAAAAAg/gDiUQkMInBx4QkmAAAAAAAAAAPlcODwwKD+AGJXCRwQQ+fwGYPH4QAAAAA"
+    text .= "AItEJAg9Mfj//w+MCQUAAEWEwA+EAAUAAD3PBwAAD469CAAAg4QkpAAAAAEx7UUx7YuEJKgFAADHRCQgAAAAAEiLnCTABQAALZUAAADHRCQsAAAAAEiY"
+    text .= "x0QkXAAAAABIiUQkeIuEJKgFAADHRCR0/////4PobYmMJJwAAABImESIhCSjAAAASImEJJAAAADpiAEAAA8fRAAASGOEJKAFAABMOcB+S0mB+3wBAAB+"
+    text .= "DUmB+jkCAAAPjt0HAACLhCSgBQAALWgBAABImEw5yH0ii4QkqAUAAIPoT0iYTDnYfRFMOZQkgAAAAA+PqwcAAA8fAEnB+AJJjUkDSY1SA02FyUkPSclI"
+    text .= "wfkCTYXSSQ9J0k2NUwOJyEjB+gJNhdtND0nTRY1YAUnB+gJFidFBOcsPjK0DAABBjUACMfa5AgAAAEQ50g+NiQMAAEEp0kEPr8pBg/oFQQ+fw0Eh84t0"
+    text .= "JFhED6/OD6/WRY0UAUUBwQHQRAHCTWPSTWPJSGPSSJhHixSXRSsUh0crFI9FAxSXa9FcRWvSZEE50n4JRYTbD4UNCAAARInQi3wkLJn3+bkNAAAAQYnC"
+    text .= "g/8DfiSLRCRcmff/a8AtPXcFAAB+E0hjyMH4H0hpyR+F61FIwfklKcFEOdEPjWwCAABBg/0BfhKDRCQgAYtEJCCD+AIPhVwCAABEAVQkXEUx7YNEJCwB"
+    text .= "iWwkdMdEJCAAAAAAgcX0AQAAg3wkMAEPjsoCAABIg3wkOAIPhE4GAACB/SgjAAAPj1oGAACJ6Yt0JAj32UxjUwRIY8lNidBMD6/RTInQScH6P0n37khj"
+    text .= "A0jB+gdMKdJFicJBweofTI0MAkUBwkyJz0HR+k1j0kwp100BykiB/88HAAAPjgYGAABMY1sQge70AQAASIHB9AEAAEhj9kkPr/NIifBImUn3+UmJxEn3"
+    text .= "7klpw+gDAABJwfw/SMH6B0gB8EmJ0EiZTSngTGNjCEn3+UiJxkn37kiLRCQQSMH+P0jB+gdIKfJIY3MMTI0MAkgPr85IafboAwAASInISffuSInISMH4"
+    text .= "P0jB+gdIKdBMAeBJD6/DSJlJ9/pJicJJ9+5Jwfo/SMH6B0wp0kyLVCQYSQHSSCnxSIt0JBhIichIwfk/SffuSMH6B0gp0UwB4UkPr8tIichImUj3/0iJ"
+    text .= "wUn37kiLRCQQSMH5P0jB+gdIKcpMjRwySQHAD4gSBQAATDlMJEAPjgcFAABMOVwkSA+O/AQAAEw5VCRQD4/xBAAATYXJD5/ASYH4BQEAAA+P9gAAAITA"
+    text .= "D4TuAAAATYXbfg1JgfoCAgAAD47EBAAATDlcJHh9Dkw5lCSAAAAAD4+vBAAATDlMJGB9KEw5hCSIAAAAfh5MOZwkkAAAAH0UTDmUJIAAAAAPj4YEAABm"
+    text .= "Dx9EAABMOUwkaA+Mdfz//4uEJKAFAAAtaAEAAEiYTDnID422/P//SGOEJKAFAABMOcAPj4P8///poPz//8dEJCAAAAAAQYPFAUQ5bCRwD4Wu/f//i3Qk"
+    text .= "dIX2D4ii/f//i7wkmAAAAIP/Rw+Pkv3//0hjx4m0hMAAAACLtCSkAAAAibSE4AEAAI1HAYmEJJgAAADpa/3//2YPH0QAAEmB+DUBAAAPjyz///+EwA+E"
+    text .= "JP///+kK////Zg8fRAAARI1KAUUx2+l9/P//Dx9AAEQpwYP5BUAPn8bpT/z//5CB/WhCAAAPj5wDAACJ7otMJAj33kiDfCQ4AA9E9ek0/f//Zg8fRAAA"
+    text .= "g3wkMAEPjwD7//+BfCQIiBMAAA+O8vr//4uEJJgAAACFwA+OjgMAAEhj2EhjwUyJvCSwBQAARTHkSI0EwEiNtCTAAAAASMHjAkyLvCSoAAAASMHgBEyN"
+    text .= "LB5IiUQkIGYuDx+EAAAAAACLPjHSMcAxyUG6n4YBAL3/////RTHJZi4PH4QAAAAAAESLnBTAAAAARYnYQSn4QYHA9AEAAEGB+OgDAAB3JUSLhBTgAQAA"
+    text .= "QTnodBhBg8EBRAHYRTnaRInFRQ9P00Q52UEPTMtIg8IESDnTdbSZQff5RYXkfnaJyk1jxDHtRCnST40EQInXwe8fAddIjZQkAAMAANH/TAH6iXwkCE6N"
+    text .= "HIKQRIsCRInHKceB/7wCAAB/KInHRCnHgf+8AgAAfxtEOUoEfQ2LfCQIiQJEiUoEiXoIvQEAAAAPHwBIg8IMSTnTdb+F7XVFQYP8C38/i3wkcEE5+Xw2"
+    text .= "SWPUSIt8JCBEKdFBg8QBSI0UUkiNFJeJhBQAAwAAicjB6B9EiYwUBAMAAAHI0fiJhBQIAwAASIPGBEk59Q+Fyf7//0yLvCSwBQAASItEJDhIgYQkqAAA"
+    text .= "AJAAAABEiaSEsAAAAEiDwAFIiUQkOEiLhCSoAAAASD1AAgAAD4XD+P//SI2EJAADAABMi7QkuAUAAEjHRCQQAAAAAEiJRCQISItcJBBIi7QkwAUAAESL"
+    text .= "VF4YidhFhdIPheECAAAx/0G9/////0G//////0iLTCQIRYXSjSxARIlsJCBIjYQkAAMAAA+URCQsRIn6SCnBSItEJBBJicFIg8ACSIlEJBhJY/GF/w+F"
+    text .= "cAEAAEaLpIywAAAASGPFRYXkD44GAgAASI2EJAADAABFMdtFjbrcBQAATI0ECEljxEiNBEBNjSyATInA6xxmDx+EAAAAAACLWARBOdtED0zbSIPADEk5"
+    text .= "xXQTRYXSdOhEOTh+40iDwAxMOeh18oB8JCwBiVQkOLv/////RY263AUAAEUZ7THAQYPl/kGDxQdFD6/rTGPeT40c20nB4wRMiVwkMOsqSItUJDBMY9tP"
+    text .= "jRxbTo0cmkKLlBwAAwAAQTkQD0/Yg8ABSYPADEE5xHQsRYXSdAVFOTh/6kWLWARHjRybRQHbRTndf9qF23m4icODwAFJg8AMQTnEddSLVCQ4639mDx9E"
+    text .= "AACB/cBdAAB/EIt0JAiJ6emz+f//Dx9EAABED7aEJKMAAACLjCScAAAAgUQkCOgDAACLRCQIPVgbAAAPhUH3//+LhCSYAAAAhcAPj3L8//9FMeTp6f3/"
+    text .= "/2YuDx+EAAAAAACBRCQI6AMAAOkT9///i1wkIEQ5TCQQD0TaSGPFTI0chQQAAABPjQQeT41cHvyF2w+IggAAAEhj20iNNPZIweYESI0cW0iNHJ6LtBwA"
+    text .= "AwAAQYkzRIucHAQDAABFiRhEi4QcCAMAAEWJRIYISYPBAYPFA0iBwZAAAABMOUwkGA+FD/7//0iBRCQIIAEAAEiDfCQYBEjHRCQQAgAAAA+Fkv3//0iB"
+    text .= "xEgFAAAxwFteX11BXEFdQV5BX8NBxwSGAAAAAEUxwEHHRIYEAAAAAOuYi1wkdIu0JJgAAABED7aEJKMAAACLjCScAAAAidj30MHoH4P+Rw+ewoTCD4TL"
+    text .= "/v//i0QkcEE5xQ+Nvv7//0hjxomchMAAAACLnCSkAAAAiZyE4AEAAI1GAYmEJJgAAADpl/7//0SLjJywAAAARYXJD44O/f//g/gBRIlMJCCLnJy0AAAA"
+    text .= "Qb3/////GfaJRCQsTItEJAgx/4PmAkUx5EyJtCS4BQAAQb//////g8YCiXQkGJCF2358QYtwBEiLRCQIQYsog/4DSI2QkAAAAEEPn8YxyesRZg8fRAAA"
+    text .= "g8EBSIPCDDnZdE2LAkSLSgQB6EaNHA5EKdAFFAUAAD0oCgAAd9pBOfsPn8BEhPB0z4tEJBhBOcFBD037RA9N6UUPTfyDwQFIg8IMOdl1vGYPH4QAAAAA"
+    text .= "AItEJCBBg8QBSYPADEE5xA+Fa////4tEJCxMi7QkuAUAAOk4/P//"
     EdgeCode := LoadCode(text)
 }
 ; Where the camera is, in tiles, zoomed all the way out: it circles CamFar tiles around your head.
@@ -563,14 +564,14 @@ Relocate(see, seenX, seenY) {
             text .= v " "
         Log("Hop data " text), HopLog.Length := 0
     }
-    static far := [0, 0], anchor := [0, 0, 0, 0], heading := [0, 0], votes := [0, 0]
+    static far := [0, 0], anchor := [0, 0, 0, 0], heading := [0, 0], votes := [0, 0], sure := [0, 0]     ; sure: when an edge last said we are right
     ok := []
     for e in see
         ok.Push(e.lines >= (A_Index = 4 ? 3 : 5) && e.off <= 1.5)
     spots := [Middle(ok[1], see[1].far, ok[2], see[2].far, "wide", seenX)
         , Middle(ok[3], see[3].far, ok[4], see[4].far, "long", seenY)]
     if (FixCount < 0)
-        FixCount := 0, far := [0, 0], anchor := [OdoX, OdoY, seenX, seenY], votes := [0, 0], heading := [0, 0]
+        FixCount := 0, sure := [0, 0], far := [0, 0], anchor := [OdoX, OdoY, seenX, seenY], votes := [0, 0], heading := [0, 0]
     loop 2 {
         real := spots[A_Index], half := A_Index = 1 ? Here.wide : Here.long
         if (real = "" || Abs(real) > half + 2) {
@@ -578,6 +579,15 @@ Relocate(see, seenX, seenY) {
             continue
         }
         off := real - (A_Index = 1 ? seenX : seenY)
+        both := ok[A_Index*2-1] && ok[A_Index*2] && Abs(see[A_Index*2-1].far + see[A_Index*2].far - 2*half) <= 2
+        if (Abs(off) < 1.2)
+            sure[A_Index] := A_TickCount
+        ; A giant mushroom or its shadow ends the grass too. One end alone may not throw us far off when we just knew better,
+        ; and no flight lands more than 7 beside the middle
+        else if (!both && Abs(off) > 3 && (FieldLocked ? A_TickCount - sure[A_Index] < 8000 : Abs(off) > 7)) {
+            votes[A_Index] := 0, far[A_Index] := 0
+            continue
+        }
         if (Abs(off) > 2.5 && (A_Index = 1 ? ok[1] && see[1].dark || ok[2] && see[2].dark : ok[3] && see[3].dark || ok[4] && see[4].dark)) {
             votes[A_Index] := 0, far[A_Index] := 0
             continue
@@ -598,7 +608,7 @@ Relocate(see, seenX, seenY) {
             big := Abs(off) > 3
             ; The real end of a field shows in nearly every line of sight. A big flower in front of you covers only some.
             whole := i = 1 ? Max(see[1].lines, see[2].lines) >= 9 : see[3].lines >= 8 || see[4].lines >= 6
-            if (votes[i] < (big ? (Abs(off) > 6 && !whole ? 15 : 5) : paired ? 2 : 3))
+            if (votes[i] < (big ? (Abs(off) > 6 && !paired ? 30 : !paired && !whole ? 10 : 5) : paired ? 2 : 3))
                 continue
             if (big && A_TickCount - CamChecked > 1500) {         ; or did the camera get turned? Look at that first
                 CamTime := 0, BigOff := Abs(off)
@@ -660,6 +670,10 @@ Swapped(i, off) {
     global Quarter, CamTime
     static last := [0, 0], at := [0, 0]
     jump := 2 * Abs(Here.long - Here.wide)
+    ; both ends in sight, and together they are as far apart as the other side of the field: only that proves it
+    a := LastSee[i * 2 - 1], b := LastSee[i * 2], other := 2 * (i = 1 ? Here.long : Here.wide)
+    if (a.lines < 5 || b.lines < 3 || Abs(a.far + b.far - other) > 1.5)
+        return false
     if (Abs(off) < Max(6, jump - 4) || jump < 5)
         return false
     again := last[i] * off < 0 && A_TickCount - at[i] < 12000, last[i] := off, at[i] := A_TickCount
@@ -693,7 +707,7 @@ __attribute__((ms_abi,section(".text.b"))) int edges(const unsigned *px,int pitc
   for(int x=0;x<=w;x++)cum[x]=0;
   for(int y=0;y<h;y++){int row=0;cum[(y+1)*S]=0;
     for(int x=0;x<w;x++){unsigned c=px[(y*4+2)*pitch+x*4+2];int R=c>>16&255,G=c>>8&255,B=c&255,m=R>B?R:B;
-      row+=(G>m+18&&(G>112||(G-m)*100>G*42));cum[(y+1)*S+x+1]=cum[y*S+x+1]+row;}}
+      row+=G>m+18?G>112||(G-m)*100>G*42||G<112:G>45&&G<112&&G>m+7&&(G-m)*100>G*14&&G>R+14;cum[(y+1)*S+x+1]=cum[y*S+x+1]+row;}}
   for(int d=0;d<4;d++){
     int cand[72],ray[72],n=0,r=0;
     for(int o=-6000;o<=6000;o+=1000){
@@ -732,7 +746,7 @@ __attribute__((ms_abi,section(".text.b"))) int edges(const unsigned *px,int pitc
       if(e<=1300&&e>=-1300&&c>ps&&E[q][i][1]>=4&&E[q+1][k][1]>=(q?2:4)){ps=c;p0=i;p1=k;}}
     for(int d=q;d<q+2;d++){int pick=ps?(d==q?p0:p1):-1,top=0;
       if(!ps){for(int i=0;i<N[d];i++)if((!size||E[d][i][0]<=size+1500)&&E[d][i][1]>top)top=E[d][i][1];
-        for(int i=0;i<N[d];i++)if((!size||E[d][i][0]<=size+1500)&&E[d][i][1]*10>=top*7&&(pick<0||E[d][i][0]>E[d][pick][0]))pick=i;}
+        for(int i=0;i<N[d];i++)if((!size||E[d][i][0]<=size+1500)&&E[d][i][1]*10>=top*(size?5:7)&&(pick<0||E[d][i][0]>E[d][pick][0]))pick=i;}
       out[d*3]=pick<0?0:E[d][pick][0];out[d*3+1]=pick<0?0:E[d][pick][1];out[d*3+2]=pick<0?0:E[d][pick][2];}
   }
   return 0;}
