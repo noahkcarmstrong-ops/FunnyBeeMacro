@@ -1120,7 +1120,9 @@ PlaceSprinklers(place) {                ; false only if this really isn't a fiel
         spots := tall ? [[-4.1, -a], [-4.1, a], [4.3, 0]] : [[-a, -4.1], [a, -4.1], [0, 4.3]]
     else
         spots := [[-a, -a], [a, -a], [a, a], [-a, a]]
-    for spot in spots {
+    for n, spot in spots {
+        if HasValue(Placed, n)          ; stands there already, a mob only interrupted the rest
+            continue
         if (Hopping || Threats().Length || Foes.Length && Risky(spot[1], spot[2])) {      ; not now, there's a mob. Farm() does it when it's quiet
             SprinklersDue := true
             return true
@@ -1135,7 +1137,7 @@ PlaceSprinklers(place) {                ; false only if this really isn't a fiel
             GoToSpot(spot[1], spot[2], place), Steer(""), Wait(60)
         Send S["SprinklerKey"]
         Wait(A_Index < spots.Length ? 700 : 450)
-        if (RedMessage() && A_Index > 1) {      ; still too close: a bit further away from the middle, once more
+        if (RedMessage() && n > 1) {      ; still too close: a bit further away from the middle, once more
             Log("Sprinkler " A_Index " was too close at x=" Round(PosX, 1) " y=" Round(PosY, 1) ", moving over"), S["Debug"] && Snapshot("too-close")
             GoToSpot(spot[1] * 1.35, spot[2] * 1.35, place), Steer("")
             Wait(700)
@@ -1143,6 +1145,7 @@ PlaceSprinklers(place) {                ; false only if this really isn't a fiel
             Wait(450)
         } else
             Log("Sprinkler " A_Index " at x=" Round(PosX, 1) " y=" Round(PosY, 1))
+        Placed.Push(n)
         Fakes.Push({x: PosX, y: PosY, field: Here, at: A_TickCount})        ; a sprinkler looks a bit like a token
     }
     return !RedMessage() || OnGrass() || FixCount >= 2      ; its edges fit, so it is the field
@@ -1363,7 +1366,7 @@ FieldFromMessages() {
 }
 ; Checks the arrival, puts the sprinklers down, and remembers a way that missed so it isn't used again.
 Arrive(way) {
-    global Here := 0, FixCount := -1, SpeedFix := SpeedFixes[OnBear], PosX, PosY, NameTime, Fleeing := 0, Blooms := []
+    global Here := 0, FixCount := -1, SpeedFix := SpeedFixes[OnBear], PosX, PosY, NameTime, Fleeing := 0, Blooms := [], Placed := []
     ok := SeesField(), walked := false
     loop 3                              ; a flash or a cloud of honey can cover the whole screen for a few seconds
         if !ok
@@ -2014,11 +2017,22 @@ WatchMenu() {
     if !(y := MenuOpen())
         return
     Log("The Roblox menu was open, closing it"), Snapshot("menu-open")
+    global PausedMs, TrackTime, Dirs, StatusTime
+    going := Dirs, keys := Held.Clone(), hold := WantHold, t0 := A_TickCount
     ReleaseAll()
     PointAt(windowWidth // 2 + 268, y), Sleep(350), Click("Down"), Sleep(90), Click("Up"), Sleep(600)
     PointAt(350, offsetY + 100)
     if MenuOpen()
         Send("{" KEYMAP["esc"] " down}"), Sleep(60), Send("{" KEYMAP["esc"] " up}"), Sleep(600)
+    for k in keys {                     ; and on the way it was going
+        if (k = "comma" || k = "period" || k = "space")
+            continue
+        Send "{" KEYMAP[k] " down}"
+        Held[k] := true
+    }
+    if hold
+        HoldMouse()
+    TrackTime := 0, Dirs := going, PausedMs += A_TickCount - t0, StatusTime := A_TickCount
 }
 MenuOpen() {                            ; how far down the Resume button is, 0 when there's no menu
     UpdateWindow()

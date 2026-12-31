@@ -175,15 +175,16 @@ GridLock(scan0, stride, &x, &y) {
     if (Tilt < 35)
         return
     far := []
-    if Hopping                          ; the distance stays the same, but how high are we right now?
+    if Hopping {                        ; the distance stays the same, but how high are we right now? (braces: a for can have its own else)
         for d in [-1.4, -0.7, 0, 0.7, 1.4]
             far.Push([CamFar, Max(0, Lens.hop + d)])
-    else if (weak >= 3 && Mod(weak, 3) = 0)     ; lost it: a wall can push the camera in, so try every distance
+    } else if (weak >= 3 && Mod(weak, 3) = 0) {     ; lost it: a wall can push the camera in, so try every distance
         loop 27
             far.Push([4.4 + A_Index * 0.4, 0])
-    else
+    } else {
         for d in [-0.5, -0.25, 0, 0.25, 0.5]
             far.Push([Min(CAM_MOST, CamFar + d), 0])
+    }
     for i, v in [windowWidth / 2, windowHeight / 2, Lens.f, Lens.c, Lens.s, 0, 1, -7, 0.14, 100, -5, 79, 1024, 5]
         NumPut("double", v, k, (i - 1) * 8)
     for i, v in far
@@ -205,6 +206,8 @@ GridLock(scan0, stride, &x, &y) {
         for i, f in fits
             if (Abs(i - best) > 2 && f > top * 0.6)
                 return weak++
+        if (top < 45)
+            return weak++
     }
     weak := 0, GridAt := A_TickCount, GridFit := top
     if (!Hopping && Lens.hop = 0)
@@ -673,7 +676,7 @@ Relocate(see, seenX, seenY) {
             sure[A_Index] := A_TickCount
         ; A giant mushroom or its shadow ends the grass too. One end alone may not throw us far off when we just knew better,
         ; and no flight lands more than 7 beside the middle
-        else if (!both && Abs(off) > 3 && (FieldLocked ? A_TickCount - sure[A_Index] < 1500 : Abs(off) > 7)) {
+        else if (!both && Abs(off) > 3 && FixCount >= 6 && (FieldLocked ? A_TickCount - sure[A_Index] < 1500 : Abs(off) > 7)) {
             votes[A_Index] := 0, far[A_Index] := 0
             continue
         }
@@ -704,9 +707,9 @@ Relocate(see, seenX, seenY) {
             big := Abs(off) > 3
             ; The real end of a field shows in nearly every line of sight. A big flower in front of you covers only some.
             whole := i = 1 ? Max(see[1].lines, see[2].lines) >= 9 : see[3].lines >= 8 || see[4].lines >= 6
-            if (votes[i] < (big ? (Abs(off) > 6 && !paired ? (whole ? 12 : 30) : !paired && !whole ? 10 : 5) : paired ? 2 : 3))
+            if (votes[i] < (FixCount < 6 && (paired || clear) ? 3 : big ? (Abs(off) > 6 && !paired ? (whole ? 12 : 30) : !paired && !whole ? 10 : 5) : paired ? 2 : 3))
                 continue
-            if (big && A_TickCount - CamChecked > 1500) {         ; or did the camera get turned? Look at that first
+            if (big && FixCount >= 6 && A_TickCount - CamChecked > 1500) {         ; or did the camera get turned? Look at that first
                 CamTime := 0, BigOff := Abs(off)
                 continue
             }

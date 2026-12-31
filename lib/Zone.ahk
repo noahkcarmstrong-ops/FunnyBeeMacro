@@ -419,14 +419,14 @@ CheckCam(place) {
     global CamTime, Cam, RouteCam, PosX, PosY, FixCount, NoWayHome, Tracks, Target, Bump
     if (A_TickCount - CamTime < 2500)
         return
-    global OddView, BigOff
+    global OddView, BigOff, CamChecked
     if Quarter
         return (CamTime := A_TickCount, Orient(place))
     if OddView
         return (OddView := false, CamTime := A_TickCount, RightWay(place, false, true))
     ; the flowers line up with us, so the camera can only be straight or turned by exactly a quarter
     if (A_TickCount - GridAt < 400 && GridFit > 45 && (BigOff <= 6 || place.HasProp("blind")))
-        return (CamTime := A_TickCount, BigOff := 0)
+        return (CamTime := CamChecked := A_TickCount, BigOff := 0)
     asked := !CamTime, CamTime := A_TickCount, was := 999
     global CamChecked := A_TickCount
     loop 2 {                            ; two looks that say the same, so a bubble or a bee can't fool it

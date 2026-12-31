@@ -10,7 +10,7 @@ global Hopping := 0, HopEnd := 0
 global DEADLY := ["Vicious Bee", "Windy Bee", "King Beetle", "Tunnel Bear", "Commando Chick", "Cave Monster"]
 global NORMAL := ["Ladybug", "Rhino Beetle", "Mantis", "Spider", "Scorpion", "Werewolf", "Aphid", "Fire Ant"]
 global BIG := ["Mondo Chick", "Coconut Crab", "Stump Snail"]        ; it farms around these
-global Fleeing := 0, Blooms := []
+global Fleeing := 0, Blooms := [], Placed := []      ; Placed: sprinklers standing since we got here
 ; Who is that? Reads the name once for every new mob, and only when standing still or braked: reading takes a moment.
 NameFoes() {
     static broken := 0
