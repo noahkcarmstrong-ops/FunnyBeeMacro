@@ -1,6 +1,6 @@
 ; Sharing the mouse. You can use your second monitor while it farms: the macro holds the mouse button only
 ; while the pointer is over Roblox. Move it away and it's yours, the macro keeps walking with the keyboard.
-; Leave it alone for a few seconds and it gets fetched back to collect again.
+; Leave it alone for 20 seconds and it gets fetched back to collect again.
 global WantHold := false, Holding := false, MouseSpot := 0, MouseMoved := 0
 
 CursorSpot() {
@@ -40,7 +40,7 @@ MouseTick(now := false) {
     if GetKeyState("LButton") || GetKeyState("RButton")
         return
     if !OverGame() {
-        if (last - MouseMoved < 3000)
+        if (last - MouseMoved < 20000)      ; you may be scrolling or looking for something over there
             return
         PointAt(350, offsetY + 100)
         Sleep 20
