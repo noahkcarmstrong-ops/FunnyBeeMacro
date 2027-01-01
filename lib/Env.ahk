@@ -86,7 +86,9 @@ EnvWatch(scan0, stride, &x, &y) {
     if (Hopping || Tilt < 35 || Env.turn || !EnvReady())
         return
     if !Env.job {
-        if (A_TickCount > Env.next)
+        ; only while the flowers hold us in place. After a push we're off for a moment, and the flowers fix that themselves. This is about
+        ; the flowers themselves being in the wrong spot
+        if (A_TickCount > Env.next && A_TickCount - Flower.at < 40 && Garden().tiles >= 150)
             Env.job := EnvLook(scan0, stride, x, y)
         return
     }
