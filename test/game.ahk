@@ -164,7 +164,7 @@ Frame() {
     loop Round(L9 * 2) {
         fy := -L9 + A_Index - 0.5, i9 := A_Index
         loop Round(W9 * 2) {
-            if (cut9 && Abs(-W9 + A_Index - 0.5) + Abs(fy) > W9 * 2 - cut9)
+            if (cut9.Length > 1 && ((-W9 + A_Index - 0.5) / W9) ** 2 + (fy / L9) ** 2 > 1.1)
                 continue
             if (!(z := Pt(-W9 + A_Index - 0.5, fy, &qx, &qy)) || qx < -30 || qx > W + 30 || qy < -20 || qy > H + 20)
                 continue
