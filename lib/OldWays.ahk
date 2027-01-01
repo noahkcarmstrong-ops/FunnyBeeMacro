@@ -48,7 +48,7 @@ global BLUEWAYS := Map(
     "Mushroom", ["turn -4", "w 6.1", "wd 6.5", "w 46", "hive 3"],
     "Blue Flower", ["turn 2", "d 17.5", "wd 30", "d 12", "wd 25", "w 24", "hive 3"],
     "Clover", ["turn 0", "d 32.2", "w 6.6", "wd 38.1", "hive 5"],
-    "Strawberry", ["turn -2", "wa 9.2", "a 14.9", "w 62.4", "wd 8.6", "w 12", "hive 3"],
+    "Strawberry", ["turn -2", "wa 9.2", "a 14.9", "w 62.4", "wd 17", "w 20", "hive 2"],
     "Spider", ["turn -4", "wd 25", "w 26.2", "w 44", "hive 3"],
     "Bamboo", ["turn 2", "d 15.5", "wd 26.1", "w 19.9", "wd 46.5", "w 20", "hive 2"],
     "Mountain Top", ["turn 0", "a 2.5", "w 24.8", "wd 29.8", "w 26.8", "wd 48.4", "w 20", "hive 2"],
@@ -86,12 +86,16 @@ HiveFrom(at) {
     skip := known ? Max(0, far - 7) : 0
     if skip
         Move(way, skip)
-    if SeekPad(way, far - skip + 6, 0.5)
+    if SeekPad(way, far - skip + 14, 0.5)
         return true
-    if SeekPad(back, known ? 20 : 55, 1.5)
+    ; Nothing. Maybe it stood behind the sign in front of the hives, or in a gap. So up to the wall again from here, and back over the whole stretch
+    if !UpToWall()
+        return false
+    Move("s", 4.2), Steer("")
+    if SeekPad(back, known ? 32 : 55, 0.5)
         return true
-    Move("w", 2), Steer("")             ; some hives are thicker, so a bit closer to the wall
-    if SeekPad(way, 26, 1.5)
+    Move("w", 2), Steer("")             ; some hives are thicker, so a bit closer to the wall, and slowly
+    if SeekPad(way, known ? 34 : 55, 1.5)
         return true
     Log("Landed by the hives, but no button"), Snapshot("no-pad")
     return false                        ; no walking around: GoHome knows what to do when it's lost
