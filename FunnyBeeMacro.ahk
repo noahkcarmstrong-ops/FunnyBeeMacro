@@ -61,7 +61,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\OldWays.ahk
 #Include lib\Scene.ahk
 
-global VERSION := "0.47.115"
+global VERSION := "0.47.116"
 global NEWS := "New menu with tabs: click your zone, see all your quests with progress bars, and settings for your account. Quests: it works on one at a time, pins only that one, and the box on the side says what it does now, what's next and which mob it waits for."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Most optimal", "Figure 8", "Sweep", "Snake", "X snake", "Corner snake", "Squares", "Diamonds", "Lines"]
@@ -1265,6 +1265,12 @@ RunToWall() {
         HiveTiles := moving
         IniWrite game, INI, "Hive", "game"
         IniWrite Round(moving, 1), INI, "Hive", "tiles"
+    }
+    static seen := 0                    ; no number? The ramp tells it, when two runs agree
+    if (!slot && OwnsHive() && moving > 3) {
+        if (SlotAt(moving - 5.5) = seen)
+            NoteHive(seen), Log("Your hive is number " seen ", the ramp says so twice")
+        seen := SlotAt(moving - 5.5)
     }
     ; A number we have comes from standing at your hive. A bump on the way to the ramp never changes that: it once forgot hive 6 that way and searched on the wrong side
     Log("The ramp is " Round(moving, 1) " tiles away" (HiveTiles ? "" : ", not sure though" (guess ? ", it should be " Round(guess, 1) : "")))
