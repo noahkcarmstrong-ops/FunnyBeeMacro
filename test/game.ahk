@@ -147,8 +147,11 @@ Frame() {
     Shape(B["w2"], [[W9 + 7, -L9 - 9, 0], [W9 + 7, L9 + 2, 0], [W9 + 7, L9 + 2, 5], [W9 + 7, -L9 - 9, 5]])
     Shape(B["w3"], [[-W9 - 9, -L9 - 7, 0], [W9 + 2, -L9 - 7, 0], [W9 + 2, -L9 - 7, 4], [-W9 - 9, -L9 - 7, 4]])
     Shape(B["w4"], [[-W9 - 7, -L9 + 4, 0], [-W9 - 7, L9 + 9, 0], [-W9 - 7, L9 + 9, 6], [-W9 - 7, -L9 + 4, 6]])
-    cut9 := pl.HasProp("round") ? W9 * 0.415 : 0
-    Shape(B["grass"], [[-W9 + cut9, -L9, 0], [W9 - cut9, -L9, 0], [W9, -L9 + cut9, 0], [W9, L9 - cut9, 0], [W9 - cut9, L9, 0], [-W9 + cut9, L9, 0], [-W9, L9 - cut9, 0], [-W9, -L9 + cut9, 0]])
+    cut9 := pl.HasProp("round") ? [[8, 0], [4, 2], [2, 4], [0, 8]] : [[0, 0]], ring := []
+    for s9 in [[-1, -1, 0], [1, -1, 1], [1, 1, 0], [-1, 1, 1]]
+        loop cut9.Length
+            c9 := cut9[s9[3] ? A_Index : cut9.Length + 1 - A_Index], ring.Push([s9[1] * (W9 - c9[1]), s9[2] * (L9 - c9[2]), 0])
+    Shape(B["grass"], ring)
     if pl.HasProp("shade")
         Shape(B["blk"], [[-W9, L9 - pl.shade, 0], [W9, L9 - pl.shade, 0], [W9, L9, 0], [-W9, L9, 0]])
     sq := Sin(a)

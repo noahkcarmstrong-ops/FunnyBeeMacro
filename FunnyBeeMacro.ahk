@@ -1020,6 +1020,7 @@ RecoverField(place) {
             Wait(200)
         }
         Here := 0, FieldLocked := false
+        SetWorld(want, PosX, PosY)
         global RecoverIn := want        ; we never left this field, so don't go guessing which one it is
         try {
             found := FindMyself()
@@ -2171,6 +2172,11 @@ FindMyself() {
             name := FindZone(&guessed)
             far := WORLD.Has(name) && WorldKnown ? Round(Sqrt((WORLD[name][1] - WX) ** 2 + (WORLD[name][2] - WZ) ** 2)) : 0
             Log("By its looks this is " name ", " far " tiles from where I thought I was")
+            if (far > 45 && (near := NearField()) != "" && near != name) {      ; we can't have walked that far. The map knows better than the looks
+                Log("That's too far away. On the map I'm at " near)
+                NowIn(near)
+                return true
+            }
             return !NoWayHome
         } catch StopRun as e {
             if !Running

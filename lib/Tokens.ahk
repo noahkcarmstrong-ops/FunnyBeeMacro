@@ -846,8 +846,8 @@ HalfSize(side) {
     if !Here.HasProp("round")
         return Here.%side%
     off := side = "wide" ? PosY : PosX
-    cut := Here.%side% * 0.415         ; eight corners
-    return Abs(off) <= Here.%side% - cut ? Here.%side% : Max(4, 2 * Here.%side% - cut - Abs(off))
+    far := Abs(off) / (side = "wide" ? Here.long : Here.wide)
+    return Min(Here.%side%, Max(4, Here.%side% * Sqrt(Max(0, 1.13 - far * far))))
 }
 ; Once the map of the field is complete, only the map says where it ends. A giant rose in front of the camera is no edge
 EdgeAhead(keys) => MapSure() ? MapEdge(keys) : Grass.Has(keys) && Grass[keys] < 0.10

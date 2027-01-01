@@ -39,6 +39,23 @@ ChamPosition(&cx, &cy) {
     cy += step * (!!InStr(Dirs,"w") - !!InStr(Dirs,"s"))
 }
 
+; The size and shape of a zone come from the map, so the only thing that can make the outline jump is a new reading of where we stand.
+; We can't jump ourselves, so it follows our own steps exactly and takes in every correction little by little.
+SteadySpot(cx, cy, &sx, &sy) {
+    static field := 0, x := 0, y := 0, last := 0, off := 0
+    now := NowMs(), dt := now - last, last := now
+    if (field != Here || dt > 700)
+        return (field := Here, sx := x := cx, sy := y := cy, off := 0)
+    if (Dirs != "" && !Bump) {
+        step := LastSpeed * SpeedFix / 4 * dt / 1000 * (StrLen(Dirs) = 2 ? 0.70711 : 1)
+        x += step * (!!InStr(Dirs, "d") - !!InStr(Dirs, "a")), y += step * (!!InStr(Dirs, "w") - !!InStr(Dirs, "s"))
+    }
+    ex := cx - x, ey := cy - y, far := Sqrt(ex * ex + ey * ey)
+    off := far > 2.5 ? off + dt : 0                 ; really somewhere else, like after a push? Then hurry, but only when it stays that way
+    k := 1 - Exp(-dt / (off > 350 ? 60 : far > 2.5 ? 600 : 130))
+    x += ex * k, y += ey * k, sx := x, sy := y
+}
+
 DrawChams(spots, tween := false) {
     global ChamLayer
     SetTimer ChamTween, 0
@@ -69,13 +86,20 @@ DrawChams(spots, tween := false) {
         Lens.up += HopHeight(NowMs() - ScreenLag) - wasHop          ; a hop lifts the camera, so the marks have to follow it
         Gdip_GraphicsClear(gfx, 0)
         if Here {
-            left := -Here.wide - cx, right := Here.wide - cx, front := Here.long - cy, back := -Here.long - cy      ; exactly where the flowers end
+            SteadySpot(cx, cy, &sx, &sy)
+            left := -Here.wide - sx, right := Here.wide - sx, front := Here.long - sy, back := -Here.long - sy      ; exactly where the flowers end
             ; what lies behind the camera can't be drawn, that used to throw the outline all over the place. Stop at the bottom of the screen
             back0 := back, back := Max(back, (Lens.up / (Lens.s + 0.72 * Lens.c) - Lens.up * Lens.s) / Lens.c - Lens.back)
-            if Here.HasProp("round") {          ; eight corners then
-                cut := Here.wide * 0.415, corners := []
-                for p in [[left + cut, front], [right - cut, front], [right, front - cut], [right, back0 + cut], [right - cut, back0], [left + cut, back0], [left, back0 + cut], [left, front - cut]]
-                    corners.Push(ToScreen(p[1], Max(back, p[2])))
+            if Here.HasProp("round") {          ; its corners are cut off
+                corners := []               ; the Stump, tile by tile
+                for p in [[8, 0], [4, 2], [2, 4], [0, 8]]
+                    corners.InsertAt(1, ToScreen(left + p[1], Max(back, front - p[2])))
+                for p in [[8, 0], [4, 2], [2, 4], [0, 8]]
+                    corners.Push(ToScreen(right - p[1], Max(back, front - p[2])))
+                for p in [[0, 8], [2, 4], [4, 2], [8, 0]]
+                    corners.Push(ToScreen(right - p[1], Max(back, back0 + p[2])))
+                for p in [[8, 0], [4, 2], [2, 4], [0, 8]]
+                    corners.Push(ToScreen(left + p[1], Max(back, back0 + p[2])))
             } else
                 corners := [ToScreen(left,front),ToScreen(right,front),ToScreen(right,back),ToScreen(left,back)]
             ChamField(gfx, corners, Stat.field)

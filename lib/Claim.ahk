@@ -3,7 +3,7 @@
 ; means there's no hive. One can be lag, so it takes two in a row, and then the wall of hives has to be
 ; in sight too. From the spawn it walks to hive 1 (next to the ramp) and along all six until the game says
 ; "Claim Hive". It only ever presses E on those words. Route, distances and images from Natro Macro (GPL v3).
-global HIVE_GAP := 9.2                  ; tiles from one hive to the next
+global HIVE_GAP := 9.15                 ; tiles from one hive to the next
 global HiveMisses := 0                  ; respawns in a row without a hive prompt
 bitmaps["claimhive"] := Gdip_BitmapFromBase64("iVBORw0KGgoAAAANSUhEUgAAADMAAAAUCAMAAAFg0cUAAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAGUExURff/+QAAAJz6Ds8AAAACdFJOU/8A5bcwSgAAAAlwSFlzAAAOwgAADsIBFShKgAAAAGNJREFUKFPtj9sKgDAMQ+3//7TNZbYbok8KgoexLEk32BaBlVDzZA2QTmqBujlzMnnEcwN35tbZVspQ2EqIsseq3iAEw0jJRcPto82UzRMd/r1wShZbaPTAKVls0Yr/zlt3InZhnwMqg6pSYgAAAABJRU5ErkJggg==")
 

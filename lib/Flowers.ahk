@@ -28,7 +28,7 @@ MapSure() {
 MapEdge(keys) {
     x := PosX + (InStr(keys, "d") ? 1.5 : InStr(keys, "a") ? -1.5 : 0), y := PosY + (InStr(keys, "w") ? 1.5 : InStr(keys, "s") ? -1.5 : 0)
     return Abs(x) > Here.wide && Abs(x) > Abs(PosX) || Abs(y) > Here.long && Abs(y) > Abs(PosY)
-        || Here.HasProp("round") && Abs(x) + Abs(y) > Here.wide * 1.585 && Abs(x) + Abs(y) > Abs(PosX) + Abs(PosY)
+        || Here.HasProp("round") && (x / Here.wide) ** 2 + (y / Here.long) ** 2 > 1.12 && (x / Here.wide) ** 2 + (y / Here.long) ** 2 > (PosX / Here.wide) ** 2 + (PosY / Here.long) ** 2
 }
 ; Places where something big blocks the view. It remembers them and stays away
 NearDark(x, y) {
