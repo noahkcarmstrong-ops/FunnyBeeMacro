@@ -296,10 +296,35 @@ CloseFriendNote() {
 }
 
 ; ---------------------------------------------------------------- which hive is yours
-; Remembered until Roblox restarts. If it's wrong, everything still works, just a bit slower.
+; Remembered for this server only. Joining another one keeps the same window, and then the old number sent us to somebody else's hive.
 GameId() {
     hwnd := WinExist(S["Target"])
-    return hwnd ? WinGetPID(hwnd) "-" hwnd : ""
+    return hwnd ? WinGetPID(hwnd) "-" hwnd "-" ServerId() : ""
+}
+; Roblox writes down every server it joins in its own log. We only read the last one's name.
+ServerId() {
+    static id := "", file := "", at := 0, looked := -99999
+    if (A_TickCount - looked < 10000)
+        return id
+    looked := A_TickCount
+    try {
+        newest := "", when := ""
+        loop files EnvGet("LOCALAPPDATA") "\Roblox\logs\*Player*.log"
+            if (A_LoopFileTimeModified > when)
+                when := A_LoopFileTimeModified, newest := A_LoopFileFullPath
+        if (newest = "")
+            return id
+        if (newest != file)
+            file := newest, at := 0
+        log1 := FileOpen(file, "r", "UTF-8-RAW")
+        if (log1.Length > at) {
+            log1.Pos := Max(0, at - 200), text := log1.Read(), at := log1.Length, pos := 1     ; only what's new, and a bit of overlap
+            while (pos := RegExMatch(text, "Joining game '([\w-]{8,})'", &m, pos))
+                pos += StrLen(m[0]), id := SubStr(m[1], 1, 13)
+        }
+        log1.Close()
+    }
+    return id
 }
 OwnsHive() => GameId() != "" && IniRead(INI, "Hive", "mine", "") = GameId()
 NoteHive(slot := 0) {

@@ -1198,7 +1198,10 @@ Turn(clicks) {
 ; distance is kept until Roblox restarts, because then you may have another hive.
 RunToWall() {
     global TurnGoal := Mod(Heading("d") + RouteCam + 8, 8), HiveTiles
-    game := WinGetPID(S["Target"])
+    static was := ""
+    game := GameId()
+    if (was != game)                    ; another server, another hive
+        was := game, HiveTiles := 0
     if (!HiveTiles && IniRead(INI, "Hive", "game", "") = game)
         HiveTiles := Number(IniRead(INI, "Hive", "tiles", 0))
     n := OwnsHive() ? IniRead(INI, "Hive", "slot", 0) : 0
@@ -1229,6 +1232,8 @@ RunToWall() {
         IniWrite game, INI, "Hive", "game"
         IniWrite Round(moving, 1), INI, "Hive", "tiles"
     }
+    if (guess && Abs(moving - guess) >= 7)      ; then that number may be wrong. Look at every hive on the way home
+        IniWrite(0, INI, "Hive", "slot"), Log("The ramp says you're at another hive than " slot ". I'll look for it")
     Log("The ramp is " Round(moving, 1) " tiles away" (HiveTiles ? "" : ", not sure though" (guess ? ", it should be " Round(guess, 1) : "")))
 }
 ForgetHive() {
@@ -2029,11 +2034,11 @@ FindHive(fromRamp := true, first := "") {            ; fromRamp: the way home en
     if AtHive()
         return true
     ; Coming from the plaza we could stand at any hive. Yours is on the right with a low number, so look there first
-    n := OwnsHive() ? IniRead(INI, "Hive", "slot", 0) : 0, right := !fromRamp && IsInteger(n) && n >= 1 && n <= 3
+    n := HiveSlot(), right := !fromRamp && IsInteger(n) && n >= 1 && n <= 3
     first0 := right || first = "d" ? "d" : "a"
     for way in first0 = "d" ? ["d", "a"] : ["a", "d"] {
         if (A_Index = 2)                ; at the end of the row, behind the last pillar. Back out of that corner and up to the wall again
-            Move("s", 6), Move(way, 7), Move("w", 9), Move("s", 4.2)
+            Move("s", 6), Move(way, 7), UpToWall(), Move("s", 4.2)
         Steer(way), tiles := fromRamp && way = "a" && HOMES.Has(Stat.field) ? SkipHives(HOMES[Stat.field]) : 0
         ; We know which one is yours, so go over that spot slowly. The button needs a moment, and running past it was a miss sometimes
         if (fromRamp && way = "a" && n && EndsAtRamp()) {
@@ -2058,9 +2063,11 @@ FindHive(fromRamp := true, first := "") {            ; fromRamp: the way home en
             Steer("a")
         }
         while (tiles < 62) {
-            if (n && way != first0)         ; second time along the row, so give the button time at every step
-                Move(way, 1.2), Steer(""), Wait(260), tiles += 1.2
-            else
+            if (!n || way != first0) {      ; we don't know which one it is, or missed it the first time: give the button time at every step
+                Move(way, 1.8), Steer(""), Wait(260), tiles += 1.8
+                if (way != first0 && Mod(A_Index, 9) = 0)       ; and stay close to the wall
+                    Move("s", 2), Move("w", 8), Move("s", 4.2), Steer("")
+            } else
                 Walk(0.5), tiles += 0.5
             if ((PromptBlue() < 20 && !MakingHoney()) || !AtHive())
                 continue
@@ -2068,6 +2075,8 @@ FindHive(fromRamp := true, first := "") {            ; fromRamp: the way home en
             loop 6 {                    ; make sure we didn't run past it
                 Wait(300)
                 if AtHive() {
+                    if (fromRamp && way = "a" && EndsAtRamp() && SlotAt(tiles) != n)
+                        NoteHive(SlotAt(tiles)), Log("Your hive is number " SlotAt(tiles))
                     return true
                 }
                 Move(way = "a" ? "d" : "a", 1.2), Steer("")
