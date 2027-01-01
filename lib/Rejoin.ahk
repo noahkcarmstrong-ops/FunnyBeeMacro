@@ -67,7 +67,7 @@ GiveUpBag(why) {
     if (GaveUp.Length > 3)              ; resetting again and again doesn't help either
         return LetBagGo := false
     Snapshot("gave-up-bag"), Log("Gave up a bag at " Round(PollenPct()) "% so the run goes on: " why)
-    Tell("I got lost, so I reset. That bag is gone, but I keep farming.")
+    Tell("I got lost. Resetting now, then I keep farming.")
     try {
         ResetToHive(), Tour.t0 := A_TickCount + 1
         return AtHome := true

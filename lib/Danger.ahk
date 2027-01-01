@@ -179,7 +179,7 @@ LookForMobs(scan0, stride) {
         ; one spike takes 40 of 100 (the wiki), normal mobs here took 7 to 8. Two of those hits and it's over, so don't wait for the second
         if (Health - hp >= 0.28)
             Flee("Something hits really hard", 240000)
-        else if (hp < 0.45)
+        else if (hp < 0.45 || hp < 0.7 && A_TickCount - GridAt > 3000)      ; sooner when we can't see well
             Flee("Health is getting low", 120000)
     }
     Health := hp, Foes := seen

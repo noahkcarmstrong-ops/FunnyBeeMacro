@@ -457,6 +457,7 @@ FlipTilt() => IniWrite(IniRead(INI, "Camera", "down", "lookdown") = "lookdown" ?
 ; The higher view for farming. If no grass shows, the keys work the other way around on this PC.
 LookFromAbove() {
     global Tilt
+    Zoom("zoomout")                     ; keys get lost when the game isn't in front for a moment, and zoomed in it can't see anything
     LookAround(), before := GrassTotal()
     if (Tilt != 50)
         SetTilt(50), Wait(150)
@@ -1504,7 +1505,10 @@ RunSteps(list) {
         if (!FlyDue && part[1] ~= "^(down|jump|wait|fire|glide)$")
             FinishTurn()
         switch part[1] {
-            case "turn": RouteCam := Mod(RouteCam + Integer(n) + 8, 8)
+            case "turn":
+                RouteCam := Mod(RouteCam + Integer(n) + 8, 8)
+                if (list[list.Length] = "s 2.7")        ; the way home: look at the hives the whole way. Turning while running costs ground every time
+                    LookToward(RouteCam)
             case "down": Steer(Dirs n)
             case "up": Steer(RegExReplace(Dirs, "[" n "]"))
             case "go": Walk(Number(n))
@@ -1562,7 +1566,7 @@ RunSteps(list) {
                         return
                     continue
                 }
-                Move(part[1], Number(n), i = 1 && part[1] = "sa" && list[list.Length] != "s 2.7" ? "hop" : true)    ; hop only across the open plaza
+                Move(part[1], Number(n), list[list.Length] = "s 2.7" && !HopAll ? false : i = 1 && part[1] = "sa" && list[list.Length] != "s 2.7" ? "hop" : true)    ; hop only across the open plaza
         }
         if (Tour.list.Length && !FlyDue && Dirs != "")
             Snapshot("step-" StrReplace(Stat.field, " ") "-" Format("{:02}", i) "-" StrReplace(step, " "))
@@ -2481,6 +2485,9 @@ FarmLoop(guessed) {
             Brake(place, 0.6)           ; looking for mobs takes a moment
             if (Dirs = "" || A_TickCount - BoostTime > 8000)
                 Steer(""), UpdateBoosts()
+            static zoomed := 0
+            if (A_TickCount - GridAt > 5000 && A_TickCount - zoomed > 12000)     ; no flowers readable for a while: then the camera may be too close
+                zoomed := A_TickCount, Zoom("zoomout")
             evading := Dodge(place)
             if (!evading || !CamTime)
                 CheckCamera(place)
