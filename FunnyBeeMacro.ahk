@@ -58,6 +58,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\QuestTab.ahk
 #Include lib\ZoneTab.ahk
 #Include lib\World.ahk
+#Include lib\OldWays.ahk
 #Include lib\Scene.ahk
 
 global VERSION := "0.48"
@@ -1455,31 +1456,37 @@ Arrive(way) {
     }
     return ok
 }
-; Finds the nearest patch of grass on screen and walks into it.
+; Right next to a field: walks over into it. Only when it really sees flowers, and only for a few seconds. Otherwise a reset or joining again is
+; quicker than walking around (Noah's rule)
 WalkToGrass() {
-    Status("Landed close by. Walking over")
-    loop 12 {
+    LookAround()
+    if SeesField()
+        return true
+    if !FlowersInSight() {
+        found := false
+        loop 3 {                        ; maybe they're to the side or behind
+            Turn(2), Wait(200)
+            global RouteCam := Cam
+            if (found := FlowersInSight())
+                break
+        }
+        if !found
+            return (Log("No flowers in sight, so no walking around"), false)
+    }
+    Status("Flowers right here. Walking over")
+    t0 := A_TickCount
+    loop 8 {
         LookAround()
         if SeesField()
             return true
-        if !Patch {                     ; nothing green in this direction, so look the other ways too
-            loop 3 {
-                Turn(2), Wait(200)
-                global RouteCam := Cam
-                LookAround()
-                if Patch
-                    break
-            }
-            if !Patch
-                break
-        }
-        keys := TowardKeys(Patch.side, Patch.ahead)
-        Steer(keys)
-        Tap("space", 60)                ; small steps and logs are in the way sometimes
-        Walk(Min(3, Patch.dist + 1))
-        Steer("")
+        if (!Patch || A_TickCount - t0 > 6000 || !FlowersInSight())
+            break
+        Steer(TowardKeys(Patch.side, Patch.ahead))
+        if (A_Index > 2)                ; not there yet: a small step or a log is in the way
+            Tap("space", 60)
+        Walk(Min(4, Patch.dist + 1)), Steer("")
     }
-    return false
+    return SeesField()
 }
 ; The flight times are for the Glider. The Parachute is slower and would land short.
 CanFly(field) {
@@ -1529,7 +1536,7 @@ RunSteps(list) {
     global RouteCam, FlyDue, InAir
     FlyDue := 0
     for i, step in list {
-        part := StrSplit(step, " "), n := part.Length > 1 ? part[2] : 0
+        part := StrSplit(step, " "), n := part.Length > 1 ? part[2] : 0, NoteStep(step)
         if (!FlyDue && part[1] ~= "^(down|jump|wait|fire|glide|fly)$")
             FinishTurn()
         if (InAir && !(part[1] ~= "^(fly|steer)$"))     ; close the glider. Landed already? Then it's only a little hop
@@ -1674,7 +1681,7 @@ UsePortal() {
     Log("Not at the portal"), Snapshot("no-portal")
     return false
 }
-EndsAtRamp() => HOMES.Has(Stat.field) && (home := HOMES[Stat.field])[home.Length] = "s 2.7" && home[home.Length - 1] ~= "^d \d"
+EndsAtRamp() => HOMES.Has(Stat.field) && (home := HomeWay(Stat.field))[home.Length] = "s 2.7" && home[home.Length - 1] ~= "^d \d"
 ; The way home ends up against the wall of hives. A bump on the way can leave you short of it, so go on until nothing moves anymore
 UpToWall() {
     FinishTurn(), was := ViewPoints(), more := 0
@@ -1930,7 +1937,7 @@ StartRun(here1) {
     Running := true, Starting := false
     Stat.start := A_TickCount, Stat.bags := 0, Stat.tokens := 0, Stat.field := here1 ? "Finding your zone" : S["Field"], Stat.pct := PollenPct()
     global ZoneField := "", ZoneSure := true
-    global StatusTime := A_TickCount
+    global StatusTime := A_TickCount, GoodAt := StatusTime
     Resume(), TourStart()
     HideMenu()
     try CloseInventory()
@@ -2116,7 +2123,7 @@ FarmAndSell() {
     return Convert()
 }
 ; Resetting empties your bag, so with pollen in it we walk home instead. Returns true if we got there.
-GoHome() {
+GoHome(tries := 0, t0 := A_TickCount) {
     global ViewKnown, AtHome := false
     if (PollenPct() = 0) {
         global NoWayHome := false
@@ -2129,21 +2136,19 @@ GoHome() {
         return WaitAtHive()
     if (!ViewKnown && ClaimHere())      ; standing at a free hive
         return AtHome := true
-    if (!ViewKnown && S["Night"] = "On" && (A_Args.Length || Rescues.Length) && OnGrass())
-        Log("Pollen in the bag and standing in a field. Working out which one"), FindZone(&guessed)
+    if (!ViewKnown && S["Night"] = "On" && OnGrass())
+        Log("Pollen in the bag and standing in a field. Working out which one"), FindZone(&guessed), ViewKnown := ViewKnown && !guessed
     if (!ViewKnown && !OnGrass() && HomeByWall())
         return AtHome := true
     if !ViewKnown
-        throw StopRun("There's pollen in your bag. Press F2 if you're standing in a zone, or walk to your hive and press Start.")
+        return SafeHome("There's pollen in your bag. Press F2 if you're standing in a zone, or walk to your hive and press Start.")
     if (!Here && Rescues.Length && HomeByWall())
         return AtHome := true
-    if (!Here && !FindMyself()) {
-        Snapshot("lost-with-pollen")
-        throw StopRun("Lost with pollen in your bag. I stopped so you don't lose it. Walk home and sell, then press Start")
-    }
+    if (!Here && !FindMyself())
+        return SafeHome(LOSTBAG)
     Status("Walking home to sell")
-    t0 := A_TickCount
-    while (A_TickCount - t0 < 12000) {  ; every way home starts in the middle, and one try can get cut off by a mob or the edge
+    t1 := A_TickCount
+    while (A_TickCount - t1 < 12000) {  ; every way home starts in the middle, and one try can get cut off by a mob or the edge
         if (GoToSpot(0, 0, Here) && Abs(PosX) < 1 && Abs(PosY) < 1)
             break
         if (A_Index > 3 && Threats().Length)
@@ -2162,33 +2167,45 @@ GoHome() {
     SetWorld(field, PosX, PosY)
     global HopAll := false, InAir := false
     ; the planned flight with the Glider. The Parachute is too slow for those, so with that one, or without, it walks
-    flies := S["GoHome"] != "Walk only" && S["Glider"] = "Glider" && GLIDES.Has(field) && IniRead(INI, "Test", "glide", "1") != "0"
-    try RunSteps(flies ? GLIDES[field] : HOMES[field])
+    flies := !UsesOld(field) && S["GoHome"] != "Walk only" && S["Glider"] = "Glider" && GLIDES.Has(field) && IniRead(INI, "Test", "glide", "1") != "0"
+    try RunSteps(flies ? GLIDES[field] : HomeWay(field))
     finally HopAll := false
     if InAir
         Tap("space", 30), InAir := false
     FinishTurn(), Steer("")
-    static again := 0
-    if RouteMissed {                    ; that way didn't work, but there's another field close by to go home from
-        if (++again <= 3 && FindMyself())
-            return GoHome()
-        again := 0                      ; never go looking for the hives from the middle of nowhere
-        Snapshot("lost-with-pollen")
-        throw StopRun("Lost with pollen in your bag. I stopped so you don't lose it. Walk home and sell, then press Start")
-    }
+    if RouteMissed                      ; that way didn't work, but there's another field close by to go home from
+        return MissedHome(tries, t0, LOSTBAG)
     LookToward(RouteCam)
-    last := HOMES[field][HOMES[field].Length]
+    last := HomeWay(field)[HomeWay(field).Length]
     if (last = "wall" ? HomeByWall(true) : last = "row" ? FindHive(false, "d") : FindHive())
-        return (again := 0, AtHome := ViewKnown := true)
+        return AtHome := ViewKnown := true
     Snapshot("no-hive-walking")
-    if HomeByWall(HOMES[field][HOMES[field].Length] != "wall")
-        return (again := 0, AtHome := true)
-    if (++again <= 3 && FindMyself()) {
-        Log("Not home, but I know where I am again. Once more from " Stat.field)
-        return GoHome()
+    if HomeByWall(last != "wall")
+        return AtHome := true
+    return MissedHome(tries, t0, "Couldn't find the hive on foot. I stopped so you keep your pollen. Walk to your hive and press Start")
+}
+; The way home missed. One more try, only when it's sure which zone this is. After that, or after a minute and a half: join again. That works from
+; anywhere and keeps the bag, and walking around lost never got anybody home
+MissedHome(tries, t0, why) {
+    Log("Missed the way home from " Stat.field), TellSteps(), Snapshot("missed-home")
+    if (tries < 1 && A_TickCount - t0 < 90000 && FindMyself(true)) {
+        Log("I know where I am again: " Stat.field ". Once more from here")
+        return GoHome(tries + 1, t0)
     }
-    again := 0
-    throw StopRun("Couldn't find the hive on foot. I stopped so you keep your pollen. Walk to your hive and press Start")
+    return SafeHome(why)
+}
+; Lost for real
+SafeHome(why) {
+    global AtHome, ViewKnown, RouteMissed := false
+    Snapshot("lost-with-pollen")
+    if (S["Night"] = "Off" || !Running)
+        throw StopRun(why)
+    if (PollenPct() < 25 && GiveUpBag(why))         ; joining again takes about half a minute, and filling this little bit again takes less
+        return ViewKnown := true
+    Log("Lost with " Round(PollenPct()) "% in the bag. Joining again brings it home")
+    if (Rejoin("I got lost") && Running)
+        return AtHome := ViewKnown := true
+    throw StopRun("stopped")
 }
 ; Along the hives, left from the ramp first, until your own hive's prompt shows.
 FindHive(fromRamp := true, first := "") {            ; fromRamp: the way home ended against the ramp, so it knows how far your hive is
@@ -2201,7 +2218,7 @@ FindHive(fromRamp := true, first := "") {            ; fromRamp: the way home en
     for way in first0 = "d" ? ["d", "a"] : ["a", "d"] {
         if (A_Index = 2)                ; at the end of the row, behind the last pillar. Back out of that corner and up to the wall again
             Move("s", 6), Move(way, 7), UpToWall(), Move("s", 4.2)
-        Steer(way), tiles := fromRamp && way = "a" && HOMES.Has(Stat.field) ? SkipHives(HOMES[Stat.field]) : 0
+        Steer(way), tiles := fromRamp && way = "a" && HOMES.Has(Stat.field) ? SkipHives(HomeWay(Stat.field)) : 0
         ; We know which one is yours, so go over that spot slowly. The button needs a moment, and running past it was a miss sometimes
         if (fromRamp && way = "a" && n && EndsAtRamp()) {
             ; Some hives are thicker, and then we stand too far from the wall. So back and forth over it, a bit closer every time
@@ -2251,13 +2268,13 @@ FindHive(fromRamp := true, first := "") {            ; fromRamp: the way home en
 }
 ; Off the route, but maybe in some other field: go to the grass, collect a little, and read which
 ; field the game says it is.
-FindMyself() {
+FindMyself(lost := false) {
     Status("Finding out where I am")
     if !WalkToGrass()
         return false
     HoldMouse()
     ; A route went wrong: then this can be any field, so never assume it's the one we came from. Look at the flowers and the size
-    if (RecoverIn = "" && (RouteMissed || A_TickCount - FarmedAt > 12000)) {
+    if (RecoverIn = "" && (lost || RouteMissed || A_TickCount - FarmedAt > 12000)) {
         global RouteMissed := false
         loop 3 {
             Wait(700)
@@ -2268,14 +2285,9 @@ FindMyself() {
         }
         try {
             name := FindZone(&guessed)
-            far := WORLD.Has(name) && WorldKnown ? Round(Sqrt((WORLD[name][1] - WX) ** 2 + (WORLD[name][2] - WZ) ** 2)) : 0
-            Log("By its looks this is " name ", " far " tiles from where I thought I was")
-            if (far > 45 && (near := NearField()) != "" && near != name) {      ; we can't have walked that far. The map knows better than the looks
-                Log("That's too far away. On the map I'm at " near)
-                NowIn(near)
-                return true
-            }
-            return !NoWayHome
+            ; What it sees always wins. Counting steps is what just went wrong, so it never overrules the eyes, and a guess isn't good enough
+            Log("By its looks this is " name (guessed ? ", but that's only a guess" : ""))
+            return !guessed && !NoWayHome
         } catch StopRun as e {
             if !Running
                 throw e
@@ -2547,7 +2559,7 @@ FarmLoop(guessed) {
                     throw OtherZone(said)
                 if (wrongName >= 3) {
                     Snapshot("wrong-field"), Log("The game says this is " said ", not " Stat.field)
-                    if (ZoneField != "" && !Quest.on)
+                    if (ZoneField != "" && !ZoneSure && !Quest.on)       ; only when F2 never knew for sure where you started
                         throw OtherZone(said)
                     NowIn(said)         ; now we know the way home from here
                     Status("This is " said ". Going home from here")
@@ -2597,7 +2609,7 @@ FarmLoop(guessed) {
             }
             was := Stat.pct, Stat.pct := p := PollenPct()
             if (p > was && was >= 0)
-                global FedAt := A_TickCount
+                global FedAt := A_TickCount, GoodAt := FedAt
             RecordField(p)
             if (p > best)
                 best := p, bestTime := A_TickCount, pausedAt := PausedMs
@@ -2657,6 +2669,7 @@ Convert(again := false) {
         if (empty >= 2) {               ; empty, and the prompt is back to normal
             if counts
                 Stat.bags++
+            global GoodAt := A_TickCount
             Log("Converted. Bags: " Stat.bags), NextTurn()
             return true
         }

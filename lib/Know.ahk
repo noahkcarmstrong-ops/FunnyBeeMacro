@@ -1,4 +1,4 @@
-; Knows which zone you're standing in by looking at it: the colors of the flowers, the size of the field, what's
+﻿; Knows which zone you're standing in by looking at it: the colors of the flowers, the size of the field, what's
 ; around it and the game's own "+Honey (from Rose Field)". The field you picked in the menu is never used for this.
 ; Shares of white, red and blue flowers are from the wiki tables at bloxodes.com.
 global FLOWERS := Map("Sunflower", [70, 15, 15], "Dandelion", [85, 5, 10], "Mushroom", [30, 70, 0], "Blue Flower", [30, 0, 70]
@@ -30,6 +30,23 @@ FlowerMix() {
     Gdip_UnlockBits(bmp, &data), Gdip_DisposeImage(bmp)
     return [all / n, blue / Max(1, red + blue), green / n, (red + blue) / n]
 }
+; Real flowers, not just something green: red, blue or white spots with grass on both sides
+FlowersInSight() {
+    UpdateWindow()
+    bmp := Grab(windowX "|" windowY "|" windowWidth "|" windowHeight), seen := n := 0
+    Gdip_LockBits(bmp, 0, 0, windowWidth, windowHeight, &stride, &scan0, &data)
+    y := windowHeight * 20 // 100
+    while (y < windowHeight * 85 // 100) {
+        line := scan0 + y * stride, x := windowWidth * 15 // 100, y += 5
+        while (x < windowWidth * 85 // 100) {
+            c := NumGet(line + x * 4, "uint"), r := c >> 16 & 255, g := c >> 8 & 255, b := c & 255, x += 5, n++
+            if (r > g * 2 && r > b * 2 && r > 70 || b > r * 1.7 && b > g * 1.35 && b > 70 || Min(r, g, b) > 110 && Max(r, g, b) - Min(r, g, b) < 45)
+                seen += Grassy(line, x - 5)
+        }
+    }
+    Gdip_UnlockBits(bmp, &data), Gdip_DisposeImage(bmp)
+    return seen / n >= 0.006
+}
 ; A flower has grass left and right of it. Walls, fire and bombs don't, and they made Blue Flower look like Cactus.
 Grassy(line, x) {
     left := right := false
@@ -42,9 +59,11 @@ Grassy(line, x) {
     return 0
 }
 ; Points for how well a zone fits what we see. 0 is a perfect fit, every point less is a real difference.
-ZoneFits(mix, spans, looks) {
-    list := []
+ZoneFits(mix, spans, looks, mine := true) {
+    list := [], most := mine ? MyBees() : MaxBees()
     for name, f in FLOWERS {
+        if (most && PLACES[name].bees > most)       ; you can't be in a zone you can't get into
+            continue
         points := 0, colored := f[2] + f[3]
         if (mix[3] > 0.05) {
             seen := mix[1] / mix[3]      ; colored flowers against grass: about 0.7 where all of them are
@@ -75,7 +94,7 @@ ZoneFits(mix, spans, looks) {
     return list
 }
 ; Looks around and works out the zone. sure := false when two of them look alike and the game hasn't said the name yet.
-KnowZone(&sure) {
+KnowZone(&sure, mine := true) {
     sure := true
     if ((name := FieldFromMessages()) != "")
         return (Log("The game says this is " name), name)
@@ -97,14 +116,14 @@ KnowZone(&sure) {
     for m in mixes
         loop 4
             mix[A_Index] += m[A_Index] / 4
-    list := ZoneFits(mix, spans, looks), lead := list[1].points - list[2].points
+    list := ZoneFits(mix, spans, looks, mine), lead := list[1].points - list[2].points
     Log(Format("Zone by looks: colored {:.2f}, of that blue {:.2f}, green {:.2f}, size {:.0f} x {:.0f} -> {} {:.1f}, {} {:.1f}, {} {:.1f}"
         , mix[1], mix[2], mix[3], spans[1], spans[2], list[1].name, list[1].points, list[2].name, list[2].points, list[3].name, list[3].points))
     if (lead < 3) {                     ; some have the same colors (Rose and Strawberry), but never the same size
         Status("Measuring this zone")
         if ((name := MeasureZone(spans)) != "")
             return (Log("The game says this is " name), name)
-        list := ZoneFits(mix, spans, looks), lead := list[1].points - list[2].points
+        list := ZoneFits(mix, spans, looks, mine), lead := list[1].points - list[2].points
         Log(Format("Measured {:.1f} x {:.1f} -> {} {:.1f}, {} {:.1f}", spans[1], spans[2], list[1].name, list[1].points, list[2].name, list[2].points))
     }
     sure := lead >= 3
@@ -133,9 +152,10 @@ MakeSure() {
 class OtherZone extends Error {
 }
 MoveInto(name) {
+    ZoneSure0 := ZoneSure               ; F2 was sure? Then that stays the zone to farm, wherever it ended up
     global Tracks := [], Target := 0, Foes := [], Cam := 0, RouteCam := 0, FieldLocked := false, ZoneSure := true, Fakes := []
     ReleaseAll()
-    if (ZoneField != "")
+    if (ZoneField != "" && !ZoneSure0)
         global ZoneField := name
     Tell("This is " name "! Farming here.")
     if !AlignCamera()

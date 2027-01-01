@@ -84,7 +84,7 @@ AlignCamera() {
 ; Which way the camera faces in this field after coming from the hive. 0 = the hives.
 FieldCam(field) {
     sum := 0
-    for step in HOMES[field]
+    for step in HomeWay(field)
         if RegExMatch(step, "^turn (-?\d+)$", &m)
             sum += Integer(m[1])
     return Mod(16 - sum, 8)
@@ -176,7 +176,8 @@ Straight() {
     return y1.sure < 2.8 || Abs(y1.angle) < 8
 }
 ; Works out the zone, the camera and your spot. Returns the zone's name, or throws with what's wrong.
-FindZone(&guessed) {
+; mine: you pressed F2 here, so this is the zone to farm. Otherwise it only wants to know where it is, and that never changes where it farms
+FindZone(&guessed, mine := false) {
     global Here := 0, Cam := 0, RouteCam := 0, Tracks := [], Target := 0, PosX, PosY, FixCount, SpeedFix, ViewKnown, NoWayHome, Foes := [], CamTime
     Status("Looking at this zone")
     Steer("")
@@ -204,8 +205,9 @@ FindZone(&guessed) {
         throw StopRun("I can't read the flowers here. Move to a spot with more flowers and press F2 again.")
     Status("Finding out which zone this is")
     HoldMouse()
-    name := KnowZone(&sure), guessed := !sure
-    global ZoneField := name, ZoneSure := sure
+    name := KnowZone(&sure, mine), guessed := !sure
+    if mine
+        global ZoneField := name, ZoneSure := sure
     if guessed
         Log("Most likely " name ", waiting for the game to say it")
     return SettleZone(name)
@@ -314,7 +316,7 @@ SpanVote(place, a, b) {
 }
 ; The first trip after F2: no hive, no cannon, just this field.
 HereTrip() {
-    name := FindZone(&guessed)
+    name := FindZone(&guessed, true)
     if (S["SprinklerKey"] != "" && S["SprinklerKey"] != "0" && S["Sprinkler"] != "None")
         PlaceSprinklers(Here)
     UpdateBoosts()
@@ -338,9 +340,9 @@ WaitAtHive() {
             throw StopRun("stopped")
         if (WinActive(S["Target"]) && AtHive())
             break
-        if (S["Night"] != "Off" && A_TickCount - t0 > (A_TimeIdlePhysical > 60000 ? 4000 : 60000) && GiveUpBag("don't know the way home from " Stat.field)) {
+        if (S["Night"] != "Off" && A_TickCount - t0 > (A_TimeIdlePhysical > 60000 ? 4000 : 60000) && Running) {
             PausedMs += A_TickCount - t0
-            return true
+            return SafeHome("don't know the way home from " Stat.field)
         }
         if (A_TickCount - t0 > 1200000)
             throw StopRun("I stopped so you keep your pollen. Your bag is still full.")

@@ -1,0 +1,47 @@
+﻿; The ways home from version 0.47. They go the long way but push into walls, and a wall puts you back in the right spot. The ones in
+; Map.ahk are shorter, straight across. Only real trips decide which one a zone uses (Noah's rule: never swap one that works for one that's
+; only calculated). [Test] ways=old or new in settings.ini picks one for a test.
+global OLDHOMES := Map(
+    "Sunflower", ["turn -2", "d 13.5", "w 45", "s 2.25", "wa 25", "w 13.5", "s 1.5", "d 10", "s 2.7"],
+    "Dandelion", ["turn 2", "w 13.5", "d 42", "w 28", "s 1.5", "d 35", "s 2.7"],
+    "Mushroom", ["w 13.5", "a 27", "turn -4", "a 11.5", "w 72", "s 1.5", "d 35", "s 2.7"],
+    "Blue Flower", ["d 18", "a 8", "w 75", "d 10", "s 4", "a 3", "turn 2", "portal", "d 5", "a 2", "sa 5", "a 22", "d 3", "s 8", "a 10", "d 10", "w 5", "s 4"],
+    "Clover", ["w 18", "d 36", "s 4.5", "d 50.5", "w 36", "s 1.5", "d 35", "s 2.7"],
+    "Strawberry", ["turn -2", "s 12", "sa 15", "a 18", "w 15", "a 6", "w 95", "s 1.5", "d 35", "s 2.7"],
+    "Spider", ["w 22.5", "a 27", "turn -4", "w 64", "wd 5.5", "w 36", "s 1.5", "d 35", "s 2.7"],
+    "Bamboo", ["a 15", "w 25", "d 7", "s 5", "d 15", "w 3", "d 17", "a 8", "d 8", "w 64", "d 10", "s 4", "a 3", "turn 2", "portal", "d 5", "a 2", "sa 5", "a 22", "d 3", "s 8", "a 10", "d 10", "w 5", "s 4"],
+    "Pineapple", ["w 18", "d 31.5", "a 4", "s 10", "d 4", "turn -4", "w 60", "s 5.5", "d 10", "jump 50", "d 4", "wait 1100", "portal", "wait 1500", "w 34", "s 1.5", "d 35", "s 2.7"],
+    "Stump", ["d 40.5", "turn 2", "d 22.5", "s 22.5", "d 13", "w 40.5", "s 5.5", "d 10", "jump 50", "d 4", "wait 1100", "portal", "wait 1500", "w 34", "s 1.5", "d 35", "s 2.7"],
+    "Cactus", ["s 8", "sa 10", "s 14.5", "a 28", "w 36", "d 3", "w 4", "a 4", "w 27", "wa 2.75", "w 90", "s 1.5", "d 35", "s 2.7"],
+    "Pumpkin", ["d 9", "turn -4", "s 9", "down s", "down a", "go 14", "jump 200", "go 14", "up s", "up a", "w 36", "wd 4.5", "wa 4.5", "w 27", "wa 3", "w 85.5", "s 1.5", "d 35", "s 2.7"],
+    "Pine Tree", ["w 31", "d 95", "turn -4", "w 20", "wa 3", "w 18", "wd 6", "d 10", "a 2", "down w", "go 6", "jump 200", "go 145", "up w", "s 1.5", "floor", "red d 40,s 6,d 9,w 22", "snow s 4.5,d 40,w 11,d 70", "w 10", "d 70", "w 50", "a 7", "w 14", "a 8", "w 20", "s 1.5", "d 35", "s 2.7"],
+    "Rose", ["w 12", "a 20", "d 8", "turn -2", "a 35", "w 41", "a 9", "w 28", "a 7", "w 14", "a 8", "w 20", "s 1.5", "d 35", "s 2.7"],
+    "Mountain Top", ["s 3", "a 1", "s 3", "a 1", "s 3", "a 1", "s 3", "a 1", "s 3", "a 1", "s 3", "a 1", "s 3", "a 1", "s 3", "a 1", "s 3", "a 1", "s 3", "a 1", "s 3", "a 1", "s 3", "a 1", "s 3", "a 1", "s 3", "a 1", "s 3", "a 1", "wd 36", "w 100", "d 32", "w 37", "s 1.5", "d 35", "s 2.7"],
+    "Coconut", ["d 20.25", "down s", "go 22.5", "jump 50", "go 31.5", "up s", "a 33.75", "w 13.5", "s 1.5", "d 10", "s 2.7"],
+    "Pepper", ["d 42", "turn -4", "w 45", "a 50", "w 49", "turn 2", "w 13.5", "s 1.5", "d 10", "s 2.7"]
+)
+global OLDWAY := ["Pine Tree"]          ; these still use the old one
+UsesOld(field) {
+    want := IniRead(INI, "Test", "ways", "")
+    if (want = "old" || want = "new")
+        return want = "old"
+    for f in OLDWAY
+        if (f = field)
+            return true
+    return false
+}
+HomeWay(field) => UsesOld(field) ? OLDHOMES[field] : HOMES[field]
+; The last steps it took, so after a miss the log shows exactly where it went wrong
+global Steps := []
+NoteStep(step) {
+    Steps.Push(FormatTime(, "HH:mm:ss") " " step " | map " Round(WX) "," Round(WZ) " | speed " Round(LastSpeed, 1) " x" Round(SpeedFixes[OnBear], 2) (OnBear ? " bear" : ""))
+    if (Steps.Length > 40)
+        Steps.RemoveAt(1)
+}
+TellSteps() {
+    global Steps
+    for s in Steps
+        Log("  way: " s)
+    Steps := []
+}
+global LOSTBAG := "Lost with pollen in your bag. I stopped so you don't lose it. Walk home and sell, then press Start"
