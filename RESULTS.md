@@ -14,4 +14,5 @@ Only trips in the real game. A new way starts again at 0. "Lost" counts every ti
 ## Bugs (not about one zone)
 - Movespeed: the game's page keeps the Haste number for a while after Haste is gone, so the base speed was read 30% too high. Fixed in lib/Speed.ahk.
 - After a miss the macro kept the zone it guessed as the zone to farm. Fixed (FindZone, lib/Zone.ahk).
-- Reset safety (Codex, code review only): with LostReset off, ResetToHive still accepts readings below 1%, including unknown (-1) on its second check. Needs confirmed zero before reset. No trip counted.
+- Reset safety (Codex, code review only): with LostReset off, ResetToHive still accepts readings below 1%, including unknown (-1) on its second check. Needs confirmed zero before reset. No trip counted. **Fixed by Claude in 0.47.101**: an unreadable bar never counts as empty anymore.
+- Joining again could end in a public server instead of the private one. Fixed in 0.47.100: it uses your link, or the same server. Without a link it resets when lost.

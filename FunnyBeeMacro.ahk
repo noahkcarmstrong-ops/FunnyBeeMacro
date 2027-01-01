@@ -61,7 +61,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\OldWays.ahk
 #Include lib\Scene.ahk
 
-global VERSION := "0.47.100"
+global VERSION := "0.47.101"
 global NEWS := "New menu with tabs: click your zone, see all your quests with progress bars, and settings for your account. Quests: it works on one at a time, pins only that one, and the box on the side says what it does now, what's next and which mob it waits for."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Most optimal", "Figure 8", "Sweep", "Snake", "X snake", "Corner snake", "Squares", "Diamonds", "Lines"]
@@ -2397,10 +2397,10 @@ ResetToHive() {
     UpdateWindow(), LeaveShop()
     PointAt(350, offsetY + 100)
     loop 3 {
-        if (!LetBagGo && (!FindBar(true) || PollenPct() >= 1))      ; bees can still drop off a last bit
+        if (!LetBagGo && (!FindBar(true) || (left := PollenPct()) < 0 || left >= 1))      ; bees can still drop off a last bit
             throw StopRun("Can't confirm an empty bag. No reset.")
-        Wait(150)
-        if (!LetBagGo && PollenPct() >= 1)
+        Wait(150), left := PollenPct()
+        if (!LetBagGo && (left < 0 || left >= 1))       ; -1: can't read it, and that's not the same as empty
             throw StopRun("Can't confirm an empty bag. No reset.")
         OpenGameMenu()
         Tap("r"), Wait(220)
