@@ -1,7 +1,7 @@
 ; The menu. Everything is drawn by hand so it can move: buttons are little springs, values slide in
 ; from the side you clicked, rows drop in when it opens, and a bee flies loops in the corner.
 global Ui := {rows: [], btns: [], fonts: Map(), brushes: Map(), hover: 0, down: 0, edit: 0, t: 0, shown: 0
-    , h: 0, tab: "", lastTab: "You", bee: {x: 60, y: 22, trail: []}, drops: [], sparks: [], tip: "", hook: 0, w: 360, busy: 0, anim: false, home: 0, icon: 0, mdc: 0, gfx: 0, now: 0, drew: 0, pump: 0, painting: false}
+    , h: 0, tab: "Farm", bee: {x: 60, y: 22, trail: []}, drops: [], sparks: [], tip: "", hook: 0, w: 360, busy: 0, anim: false, home: 0, icon: 0, mdc: 0, gfx: 0, now: 0, drew: 0, pump: 0, painting: false}
 global MENU_ROWS := []
 
 ; ---- small helpers
@@ -95,7 +95,7 @@ BuildMenu() {
         {key: "Goal", label: "Goal", list: GOALS, show: NoQuest},
         {key: "GoalAmount", label: "Goal number", hint: "", show: (*) => NoQuest() && S["Goal"] != GOALS[1]},
         {key: "Extras", label: "New stuff", list: ["Off", "On"], show: (*) => !NoQuest()}]     ; experimental quest helpers
-    for d in OptionRows()               ; everything behind the bee, see Options.ahk
+    for d in OptionRows()               ; everything in the other tabs, see Options.ahk
         MENU_ROWS.Push(d)
     Ui.btns := [], Ui.rows := []
     for i, d in MENU_ROWS {
@@ -116,11 +116,10 @@ BuildMenu() {
     Ui.min := AddBtn("–", 0, 0, () => ToggleMenu())
     Ui.close := AddBtn("×", 0, 0, () => ExitApp(), "", 0xFC4B3C, 0xA92E24)
     Ui.go.tool := Ui.here.tool := true
-    Ui.beeBtn := AddBtn("", 0, 0, ToggleSettings, "bee")       ; the bee itself: click it for all the settings
     Ui.tabBtns := []
     for name in SETTING_TABS
         b := AddBtn(name, 0, 0, OpenTab.Bind(name), "tab"), b.tab := name, Ui.tabBtns.Push(b)
-    Ui.tabs := Spring(0, 300, 26)
+    Ui.tabs := Spring(1, 300, 26), ColorTabs()
     Ui.tools := Spring(NoQuest() ? 1 : 0, 300, 26)
     Ui.h := Spring(TargetHeight(), 300, 26)
     Menu1.OnEvent("Close", (*) => ExitApp())
@@ -139,21 +138,19 @@ AddBtn(text, size, row, act, kind := "", face := 0xFF9D14, lip := 0xB07515, ink 
     return b
 }
 RowGap() => 36
-RowOn(d) => (d.HasProp("tab") ? d.tab : "") = Ui.tab && (!d.HasProp("show") || d.show())
-ToggleSettings() => OpenTab(Ui.tab = "" ? Ui.lastTab : "")
+RowOn(d) => (d.HasProp("tab") ? d.tab : "Farm") = Ui.tab && (!d.HasProp("show") || d.show())
 OpenTab(name) {
     StopEdit()
-    if (name != "")
-        Ui.lastTab := name
-    Ui.tab := name, Ui.tabs.to := name = "" ? 0 : 1
+    Ui.tab := name, ColorTabs(), ShowRows()
+}
+ColorTabs() {
     for b in Ui.tabBtns
-        b.face := b.tab = name ? 0xFF9D14 : 0xF7E98A, b.lip := b.tab = name ? 0xB07515 : 0xC9B43A
-    ShowRows()
+        b.face := b.tab = Ui.tab ? 0xFF9D14 : 0xF7E98A, b.lip := b.tab = Ui.tab ? 0xB07515 : 0xC9B43A
 }
 ShowRows() {
     for r in Ui.rows
         r.open.to := RowOn(r.d) ? 1 : 0
-    Ui.tools.to := Ui.tab = "" && NoQuest() ? 1 : 0
+    Ui.tools.to := Ui.tab = "Farm" && NoQuest() ? 1 : 0
     Ui.h.to := TargetHeight(), Wake()
 }
 TargetHeight() {
@@ -578,7 +575,7 @@ PaintMenu(gfx, all := false) {
 PaintTabs(gfx, open) {
     for b in Ui.tabBtns
         if (open > 0.03)
-            PaintBtn(gfx, b, 15 + (A_Index - 1) * 67, 66 - 14 * (1 - open), 62, 26, 11, 255 * open ** 2)
+            PaintBtn(gfx, b, 14 + (A_Index - 1) * 56, 66 - 14 * (1 - open), 52, 26, 10, 255 * open ** 2)
 }
 PaintBig(gfx, y, alpha, glow) {
     RoundBox(gfx, 0xCFFF6A, 12 - glow * 2, y - 4 - glow * 2, 166 + glow * 4, 50 + glow * 4, 18, 70 * glow * alpha / 255)
@@ -595,7 +592,7 @@ SpeedText() {                           ; "Speed 46 = 29.7 + Haste x4 + Bear"
 }
 PaintFoot(gfx, y, alpha) {
     need := PLACES[S["Field"]].bees
-    Write_(gfx, Ui.tab != "" ? TabHint() : !NoQuest() ? "It picks the best fields for your quests" : S["Field"] (need ? " needs " need " bees" : " is open to everyone") " - click the bee for more", 16, y + 136, 328, 18, 12, 0x6B5E10, alpha)
+    Write_(gfx, Ui.tab != "Farm" ? TabHint() : !NoQuest() ? "It picks the best fields for your quests" : S["Field"] (need ? " needs " need " bees" : " is open to everyone"), 16, y + 136, 328, 18, 12, 0x6B5E10, alpha)
     Write_(gfx, S["BarY"] != "" ? SpeedText() (Running && SpeedWhy != "" ? "" : "   -   version " VERSION) : "Ready   -   version " VERSION, 16, y + 154, 328, 18, 12, 0x8A7A1C, alpha)
     if ((state := Sight.state != "" ? Sight.state : Upd.state) != "")
         Write_(gfx, state, 16, y + 170, 328, 18, 11, InStr(state, "up to") ? 0x8A7A1C : 0xB05A00, alpha)
@@ -621,10 +618,7 @@ Honey(gfx, t) {
     Write_(gfx, "Funny Bee Macro", 54 - 16 * (1 - pop), 3, 216, 46, 21, 0x1F2A30, 255 * pop, 0)
     PaintBtn(gfx, Ui.min, 274, 9, 34, 28, 11, 255), PaintBtn(gfx, Ui.close, 314, 9, 34, 28, 11, 255)
     ; the left corner bee flies loops and looks where it's going
-    b := Ui.beeBtn, b.x := 4, b.y := 4, b.w := 48, b.h := 44, near := b.hot.v
-    if (near > 0.01)
-        Gdip_FillEllipse(gfx, Brush(0xFFFFFF, 130 * near), 4, 5, 46, 42)
-    Bee(gfx, 27 + 7 * Sin(t * 1.5), 27 + 4 * Sin(t * 3), t, 0.85 * Cos(t * 1.5), 8 + 1.6 * near + 1.5 * b.wob.v - 1.5 * b.press.v, Running || near > 0.5)
+    Bee(gfx, 25 + 9 * Sin(t * 1.5), 27 + 5 * Sin(t * 3), t, 0.85 * Cos(t * 1.5), 8, Running)
     Unclip(gfx, keep)
 }
 ; Our own blocky bee: a real little cube that turns the way it flies. turn: 0 faces you, + faces right.
@@ -721,5 +715,5 @@ PaintBtn(gfx, b, x, y, w, h, r, a, arrow := 0) {
         cx := fx + fw / 2 + arrow * (2.5 * hot + 3 * wob), cy := fy + h / 2, z := 5 + hot
         Gdip_FillPolygon(gfx, Brush(b.ink, a), [[cx - arrow * z * 0.7, cy - z], [cx + arrow * z * 0.9, cy], [cx - arrow * z * 0.7, cy + z]])
     } else
-        Write_(gfx, b.text, fx, fy, fw, h, b.kind = "big" ? 19 : b.text = "×" || b.text = "–" ? 20 : b.kind = "tab" ? 13 : 15, b.ink, a)
+        Write_(gfx, b.text, fx, fy, fw, h, b.kind = "big" ? 19 : b.text = "×" || b.text = "–" ? 20 : b.kind = "tab" ? 12 : 15, b.ink, a)
 }

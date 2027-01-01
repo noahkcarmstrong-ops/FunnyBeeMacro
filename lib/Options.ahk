@@ -1,5 +1,5 @@
-; The settings behind the bee: what there is, and what each one does. Every row here changes how it plays, nothing is for show.
-global SETTING_TABS := ["You", "Zones", "Tokens", "Safety", "Screen"]
+; The settings in the tabs: what there is, and what each one does. Every row here changes how it plays, nothing is for show.
+global SETTING_TABS := ["Farm", "You", "Zones", "Tokens", "Safety", "Screen"]
 global OPTION_DEFAULTS := Map("Bees", "", "SpeedMode", "Auto", "Field2", "None", "Field3", "None", "SwitchMinutes", 20, "SellAt", 95, "GoHome", "Fastest"
     , "Tokens", "All", "Reach", "Whole zone", "Favorite", "None", "Mobs", "Dodge", "LeaveAt", 45, "Deadly", "Leave", "LostReset", "On"
     , "ChamZone", "On", "ChamTokens", "On", "ChamMobs", "On")
