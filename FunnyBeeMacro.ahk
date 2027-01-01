@@ -2309,7 +2309,7 @@ FarmLoop(guessed) {
     global ZoneSure
     global Here, FixCount
     Status("Farming")
-    place := PLACES[Stat.field], pattern := Quest.on ? PATTERNS[1] : S["Pattern"], steps := PatternSteps(pattern, place)
+    place := PLACES[Stat.field], pattern := Quest.on || Tour.list.Length ? PATTERNS[1] : S["Pattern"], steps := PatternSteps(pattern, place)
     best := start := PollenPct(), bestTime := A_TickCount, pausedAt := PausedMs
     full := 0, wrongName := 0, candidate := "", recoveries := []
     global NameTime := A_TickCount
