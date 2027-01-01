@@ -189,6 +189,8 @@ SortTask(t, text) {
     farm := (where*) => (t.kind := "pollen", t.fields := where, true)
     if RegExMatch(text, "i)stacks? of")     ; they come by themselves while farming
         return farm()
+    if RegExMatch(text, "i)bees? to level")
+        return mine("feed your bees for this")
     if RegExMatch(text, "i)anomal|lobs?\b|beams")
         return mine("do this yourself")
     if RegExMatch(text, "i)retro|hive combo|\bround \d|robo.{0,6}challenge")

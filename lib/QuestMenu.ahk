@@ -155,6 +155,7 @@ FixTypos(text) {
 }
 ; Everything that can be fixed in a task, in one go
 CleanWords(text) {
+    text := RegExReplace(text, "i)^(\w+) [Il|!](?= [A-Z])", "$1 1")          ; "Obtain I Red Drive"
     text := RegExReplace(RegExReplace(text, "(?<=\s)[|](?=\s)", "1"), "\bI[O0]\b", "10")
     text := FixTypos(FixWords(RegExReplace(text, "\b[oO]{3}\b", "000")))
     while (new := RegExReplace(text, "(\d)[ .,](\d{3})(?=\D|$)", "$1$2")) != text     ; 20.000 000 -> 20000000
