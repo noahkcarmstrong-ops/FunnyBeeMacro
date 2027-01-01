@@ -310,8 +310,8 @@ ServerId() {
     try {
         newest := "", when := ""
         loop files EnvGet("LOCALAPPDATA") "\Roblox\logs\*Player*.log"
-            if (A_LoopFileTimeModified > when)
-                when := A_LoopFileTimeModified, newest := A_LoopFileFullPath
+            if (!InStr(A_LoopFileName, "CrashHandler") && RegExMatch(A_LoopFileName, "_(\d{8}T\d{6})Z_", &m) && StrCompare(m[1], when) > 0)     ; Windows is late with the time a file was changed, the name isn't
+                when := m[1], newest := A_LoopFileFullPath
         if (newest = "")
             return id
         if (newest != file)
