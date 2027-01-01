@@ -1,4 +1,4 @@
-; Your real movespeed, read from the game's own System page (the cog). Boots, amulets, Hasty Bee:
+﻿; Your real movespeed, read from the game's own System page (the cog). Boots, amulets, Hasty Bee:
 ; whatever you wear is already in that number. The rest is math, redone many times a second from the icons at
 ; the top: +10% for each Haste, +4 for bear form, +24 for Gummy, x2 for Haste+, x1.2 for Oil, x1.25 for Smoothie.
 ; The field edges measure how far you really got. Only when that doesn't fit the math any more it reads the page again.
@@ -186,6 +186,36 @@ ClosePage() {
         MenuTab(252, A_Index = 3 ? 0 : TabOff, 500)
     }
     Log("The System page doesn't close"), Snapshot("page-stays-open")
+}
+; Is a page of the game's own menu open over the left of the field? All of them have the same blue-gray along their edges. Costs next to nothing
+PageThere() {
+    UpdateWindow(), hits := 0
+    bmp := Grab(windowX "|" windowY + offsetY + 225 "|300|640")
+    loop 13
+        for x in [6, 290]
+            v := Rgb(Gdip_GetPixel(bmp, x, A_Index * 48) & 0xFFFFFF), hits += Abs(v[1] - 203) < 9 && Abs(v[2] - 219) < 9 && Abs(v[3] - 242) < 9
+    Gdip_DisposeImage(bmp)
+    return hits >= 12
+}
+; The System page once stayed open for a whole trip: it hid the flowers, blocked the clicks, and then the way home went wrong too.
+; So whatever we think we closed, now and then it looks
+WatchPage(now := false) {
+    static last := 0
+    if (!now && A_TickCount - last < 2500)
+        return
+    last := A_TickCount
+    if (!PageThere() || (Wait(200), !PageThere()))
+        return
+    hold := WantHold, Steer(""), LetGo()
+    loop 3 {
+        if !PageThere()
+            break
+        Mistake("a page of the game was open"), Log("The System page is open, closing it"), MenuTab(252, A_Index = 2 ? 0 : TabOff, 500)
+    }
+    global PageOpen := false
+    Zoom("zoomout")                     ; the wheel can have zoomed in meanwhile
+    if hold
+        HoldMouse()
 }
 SystemPage() {
     UpdateWindow()

@@ -61,7 +61,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\OldWays.ahk
 #Include lib\Scene.ahk
 
-global VERSION := "0.47.119"
+global VERSION := "0.47.120"
 global NEWS := "New menu with tabs: click your zone, see all your quests with progress bars, and settings for your account. Quests: it works on one at a time, pins only that one, and the box on the side says what it does now, what's next and which mob it waits for."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Most optimal", "Figure 8", "Sweep", "Snake", "X snake", "Corner snake", "Squares", "Diamonds", "Lines"]
@@ -1423,7 +1423,7 @@ FieldFromMessages() {
 ; Checks the arrival, puts the sprinklers down, and remembers a way that missed so it isn't used again.
 Arrive(way) {
     global Here := 0, FixCount := -1, SpeedFix := SpeedFixes[OnBear], PosX, PosY, NameTime, Fleeing := 0, Blooms := [], Placed := []
-    ok := SeesField(), walked := false
+    WatchPage(true), ok := SeesField(), walked := false
     loop 3                              ; a flash or a cloud of honey can cover the whole screen for a few seconds
         if !ok
             Wait(600), ok := SeesField()
@@ -2182,7 +2182,7 @@ GoHome(tries := 0, t0 := A_TickCount) {
         return AtHome := true
     if (!Here && !FindMyself())
         return SafeHome(LOSTBAG)
-    Status("Walking home to sell")
+    Status("Walking home to sell"), WatchPage(true)
     t1 := A_TickCount
     while (A_TickCount - t1 < 12000) {  ; every way home starts in the middle, and one try can get cut off by a mob or the edge
         if (GoToSpot(0, 0, Here) && Abs(PosX) < 1 && Abs(PosY) < 1)
@@ -2650,6 +2650,7 @@ FarmLoop(guessed) {
                 return true
             }
             Brake(place, 0.6)           ; looking for mobs takes a moment
+            WatchPage()
             if (Dirs = "" || A_TickCount - BoostTime > 8000)
                 Steer(""), UpdateBoosts()
             static zoomed := 0
