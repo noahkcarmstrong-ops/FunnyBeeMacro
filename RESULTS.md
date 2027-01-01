@@ -11,7 +11,13 @@ Only trips in the real game. A new way starts again at 0. "Lost" counts every ti
 | Pineapple | yellow cannon | 0 | 0 | | Noah |
 | Stump | yellow cannon | 0 | 0 | | Noah |
 
+## Pepper trips (Codex, Jan 1)
+- 15:42:44 v0.47.102 BAD outbound, 56 s. Passed the coconut tree and finished below Pepper. No return attempted.
+
+- 15:44:44 v0.47.102.1 BAD outbound, stopped in ticket shop before the earlier diagonal could be tested. No return attempted.
+
 ## Bugs (not about one zone)
+- Codex 15:44 Pepper departure: two missing hive prompts, then Hive wall by direction chose 3. facing-fields.jpg shows an angled view, ramp.jpg still at the hive, step 07 in the ticket shop. No purchase. Needs a ramp check before leaving.
 - Movespeed: the game's page keeps the Haste number for a while after Haste is gone, so the base speed was read 30% too high. Fixed in lib/Speed.ahk.
 - After a miss the macro kept the zone it guessed as the zone to farm. Fixed (FindZone, lib/Zone.ahk).
 - Reset safety (Codex, code review only): with LostReset off, ResetToHive still accepts readings below 1%, including unknown (-1) on its second check. Needs confirmed zero before reset. No trip counted. **Fixed by Claude in 0.47.101**: an unreadable bar never counts as empty anymore.
