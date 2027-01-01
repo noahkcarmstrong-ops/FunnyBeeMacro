@@ -101,6 +101,8 @@ EnvWatch(scan0, stride, &x, &y) {
     while (Env.votes.Length > 12 || A_TickCount - Env.votes[1].at > 30000)
         Env.votes.RemoveAt(1)
     me := Env.votes[Env.votes.Length], same := [], other := 0
+    if (me.dir && TwoFaced())
+        return Env.votes.Pop()
     for v in Env.votes
         if (v.dir = me.dir && Abs(v.x - me.x) < 1.3 && Abs(v.y - me.y) < 1.3)
             same.Push(v)
@@ -152,6 +154,13 @@ EnvNow() {
     return 0
 }
 ; Make it right: camera and spot. True when the map could tell
+; In some zones both ends look alike to the map. Found out once, then it's never asked for the direction there again, only for the spot
+TwoFaced() {
+    static field := "", is := false, at := 0
+    if (field != Stat.field || A_TickCount - at > 20000)
+        field := Stat.field, at := A_TickCount, is := IniRead(INI, "TwoFaced", field, "") != ""
+    return is
+}
 EnvPlace(why) {
     global PosX, PosY, CamTime, CamChecked, Tracks, Target, Bump
     e := EnvNow()
@@ -165,6 +174,8 @@ EnvPlace(why) {
         }
     if !e
         return (Log(why ": the map can't tell where this is"), false)
+    if (e.dir && TwoFaced() && why = "Landed")          ; we came here step by step, so we know which way we look
+        return (EnvForget(), Log(why ": the map can't tell both ends of " Stat.field " apart, keeping the direction"), false)
     Log(Format("{}: the map says {:.1f}, {:.1f} in {}{} (direction sure by {:.1f}, spot by {:.1f})", why, e.x, e.y, Stat.field, e.dir ? ", camera turned " e.dir * 90 " degrees" : "", e.lead, e.spot))
     known := e.spot >= 2.5
     if e.dir {
@@ -173,7 +184,7 @@ EnvPlace(why) {
         ; Look again. In Sunflower both ends look alike: it said "turned around", and after turning it said so again. Then it was right before
         again := EnvNow()
         if (!again || again.dir) {
-            Turn(-clicks), Wait(150), Cam := was, EnvForget()
+            Turn(-clicks), Wait(150), Cam := was, EnvForget(), again && IniWrite(A_Now, INI, "TwoFaced", Stat.field)
             return (Log("The map " (again ? "says turned again after turning" : "can't confirm that") ", so the camera was right. Turned back"), false)
         }
         e := again, known := e.spot >= 2.5, turned := true
