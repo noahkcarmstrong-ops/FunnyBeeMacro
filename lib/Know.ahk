@@ -135,10 +135,16 @@ BestFirst(list) {
 }
 ; A picture to hold against the map. The flowers have to be in focus for it, then it knows how high the camera hangs
 MapPicture() {
-    global Here
-    before := Here, field := Stat.field, job := 0
+    global Here, FieldLocked
+    before := Here, field := Stat.field, locked := FieldLocked, job := 0
     try {
-        LookAround()
+        Here := 0, FieldLocked := true  ; that's when it locks onto the flowers, and without a zone it leaves our spot alone
+        loop 5 {
+            LookAround()
+            if (A_TickCount - GridAt < 300)
+                break
+            Wait(60)
+        }
         if (A_TickCount - GridAt > 300)
             return 0
         Here := PLACES["Pineapple"], Stat.field := "Pineapple"      ; any zone will do, this is only for the spots on the screen it looks at
@@ -148,7 +154,7 @@ MapPicture() {
             Gdip_UnlockBits(bmp, &data), Gdip_DisposeImage(bmp)
         }
     } finally
-        Here := before, Stat.field := field, EnvForget()
+        Here := before, Stat.field := field, FieldLocked := locked, EnvForget()
     return job && job.differ >= 50 ? job : 0
 }
 ; Draws what you'd see in each of the likely zones, from every spot and in all four directions, and keeps the one that looks like the screen.
@@ -157,7 +163,7 @@ MapPicks(list, jobs, &told) {
     global Here
     told := false
     if !jobs.Length
-        return list
+        return (Log("No clear picture to hold against the map"), list)
     before := Here, field := Stat.field, best := 999, t0 := A_TickCount, text := ""
     try for i, z in list {
         if (i > 8 || z.points < list[1].points - 14 || !ENV_MID.Has(z.name))
