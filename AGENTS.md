@@ -46,3 +46,10 @@ A public Bee Swarm Simulator (Roblox) farming macro in AutoHotkey v2. Two owners
 - Players' logs and pictures are in the `logs` folder next to the macro. Look there first when something goes wrong.
 
 (CLAUDE.md and AGENTS.md are the same file for two different helpers. Change both together.)
+
+## Ways home and to the zones (Noah, 2027-01-01)
+- **As few steps as possible.** Every step is another spot to mess up. A jump, the glider or a cannon beats a long walk.
+- End a stretch against a wall or a corner. That takes out every mistake made before it.
+- Only real trips in the real game decide if a way is good: 99 of 100 is the minimum, 100 is the goal. The pretend game proves nothing about that.
+- Never swap a way that works for one that is only calculated.
+- Lost and no flowers in sight: no walking around. Small bag: reset. Fuller bag: join again, that keeps it.
