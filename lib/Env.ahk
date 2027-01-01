@@ -168,17 +168,24 @@ EnvPlace(why) {
     Log(Format("{}: the map says {:.1f}, {:.1f} in {}{} (direction sure by {:.1f}, spot by {:.1f})", why, e.x, e.y, Stat.field, e.dir ? ", camera turned " e.dir * 90 " degrees" : "", e.lead, e.spot))
     known := e.spot >= 2.5
     if e.dir {
-        was := Cam, Turn(e.dir = 1 ? -2 : e.dir = 2 ? 4 : 2), Wait(150)
+        was := Cam, clicks := e.dir = 1 ? -2 : e.dir = 2 ? 4 : 2, Turn(clicks), Wait(150)
         global Cam := was
+        ; Look again. In Sunflower both ends look alike: it said "turned around", and after turning it said so again. Then it was right before
+        again := EnvNow()
+        if (!again || again.dir) {
+            Turn(-clicks), Wait(150), Cam := was, EnvForget()
+            return (Log("The map " (again ? "says turned again after turning" : "can't confirm that") ", so the camera was right. Turned back"), false)
+        }
+        e := again, known := e.spot >= 2.5, turned := true
     }
-    if (e.dir || known && (Abs(e.x - PosX) > 1.2 || Abs(e.y - PosY) > 1.2)) {
+    if (IsSet(turned) || known && (Abs(e.x - PosX) > 1.2 || Abs(e.y - PosY) > 1.2)) {
         ForgetGarden()                  ; what it learned with the wrong spot in mind is no good
         PosX := e.x, PosY := e.y, Tracks := [], Target := 0, Bump := 0
     }
     EnvForget(), CamTime := CamChecked := A_TickCount
     if known
         Env.at := A_TickCount
-    if (!e.dir && !FileExist("pictures\from your game\" Stat.field ".png")) {      ; the picture on this zone's card
+    if (!IsSet(turned) && !FileExist("pictures\from your game\" Stat.field ".png")) {      ; the picture on this zone's card
         UpdateWindow(), bmp := Grab(windowX "|" windowY "|" windowWidth "|" windowHeight), ZoneShot(Stat.field, bmp), Gdip_DisposeImage(bmp)
     }
     global DirAt := A_TickCount, KnowSpot := A_TickCount

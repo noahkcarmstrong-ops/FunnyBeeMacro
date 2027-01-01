@@ -61,7 +61,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\OldWays.ahk
 #Include lib\Scene.ahk
 
-global VERSION := "0.47.116"
+global VERSION := "0.47.117"
 global NEWS := "New menu with tabs: click your zone, see all your quests with progress bars, and settings for your account. Quests: it works on one at a time, pins only that one, and the box on the side says what it does now, what's next and which mob it waits for."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Most optimal", "Figure 8", "Sweep", "Snake", "X snake", "Corner snake", "Squares", "Diamonds", "Lines"]
@@ -1280,9 +1280,15 @@ ForgetHive() {
     IniWrite "", INI, "Hive", "game"
 }
 GoToRamp() {
-    global RouteCam := 0
-    Move("w", 5)
-    RunToWall()
+    global RouteCam := 0, TurnGoal
+    n := OwnsHive() ? IniRead(INI, "Hive", "slot", 0) : 0
+    if (IsInteger(n) && n >= 1 && n <= 6) {
+        ; Over the pads and only past the last hive to the wall. Right along the wall it got wedged in the gap next to hive 1, about one time in fifteen
+        TurnGoal := Mod(Heading("d") + RouteCam + 8, 8)
+        Steer("d"), Walk(HIVE_GAP * (n - 1) + 1)
+        Steer("w"), Walk(7), Steer("d"), Walk(8)
+    } else
+        Move("w", 5), RunToWall()
     FinishTurn()
     Zoom("zoomout")                     ; clear of the hives, so zoom out for a better view
     Steer("")
