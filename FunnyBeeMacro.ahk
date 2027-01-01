@@ -320,7 +320,7 @@ PauseUntilBack() {
     going := Dirs, keys := Held.Clone(), hold := WantHold, t0 := A_TickCount
     ReleaseAll()
     BackToGame()
-    Sleep 30
+    Sleep 10
     for k in keys {
         if (k = "comma" || k = "period" || k = "space")
             continue                    ; pressing these again would turn or jump twice
@@ -1838,6 +1838,8 @@ StopMacro(why) {
     if !Running
         return
     Running := false
+    if (TypeEar && TypeEar.InProgress)
+        TypeEar.Stop()
     ReleaseAll()
     Status(why)
     Tell(why " - " Stat.bags " bags in " Dur((A_TickCount - Stat.start) / 60000))

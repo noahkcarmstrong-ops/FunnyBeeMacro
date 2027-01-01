@@ -55,44 +55,71 @@ MouseTick(now := false) {
     Holding := true
 }
 ; On the way somewhere it's quicker, because there's nothing to steer by until it arrives.
-; You clicked on something else. Roblox only listens to keys while it's in front, so go back to it right
-; after your click. Only typing gets more time, so your words don't end up in the game.
+; You clicked on something else. Roblox only listens to keys while it's in front, so it goes back the moment you let go of the
+; button. When you start typing there (TypeTo), your window gets the keyboard again until you're done.
 BackToGame() {
-    clicked := A_TickCount, typed := 0, text := A_Cursor = "IBeam", t0 := A_TickCount, told := 0
+    global TypeTo
+    clicked := 0, right := 0, text := A_Cursor = "IBeam", t0 := A_TickCount, told := 0, other := 0
+    typed := A_TickCount - TypedAt < 1000 ? TypedAt : 0
     KeyTouched()                        ; forget the keys from before
     loop {
-        Sleep 20
+        Sleep 10
         if !Running
             throw StopRun("stopped")
         if WinActive(S["Target"])
             return
         if !WinExist(S["Target"])
             throw StopRun("Roblox was closed.")
+        other := WinExist("A") || other
         if (GetKeyState("LButton") || GetKeyState("RButton")) {
-            clicked := A_TickCount, text := A_Cursor = "IBeam"
+            clicked := A_TickCount, text := A_Cursor = "IBeam", right := GetKeyState("RButton")
             continue
         }
         if KeyTouched()
             typed := A_TickCount
-        if (A_TickCount - clicked < 250 && A_Cursor = "IBeam")
-            text := true
         if WinActive(Menu1) {
             if (A_TimeIdle < 6000)
                 continue                ; you're in the menu, take your time
         } else if typed {
-            if (A_TickCount - typed < 3500 && A_TickCount - t0 < 20000)      ; a key that got stuck looks like typing forever
+            if (A_TickCount - typed < 1800 && A_TickCount - t0 < 20000)      ; a key that got stuck looks like typing forever
                 continue
-        } else if (A_TickCount - clicked < (text ? 4000 : Here ? 250 : 80))
-            continue                    ; a text box: you probably want to type
+        } else if (A_TickCount - clicked < 30 || (right || WinExist("ahk_class #32768")) && A_TickCount - Max(clicked, t0) < 4000)
+            continue                    ; a right click opens a menu, and that closes when something else comes in front
         if (!told && A_TickCount - t0 > 6000) {       ; so we can see in the log what's in the way
             told := 1
             try Log("Waiting for Roblox. In front: " WinGetProcessName("A") " (" WinGetTitle("A") ")")
         }
         try WinActivate S["Target"]
         if WinWaitActive(S["Target"], , 0.4) {
-            Log("Back in the game after " Round((A_TickCount - t0) / 1000, 1) " s")
+            Log("Back in the game after " A_TickCount - t0 " ms")
+            if (other && other != WinExist(S["Target"]) && (text || typed))
+                TypeTo := other, ListenForTyping()
             return
         }
+    }
+}
+global TypeTo := 0, TypedAt := 0, TypeEar := 0
+; You clicked into a text box and the game is in front again. Your first letter goes to that text box instead of the game, and it
+; comes back in front so you can type on. The macro's own keys don't count.
+ListenForTyping() {
+    global TypeEar
+    if (TypeEar && TypeEar.InProgress)
+        TypeEar.Stop()
+    TypeEar := InputHook("L0 I1 T20"), TypeEar.KeyOpt("{All}", "N"), TypeEar.OnKeyDown := TypingStarted, TypeEar.Start()
+}
+TypingStarted(ear, vk, sc) {
+    global TypedAt
+    name := GetKeyName(Format("vk{:x}sc{:x}", vk, sc))
+    if (StrLen(name) > 1 && name != "Space" && name != "Backspace")
+        return                          ; arrows, volume, Shift and so on do what they always do
+    ear.Stop()
+    if (!Running || !WinExist(TypeTo))
+        return Send("{Blind}{" Format("vk{:x}sc{:x}", vk, sc) "}")      ; the key was caught, so still pass it on
+    TypedAt := A_TickCount
+    try {
+        WinActivate TypeTo
+        if WinWaitActive(TypeTo, , 0.3)
+            Send "{Blind}{" Format("vk{:x}sc{:x}", vk, sc) "}"
     }
 }
 ; Was a keyboard key pressed since the last time? Volume and music keys don't count.
