@@ -42,6 +42,16 @@ global BLUEWAYS := Map(
     ; Cactus and Pumpkin: through the gate, off the top of the ramp with the glider, past the fence
     ; off the ledge into Sunflower, through the gap in the fence
     "Sunflower", ["turn -2", "d 2", "w 26", "wa 15", "hive 1"],
+    ; these end up at the wall too, and then along the hives until the button shows. Running to the ramp first and counting back from there went
+    ; wrong as soon as something bumped it on the way
+    "Dandelion", ["turn 2", "w 28", "hive 5"],
+    "Mushroom", ["turn -4", "w 6.1", "wd 6.5", "w 46", "hive 3"],
+    "Blue Flower", ["turn 2", "d 17.5", "wd 75.3", "w 6", "hive 2"],
+    "Clover", ["turn 0", "d 32.2", "w 6.6", "wd 38.1", "hive 5"],
+    "Strawberry", ["turn -2", "wa 9.2", "a 14.9", "w 62.4", "wd 8.6", "w 12", "hive 3"],
+    "Spider", ["turn -4", "wd 25", "w 26.2", "w 44", "hive 3"],
+    "Bamboo", ["turn 2", "d 15.5", "wd 26.1", "w 19.9", "wd 46.5", "w 20", "hive 2"],
+    "Mountain Top", ["turn 0", "a 2.5", "w 24.8", "wd 29.8", "w 26.8", "wd 48.4", "w 20", "hive 2"],
     "Rose", ["turn -2", "w 7.5", "a 27", "w 29", "wa 15", "hive 1"],
     "Cactus", ["turn 0", "d 11.5", "w 12", "fly w 2600", "steer wa 300", "w 36", "wa 13", "hive 1"],
     "Pumpkin", ["turn -4", "wd 17", "w 20", "fly w 2600", "steer wa 300", "w 36", "wa 13", "hive 1"],

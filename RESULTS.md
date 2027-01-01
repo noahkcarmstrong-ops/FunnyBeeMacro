@@ -65,3 +65,11 @@ Only trips in the real game. A new way starts again at 0. "Lost" counts every ti
 - Pineapple was taken for Pumpkin after a missed way home. Now it holds the screen against the map of the 8 likeliest zones, and a zone far from the way it walked can't win. Blind check without the game's messages: 6 of 6 zones right (`[Test] know=1` logs "Zone check").
 - The Roblox menu sometimes opens by itself right when it starts for home, and swallows the camera turn. It now notices and checks its direction. Still unknown what opens it: the log says "Someone pressed Esc" or "Nobody pressed Esc".
 - No hopping in Stump anymore.
+
+## Jan 1, 16:27 (0.47.111), all 15 zones in one tour
+- Stump 16:17: flew home fine, ran too far along the hives and stood between two of them, then wandered to the Ant Challenge. Now it runs until the button shows, and it never walks around without seeing the hives.
+- Cactus 30 s, Pumpkin 24 s: the new search kept stepping back and forth at somebody else's hive. Fixed in 0.47.111, not tried in the game yet.
+- Sunflower 16:22 BAD: tight against the wall the camera sees nothing. New way in 0.47.111, not tried yet.
+- Dandelion 49 s: stopped short on the way to the ramp. 0.47.112 has ways without the ramp for the other 8 zones, not tried yet.
+- Roblox menu 16:23:56: nobody pressed Esc. The log now lists everything the macro sent just before it opened.
+- logs/mistakes.txt: one line and one picture for everything that goes wrong.
