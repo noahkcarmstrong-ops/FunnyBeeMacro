@@ -48,7 +48,9 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Flowers.ahk
 #Include lib\Patterns.ahk
 #Include lib\Options.ahk
+#Include lib\QuestRead.ahk
 #Include lib\QuestTab.ahk
+#Include lib\ZoneTab.ahk
 #Include lib\World.ahk
 #Include lib\Scene.ahk
 
@@ -1917,7 +1919,7 @@ StartRun(here1) {
         try {
             first := here1, here1 := false
             done := GoOn ? GoOnHere() : first ? HereTrip() : FarmTrip()
-            TourNext(done, "didn't get there or back")
+            TourNext(done, "didn't get there or back"), CountTrip(Stat.field, done)
             if done
                 fails := 0
             else if (++fails >= 4)
@@ -1935,7 +1937,7 @@ StartRun(here1) {
             ReleaseAll(), NoteDeath(e.Message), TourNext(false, "died"), TourFresh(), fails := 0
             Status("Died. Going again")
         } catch StopRun as e {
-            (Running && e.Message != "stopped") && TourNext(false, e.Message)
+            (Running && e.Message != "stopped") && (TourNext(false, e.Message), e.Message ~= "i)^Lost|hive|failed trips" && CountTrip(Stat.field, false))
             if Rescue(e.Message) {
                 fails := 0, TourFresh()
                 continue

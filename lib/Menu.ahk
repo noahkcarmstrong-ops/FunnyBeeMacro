@@ -88,15 +88,7 @@ BuildMenu() {
     global Menu1, C := Map(), MENU_ROWS
     Menu1 := Gui("+AlwaysOnTop -Caption +MinimizeBox +SysMenu -DPIScale", "Funny Bee Macro")
     Menu1.BackColor := "EBD844"
-    MENU_ROWS := [
-        {key: "Quest", label: "Quest", list: 0},      ; on a quest it picks the fields itself, so the rows about that fold away
-        {key: "Field", label: "Field", list: FIELDS, show: NoQuest},
-        {key: "Pattern", label: "Pattern", list: PATTERNS, show: NoQuest},
-        {key: "Goal", label: "Goal", list: GOALS, show: NoQuest},
-        {key: "GoalAmount", label: "Goal number", hint: "", show: (*) => NoQuest() && S["Goal"] != GOALS[1]},
-        {key: "Extras", label: "Hand in", list: ["Off", "On"], show: (*) => !NoQuest()}]     ; walks to the giver, claims it and takes the next one
-    for d in OptionRows()               ; everything in the other tabs, see Options.ahk
-        MENU_ROWS.Push(d)
+    MENU_ROWS := OptionRows()           ; what's in every tab: Options.ahk
     Ui.btns := [], Ui.rows := []
     for i, d in MENU_ROWS {
         on := RowOn(d)
@@ -104,7 +96,7 @@ BuildMenu() {
         row.enter.to := 0
         Ui.rows.Push(row)
         if row.list
-            row.left := AddBtn("<", 34, row, StepRow.Bind(row, -1)), row.right := AddBtn(">", 34, row, StepRow.Bind(row, 1)), row.pill := AddBtn("", 0, row, StepRow.Bind(row, 1), "pill")
+            row.left := AddBtn("<", 34, row, StepRow.Bind(row, -1)), row.right := AddBtn(">", 34, row, StepRow.Bind(row, 1)), row.pill := AddBtn("", 0, row, d.key ~= "^Field" ? OpenPicker.Bind(d.key) : StepRow.Bind(row, 1), "pill")
         else
             row.pill := AddBtn("", 0, row, d.HasProp("act") ? d.act : EditRow.Bind(row), "pill")
         C[d.key] := row
@@ -119,7 +111,7 @@ BuildMenu() {
     Ui.tabBtns := []
     for name in SETTING_TABS
         b := AddBtn(name, 0, 0, OpenTab.Bind(name), "tab"), b.tab := name, Ui.tabBtns.Push(b)
-    Ui.tabs := Spring(1, 300, 26), Ui.panel := Spring(0, 300, 26), ColorTabs(), BuildQuestTab()
+    Ui.tabs := Spring(1, 300, 26), Ui.panel := Spring(0, 300, 26), ColorTabs(), BuildQuestTab(), Ui.zones := Spring(0, 300, 26), BuildZoneTab()
     Ui.tools := Spring(NoQuest() ? 1 : 0, 300, 26)
     Ui.h := Spring(TargetHeight(), 300, 26)
     Menu1.OnEvent("Close", (*) => ExitApp())
@@ -144,21 +136,22 @@ OpenTab(name) {
     Ui.tab := name, ColorTabs(), ShowRows()
 }
 ColorTabs() {
+    at := Ui.tab = "Pick" ? "Farm" : Ui.tab
     for b in Ui.tabBtns
-        b.face := b.tab = Ui.tab ? 0xFF9D14 : 0xF7E98A, b.lip := b.tab = Ui.tab ? 0xB07515 : 0xC9B43A
+        b.face := b.tab = at ? 0xFF9D14 : 0xF7E98A, b.lip := b.tab = at ? 0xB07515 : 0xC9B43A
 }
 ShowRows() {
     for r in Ui.rows
         r.open.to := RowOn(r.d) ? 1 : 0
-    Ui.panel.to := Ui.tab = "Quests" ? 1 : 0
-    Ui.tools.to := Ui.tab = "Farm" && NoQuest() ? 1 : 0
+    Ui.panel.to := Ui.tab = "Quests" ? 1 : 0, Ui.zones.to := Ui.tab = "Pick" ? 1 : 0
+    Ui.tools.to := Ui.tab = "Farm" ? 1 : 0
     Ui.h.to := TargetHeight(), Wake()
 }
 TargetHeight() {
     n := 0
     for row in Ui.rows
         n += row.open.to
-    return 64 + 42 * Ui.tabs.to + QTAB_H * Ui.panel.to + n * RowGap() + 8 + 54 + 42 * Ui.tools.to + 82
+    return 64 + 42 * Ui.tabs.to + QTAB_H * Ui.panel.to + ZTAB_H * Ui.zones.to + n * RowGap() + 8 + 54 + 42 * Ui.tools.to + 82
 }
 ShapeMenu() {
     w := P(Ui.w), h := P(Ui.h.v)
@@ -171,10 +164,6 @@ ShapeMenu() {
 
 ; ---- what the buttons do
 StepRow(row, step) {
-    if (row.d.key = "Quest")
-        return CycleQuest(step)
-    if (row.d.key ~= "^Field")
-        return Cycle(row.d.key, ZoneList(row.d.key), step)
     Cycle(row.d.key, row.d.list, step)
 }
 Cycle(key, list, step) {
@@ -208,17 +197,6 @@ RowText(row) {
     return Short(text)
 }
 Short(text) => StrLen(text) > 19 ? SubStr(text, 1, 18) ".." : text
-CycleQuest(step) {
-    names := ["Off", ALL_QUESTS, "Fastest one"]
-    if UpdateWindow() {
-        FindOffset()
-        for q in ReadQuests()
-            (q.tasks.Length && names.Push(q.title))
-    }
-    if (names.Length = 3)
-        Tell("Open your quest list in Roblox (the ? button), then your quests show up here too.")
-    Cycle("Quest", names, step)
-}
 EditRow(row) {
     if (Ui.edit = row)
         return
@@ -337,7 +315,7 @@ MenuCommand(w, l, msg, hwnd) {
 At(l) => [(l << 48 >> 48) * 96 / A_ScreenDPI, (l << 32 >> 48) * 96 / A_ScreenDPI]
 BtnAt(x, y) {
     for b in Ui.btns
-        if (b.w && x >= b.x && x < b.x + b.w && y >= b.y - 2 && y < b.y + b.h + 5 && (!b.row || b.row.open.v > 0.7) && (!b.HasProp("tool") || Ui.tools.v > 0.7) && (!b.HasProp("tab") || b.kind = "tab" || Ui.panel.v > 0.7))
+        if (b.w && x >= b.x && x < b.x + b.w && y >= b.y - 2 && y < b.y + b.h + 5 && (!b.row || b.row.open.v > 0.7) && (!b.HasProp("tool") || Ui.tools.v > 0.7) && (!b.HasProp("tab") || b.kind = "tab" || b.tab = Ui.tab))
             return b
     return 0
 }
@@ -452,7 +430,7 @@ OneFrame(lazy := false) {
         for sp in [b.hot, b.press, b.wob]
             if (sp.v != sp.to || sp.s)
                 moving := StepSpring(sp, dt) || moving
-    for sp in [Ui.tools, Ui.tabs, Ui.panel]
+    for sp in [Ui.tools, Ui.tabs, Ui.panel, Ui.zones]
         if (sp.v != sp.to || sp.s)
             moving := StepSpring(sp, dt) || moving
     if StepSpring(Ui.h, dt)
@@ -518,6 +496,9 @@ PaintMenu(gfx, all := false) {
     if (Ui.panel.v > 0.02)
         parts.Push({id: "quests", a: y - 2, b: y + QTAB_H * Ui.panel.v + 2, sig: Ui.panel.v " " QuestSig(), draw: PaintQuests.Bind(gfx, y, Max(0, Min(1, Ui.panel.v)))})
     y += QTAB_H * Ui.panel.v
+    if (Ui.zones.v > 0.02)
+        parts.Push({id: "zones", a: y - 2, b: y + ZTAB_H * Ui.zones.v + 2, sig: Ui.zones.v " " ZoneSig(), draw: PaintZones.Bind(gfx, y, Max(0, Min(1, Ui.zones.v)))})
+    y += ZTAB_H * Ui.zones.v
     for row in Ui.rows {
         o := Max(0, Min(1, row.open.v))
         sig := y " " o " " row.enter.v " " row.slide.v " " row.focus.v " " Looks(row.pill) RowText(row)
@@ -579,7 +560,7 @@ PaintMenu(gfx, all := false) {
 PaintTabs(gfx, open) {
     for b in Ui.tabBtns
         if (open > 0.03)
-            PaintBtn(gfx, b, 12 + (A_Index - 1) * 48.3, 66 - 14 * (1 - open), 46, 26, 10, 255 * open ** 2)
+            PaintBtn(gfx, b, 13 + (A_Index - 1) * 56.2, 66 - 14 * (1 - open), 53, 26, 10, 255 * open ** 2)
 }
 PaintBig(gfx, y, alpha, glow) {
     RoundBox(gfx, 0xCFFF6A, 12 - glow * 2, y - 4 - glow * 2, 166 + glow * 4, 50 + glow * 4, 18, 70 * glow * alpha / 255)
@@ -719,5 +700,5 @@ PaintBtn(gfx, b, x, y, w, h, r, a, arrow := 0) {
         cx := fx + fw / 2 + arrow * (2.5 * hot + 3 * wob), cy := fy + h / 2, z := 5 + hot
         Gdip_FillPolygon(gfx, Brush(b.ink, a), [[cx - arrow * z * 0.7, cy - z], [cx + arrow * z * 0.9, cy], [cx - arrow * z * 0.7, cy + z]])
     } else
-        Write_(gfx, b.text, fx, fy, fw, h, b.kind = "big" ? 19 : b.text = "×" || b.text = "–" ? 20 : b.kind = "tab" ? 11 : b.kind = "chip" ? 12 : 15, b.ink, a)
+        Write_(gfx, b.text, fx, fy, fw, h, b.kind = "big" ? 19 : b.text = "×" || b.text = "–" ? 20 : b.kind = "tab" ? 12 : b.kind = "chip" ? 12 : 15, b.ink, a)
 }

@@ -70,12 +70,14 @@ LoadQuests() {
         Sleep 250
         all := [], before := "", same := 0
         loop 25 {
-            page := ReadQuests(), text := ""
+            UpdateWindow(), bmp := Grab(windowX "|" windowY "|" windowWidth "|" windowHeight), page := ReadBoxes(bmp), text := ""
             for q in page {
                 text .= q.title q.tasks.Length "|"
+                q.face := FaceOf(bmp, q.y + 10)
                 if (q.tasks.Length || q.complete)
                     AddQuest(all, q)
             }
+            Gdip_DisposeImage(bmp)
             same := text = before ? same + 1 : 0, before := text
             if (same >= 2)
                 break
@@ -86,7 +88,7 @@ LoadQuests() {
             Click("WheelUp 5"), Sleep(20)
         PointAt(350, offsetY + 100)
         if all.Length {
-            LogQuests(all), QTab.list := []
+            LogQuests(all), KnowFaces(all), QTab.list := []
             for q in all
                 QTab.list.Push(QuestCard(q))
             QTab.note := "", QTab.at := A_Now, QTab.page := 0
@@ -99,6 +101,25 @@ LoadQuests() {
     finally
         busy := false
     Wake()
+}
+; Some quests don't say who they're from, but they have the same face in front as one that does
+KnowFaces(all) {
+    DirCreate "pictures\from your game"
+    for q in all
+        q.who := BearOf(q.title), q.look := FaceColors(q.face), q.named := InStr(q.title, BEARS[q.who].name)
+    for q in all {
+        if !q.named
+            for other in all
+                if (other.named && SameFace(q.look, other.look) < 14) {
+                    q.who := other.who
+                    break
+                }
+        file := "pictures\from your game\" BEARS[q.who].name ".png"
+        if (q.named && !FileExist(file))
+            Gdip_SaveBitmapToFile(q.face, file)
+    }
+    for q in all
+        Gdip_DisposeImage(q.face), q.face := 0
 }
 ; The same quest shows up on every page while scrolling, sometimes cut off at the edge. The reading with the most tasks is the whole one
 AddQuest(all, q) {
@@ -115,7 +136,7 @@ QuestCard(q) {
     for t in q.tasks
         done += t.pct >= 100, sum += Min(100, t.pct)
     can := q.complete || CanDo(q)
-    return {title: q.title, who: BearOf(q.title), done: q.complete ? q.tasks.Length : done, all: q.tasks.Length, complete: q.complete, can: can
+    return {title: q.title, who: q.HasProp("who") ? q.who : BearOf(q.title), done: q.complete ? q.tasks.Length : done, all: q.tasks.Length, complete: q.complete, can: can
         , pct: q.complete ? 100 : q.tasks.Length ? sum / q.tasks.Length : 0, left: can && !q.complete ? Minutes(q) : -1}
 }
 ; The quest it's working on right now moves along while it runs
@@ -207,6 +228,8 @@ PaintQuests(gfx, y, open) {
 }
 ; A plain cartoon head: round face, two ears, a snout. Bees get stripes and feelers instead
 Head(gfx, x, y, r, who, a) {
+    if (pic := Picture(who.name))
+        return DrawPicture(gfx, pic, x - r * 1.05, y - r * 1.05, r * 2.1, r * 2.1, a)
     dot := (cx, cy, rx, ry, rgb) => Gdip_FillEllipse(gfx, Brush(rgb, a), x + cx * r - rx * r, y + cy * r - ry * r, 2 * rx * r, 2 * ry * r)
     dark := 0x1B1710, fur := who.fur, edge := Mix(fur, 0x1B1710, 0.35)
     if who.HasProp("other") {

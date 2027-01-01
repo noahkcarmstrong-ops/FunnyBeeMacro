@@ -1,23 +1,27 @@
 ; The settings in the tabs: what there is, and what each one does. Every row here changes how it plays, nothing is for show.
-global SETTING_TABS := ["Farm", "Quests", "You", "Zones", "Tokens", "Safety", "Screen"]
+global SETTING_TABS := ["Farm", "Quests", "You", "Tokens", "Safety", "Screen"]
 global OPTION_DEFAULTS := Map("Bees", "", "SpeedMode", "Auto", "Field2", "None", "Field3", "None", "SwitchMinutes", 20, "SellAt", 95, "GoHome", "Fastest"
     , "Tokens", "All", "Reach", "Whole zone", "Favorite", "None", "Mobs", "Dodge", "LeaveAt", 45, "Deadly", "Leave", "LostReset", "On"
     , "ChamZone", "On", "ChamTokens", "On", "ChamMobs", "On")
 OptionRows() => [
+    {tab: "Farm", key: "Quest", label: "Quest is on", hint: "click: stop it", act: () => PickQuest("Off"), show: (*) => !NoQuest()},
+    {tab: "Farm", key: "Field", label: "Zone", list: FIELDS},
+    {tab: "Farm", key: "Field2", label: "Second zone", list: 0},
+    {tab: "Farm", key: "Field3", label: "Third zone", list: 0},
+    {tab: "Farm", key: "SwitchMinutes", label: "Switch after", hint: "minutes", show: (*) => S["Field2"] != "None" || S["Field3"] != "None"},
+    {tab: "Farm", key: "Pattern", label: "Pattern", list: PATTERNS},
+    {tab: "Farm", key: "Goal", label: "Goal", list: GOALS},
+    {tab: "Farm", key: "GoalAmount", label: "Goal number", hint: "", show: (*) => S["Goal"] != GOALS[1]},
+    {tab: "Farm", key: "SellAt", label: "Sell at", hint: "% full"},
     {tab: "You", key: "Bees", label: "Your bees", hint: "in your hive"},
     {tab: "You", key: "SpeedMode", label: "Movespeed", list: ["Auto", "I type it"]},
     {tab: "You", key: "Speed", label: "My speed", hint: "see System", show: (*) => S["SpeedMode"] != "Auto"},
     {tab: "You", key: "Glider", label: "Glider", list: ["Glider", "Parachute", "None"]},
     {tab: "You", key: "Sprinkler", label: "Sprinkler", list: ["Basic (1)", "Silver (2)", "Golden (3)", "Diamond (4)", "Supreme (1)", "None"]},
     {tab: "You", key: "SprinklerKey", label: "Sprinkler key", hint: "hotbar slot"},
+    {tab: "You", key: "Travel", label: "Going there", list: ["Smart", "Walk only"]},
+    {tab: "You", key: "GoHome", label: "Going home", list: ["Fastest", "Walk only"]},
     {tab: "You", key: "Server", label: "My server", hint: "private link", act: PasteServer},
-    {tab: "Zones", key: "Field2", label: "Second zone", list: 0},
-    {tab: "Zones", key: "Field3", label: "Third zone", list: 0},
-    {tab: "Zones", key: "SwitchMinutes", label: "Switch after", hint: "minutes", show: (*) => S["Field2"] != "None" || S["Field3"] != "None"},
-    {tab: "Zones", key: "SellAt", label: "Sell at", hint: "% full"},
-    {tab: "Zones", key: "ConvertMinutes", label: "At hive max", hint: "minutes"},
-    {tab: "Zones", key: "Travel", label: "Going there", list: ["Smart", "Walk only"]},
-    {tab: "Zones", key: "GoHome", label: "Going home", list: ["Fastest", "Walk only"]},
     {tab: "Tokens", key: "Tokens", label: "Tokens", list: ["All", "Best only", "Don't chase"]},
     {tab: "Tokens", key: "Reach", label: "How far", list: ["Whole zone", "Close by", "Very close"], show: (*) => S["Tokens"] != "Don't chase"},
     {tab: "Tokens", key: "Favorite", label: "Favorite", list: ["None", "Honey", "Haste", "Focus", "Bomb", "Tabby"], show: (*) => S["Tokens"] != "Don't chase"},
@@ -26,13 +30,14 @@ OptionRows() => [
     {tab: "Safety", key: "LeaveAt", label: "Leave at", hint: "% health"},
     {tab: "Safety", key: "LostReset", label: "Reset if lost", list: ["On", "Off"]},
     {tab: "Safety", key: "Night", label: "Never stop", list: ["On", "Off"]},
+    {tab: "Safety", key: "ConvertMinutes", label: "At hive max", hint: "minutes"},
     {tab: "Safety", key: "MaxHours", label: "Stop after", hint: "hours"},
     {tab: "Screen", key: "Chams", label: "ESP  F6", list: ["Off", "On"]},
     {tab: "Screen", key: "ChamZone", label: "Zone outline", list: ["On", "Off"], show: (*) => S["Chams"] = "On"},
     {tab: "Screen", key: "ChamTokens", label: "Token rings", list: ["On", "Off"], show: (*) => S["Chams"] = "On"},
     {tab: "Screen", key: "ChamMobs", label: "Mob boxes", list: ["On", "Off"], show: (*) => S["Chams"] = "On"},
     {tab: "Screen", key: "HudCorner", label: "Info box", list: ["Bottom left", "Bottom right", "Top left", "Top right"]}]
-TabHint() => Map("Quests", "Pick who you do quests for, and which one", "You", "Your account, so it knows what you can do", "Zones", "Where it farms, when it sells, how it gets there", "Tokens", "What it runs after"
+TabHint() => Map("Quests", "Pick who you do quests for, and which one", "You", "Your account, so it knows what you can do", "Pick", "Click a zone to pick it", "Tokens", "What it runs after"
     , "Safety", "When it dodges, leaves or resets", "Screen", "What you see while it works")[Ui.tab]
 
 ; How many bees you have decides which zones it may go to. 0: you didn't say
