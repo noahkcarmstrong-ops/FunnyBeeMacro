@@ -61,7 +61,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\OldWays.ahk
 #Include lib\Scene.ahk
 
-global VERSION := "0.47.113"
+global VERSION := "0.47.114"
 global NEWS := "New menu with tabs: click your zone, see all your quests with progress bars, and settings for your account. Quests: it works on one at a time, pins only that one, and the box on the side says what it does now, what's next and which mob it waits for."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Most optimal", "Figure 8", "Sweep", "Snake", "X snake", "Corner snake", "Squares", "Diamonds", "Lines"]
@@ -2406,10 +2406,19 @@ MenuOpen() {                            ; how far down the Resume button is, 0 w
 }
 OpenGameMenu() {
     global MenuWanted := A_TickCount
-    if !Tour.list.Length
-        return (Tap("esc"), Wait(220))
-    ; While testing with a helper on this PC: Esc is its emergency stop, so the button in the corner instead
-    PointAt(39, offsetY + 24), Wait(400), Click("Down"), Wait(100), Click("Up"), Wait(500), PointAt(350, offsetY + 100), Wait(300)
+    loop 3 {                            ; look whether it's really there. A click on the button in the corner often did nothing, and then there was no reset at all
+        if (A_Index = 2)
+            PointAt(39, offsetY + 24), Wait(200), Click("Down"), Wait(100), Click("Up"), Wait(100), PointAt(350, offsetY + 100)
+        else
+            Tap("esc")
+        t0 := A_TickCount
+        while (A_TickCount - t0 < 900) {
+            Wait(60)
+            if MenuOpen()
+                return Wait(120)
+        }
+    }
+    Log("The Roblox menu didn't open"), Snapshot("no-menu")
 }
 ResetToHive() {
     ReleaseAll()
@@ -2477,6 +2486,12 @@ FaceAway() {
         Log("Hive wall by direction:" line " -> " best)
         if best
             break
+        if AtHive() {                   ; your own button is right there, so it's only about the direction: the middle of where the gold is
+            loop 8
+                sum := scores[Mod(A_Index + 6, 8) + 1] + scores[A_Index] * 1.5 + scores[Mod(A_Index, 8) + 1], best := A_Index = 1 || sum > top ? (top := sum, A_Index) : best
+            Log("Standing at your hive, so the wall is at " best)
+            break
+        }
     }
     if !best
         return false
