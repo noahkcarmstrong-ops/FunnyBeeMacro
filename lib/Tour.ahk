@@ -47,6 +47,22 @@ TourOrders() {
     what := IniRead(file, "Test", "do", "")
     if (what = "")
         return
+    if (what = "empty") {               ; start once everything in the bag is honey, and not a moment sooner
+        static full := false, none := 0, told := 0
+        if (Running || !(hwnd := WinExist(S["Target"])) || S["BarY"] = "")
+            return none := 0
+        WinGetClientPos &x, &y, &w, , hwnd
+        px := x + w // 2, py := y + S["BarY"]
+        if (DllCall("GetAncestor", "ptr", DllCall("WindowFromPoint", "int64", (py << 32) | (px & 0xFFFFFFFF), "ptr"), "uint", 2, "ptr") != hwnd)
+            return none := 0            ; something is in front of it, so that isn't the bag we're reading
+        bag := PollenPct()
+        if (A_TickCount - told > 15000)
+            told := A_TickCount, Log("Waiting for an empty bag: " bag "%")
+        full := full || bag > 1, none := bag >= 0 && bag < 0.5 ? none + 1 : 0
+        if (none < (full ? 4 : 15))
+            return
+        full := false, none := 0
+    }
     IniDelete file, "Test", "do"
     Log("Asked by settings.ini to " what)
     if (what = "stop")
