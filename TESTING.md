@@ -7,7 +7,7 @@ The branch is `ways`. Nothing from here goes to `main` until Noah says so.
 | Who | Zones |
 | --- | --- |
 | Noah + Claude | Pine Tree, Rose, Cactus, Pumpkin, Pineapple, Stump |
-| bigAbomb1234 + Codex | Sunflower, Dandelion, Mushroom, Blue Flower, Clover, Strawberry, Spider, Bamboo, Mountain Top |
+| bigAbomb1234 + Codex | Pepper, Coconut (only he has the bees for those), Sunflower, Dandelion, Mushroom, Blue Flower, Clover, Strawberry, Spider, Bamboo, Mountain Top |
 
 Only change the lines of your own zones. Found a bug that isn't about one zone (speed, rejoining, selling)? Write it under "Bugs" in RESULTS.md
 first, so we don't both fix it.
