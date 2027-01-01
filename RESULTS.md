@@ -4,12 +4,12 @@ Only trips in the real game. A new way starts again at 0. "Lost" counts every ti
 
 | Zone | Way | Home | Lost | Seconds home | Who |
 | --- | --- | --- | --- | --- | --- |
-| Pine Tree | blue cannon, straight to the pad | 3 | 0 | 21 to 22 | Noah |
-| Rose | off the ledge, through the gap in the fence | 1 | 0 | 15 | Noah |
-| Cactus | jump and glide through the gate | 0 | 0 | | Noah |
-| Pumpkin | jump and glide through the gate | 0 | 0 | | Noah |
-| Pineapple | yellow cannon | 0 | 0 | | Noah |
-| Stump | yellow cannon | 0 | 0 | | Noah |
+| Pine Tree | blue cannon, straight to the pad | 4 | 0 | 20 to 22 | Noah |
+| Rose | off the ledge, through the gap in the fence | 2 | 0 | 14 to 15 | Noah |
+| Cactus | jump and glide through the gate | 1 | 0 | 19 | Noah (1 more miss with the wrong speed, not counted) |
+| Pumpkin | jump and glide through the gate | 1 | 0 | 24 | Noah (1 more miss with the wrong speed, not counted) |
+| Pineapple | yellow cannon | 2 | 0 | 27 to 30 | Noah (1 more miss with the wrong speed, not counted) |
+| Stump | yellow cannon, around the small pineapple egg | 0 | 0 | | Noah (the way before this one: 0 home, 2 lost) |
 
 ## Pepper trips (Codex, Jan 1)
 - 15:42:44 v0.47.102 BAD outbound, 56 s. Passed the coconut tree and finished below Pepper. No return attempted.

@@ -46,7 +46,7 @@ global BLUEWAYS := Map(
     "Pumpkin", ["turn -4", "wd 17", "w 20", "fly w 2600", "steer wa 300", "w 36", "wa 13", "hive 1"],
     ; the yellow one: up the ramp, along its left wall into the corner, back along that wall, against the roof with the cannon and up
     "Pineapple", ["turn -4", "wa 22", "w 25", "slide wa 26", "s 5.5", "slide d 14", "hopto d 4.5", "yellow", "hive 4"],
-    "Stump", ["turn 2", "d 26.5", "w 31", "slide wa 26", "s 5.5", "slide d 14", "hopto d 4.5", "yellow", "hive 4"]
+    "Stump", ["turn 2", "wd 12", "d 18.5", "w 23", "slide wa 26", "s 5.5", "slide d 14", "hopto d 4.5", "yellow", "hive 4"]
 )
 UsesBlue(field) {
     if (!BLUEWAYS.Has(field) || S["Glider"] != "Glider")
