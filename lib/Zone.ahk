@@ -221,7 +221,10 @@ SettleZone(name) {
     if known {
         FixCount := -1, PosX := PosY := 0, Settle()
     }
-    Cam := RouteCam := FieldCam(name), ViewKnown := true, NoWayHome := !known, CamTime := A_TickCount
+    Cam := RouteCam := FieldCam(name)
+    if EnvPlace("Looking around")
+        known := true
+    ViewKnown := true, NoWayHome := !known, CamTime := A_TickCount
     Log("This is " name (known ? ", and I know the way home" : ", but I don't know the way home from here yet"))
     return name
 }

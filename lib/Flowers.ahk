@@ -31,7 +31,7 @@ MapSure() {
     if (!Here || A_TickCount - Flower.at > 20000)
         return false
     g := Garden()
-    return g.exact[1] && g.exact[2]
+    return g.exact[1] && g.exact[2] || EnvSure()
 }
 MapEdge(keys) {
     x := PosX + (InStr(keys, "d") ? 1.5 : InStr(keys, "a") ? -1.5 : 0), y := PosY + (InStr(keys, "w") ? 1.5 : InStr(keys, "s") ? -1.5 : 0)
@@ -191,6 +191,7 @@ ShiftGarden(g, axis, by) {
 ShiftMe(axis, by) {
     global PosX, PosY
     axis = 1 ? PosX += by : PosY += by
+    Env.moved[axis] += by
     if Sight.pose
         axis = 1 ? Sight.pose.x += by : Sight.pose.y += by
     for group in [Tracks, Foes, Fakes]
@@ -204,11 +205,22 @@ ShiftMe(axis, by) {
 FlowerUnturn() {
     global Cam, CamTime, CamChecked, Tracks, Target, Bump, PosX, PosY, KnowSpot, DirAt, Quarter, BigOff, Spun
     way := Flower.turn, spot := Flower.spot, Flower.turn := 0, was := Cam
+    if Env.turn
+        ForgetGarden()                  ; the map says so, and then the flowers were learned the wrong way round
+    else if (e := EnvNow()) {           ; the flowers can be learned wrong. What stands around the zone can't
+        way := e.dir, spot := [e.x, e.y]
+        if !way {
+            Log("The flowers say the camera is turned, but the map says it isn't. Learning the flowers again")
+            ForgetGarden(), EnvForget(), PosX := e.x, PosY := e.y, Tracks := [], Target := 0, Bump := 0, Env.at := CamTime := CamChecked := KnowSpot := A_TickCount
+            return
+        }
+    }
+    by := Env.turn ? "map" : "flowers", EnvForget()
     Status("Turning the camera back"), Steer("")
     Turn(way = 1 ? -2 : way = 2 ? 4 : 2), Wait(120)
     Cam := was, PosX := spot[1], PosY := spot[2], Tracks := [], Target := 0, Bump := 0, Quarter := false, BigOff := 0, Spun := 0
     KnowSpot := CamTime := CamChecked := A_TickCount, Flower.miss := 2
-    Log("The camera was turned. The flowers told me how, fixed")
+    Log("The camera was turned. The " by " told me how, fixed")
     HoldMouse()
 }
 ; Standing still with a straight camera: which way is it turned? True when the flowers could tell

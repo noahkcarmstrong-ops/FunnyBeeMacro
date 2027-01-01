@@ -271,7 +271,7 @@ LookAround() {
     {
         GridLock(scan0, stride, &seenX, &seenY)
         if (Here && A_TickCount - GridAt < 15)
-            FlowerLook(scan0, stride, &seenX, &seenY)
+            FlowerLook(scan0, stride, &seenX, &seenY), EnvWatch(scan0, stride, &seenX, &seenY)
         SetGeometry(taken - ScreenLag)
     }
     DllCall(EdgeCode, "ptr", scan0, "int", stride // 4, "int", windowWidth, "int", windowHeight, "ptr", work, "ptr", sides, "ptr", Geo)

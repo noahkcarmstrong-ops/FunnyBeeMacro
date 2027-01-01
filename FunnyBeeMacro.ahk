@@ -46,6 +46,8 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Sight.ahk
 #Include lib\Chams.ahk
 #Include lib\Flowers.ahk
+#Include lib\EnvMap.ahk
+#Include lib\Env.ahk
 #Include lib\Patterns.ahk
 #Include lib\Options.ahk
 #Include lib\QuestRead.ahk
@@ -1414,6 +1416,7 @@ Arrive(way) {
                 LookAround(), Wait(60)
         global DirAt := -99999
         Log("Landed at x=" Round(PosX, 1) " y=" Round(PosY, 1) ", " FixCount " edge readings" (walked ? ", after walking over" : ""))
+        EnvPlace("Landed")
         Dodge(Here)
         loop 3
             if GoToSpot(0, 0, Here)
