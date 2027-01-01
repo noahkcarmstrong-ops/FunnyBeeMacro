@@ -1110,8 +1110,8 @@ PlaceSprinklers(place) {                ; false only if this really isn't a fiel
     global SprinklersDue := false
     if !RegExMatch(S["Sprinkler"], "\((\d)\)", &m)
         return true
-    ; the game wants more than 8 flowers between two sprinklers, so they go 10 apart, along the longer side
-    a := 5, tall := place.long > place.wide
+    ; the game wants more than 8 flowers between two sprinklers, so they go 10.6 apart, along the longer side
+    a := 5.3, tall := place.long > place.wide
     if (m[1] = 1)
         spots := [[0, 0]]
     else if (m[1] = 2)
@@ -1135,6 +1135,10 @@ PlaceSprinklers(place) {                ; false only if this really isn't a fiel
         LookAround()                    ; make sure we really stand there, and didn't slide past it
         if (Abs(PosX - spot[1]) > 0.8 || Abs(PosY - spot[2]) > 0.8)
             GoToSpot(spot[1], spot[2], place), Steer(""), Wait(60)
+        if (Threats().Length && (Abs(PosX - spot[1]) > 1.5 || Abs(PosY - spot[2]) > 1.5)) {     ; a mob kept us away from the spot. Later then
+            SprinklersDue := true
+            return true
+        }
         Send S["SprinklerKey"]
         Wait(A_Index < spots.Length ? 700 : 450)
         if (RedMessage() && n > 1) {      ; still too close: a bit further away from the middle, once more
@@ -1515,7 +1519,11 @@ RunSteps(list) {
                     global RouteMissed := true
                     return
                 }
-            case "portal": Steer(""), Wait(200), Tap("e", 60), Wait(1500)
+            case "portal":
+                if !UsePortal() {
+                    global RouteMissed := true
+                    return
+                }
             case "glide": KeyDown("space"), Sleep(1), KeyUp("space"), Sleep(1), KeyDown("space"), Sleep(1), KeyUp("space")
             case "drop": KeyDown("space"), Sleep(1), KeyUp("space")
             default:
@@ -1533,6 +1541,26 @@ RunSteps(list) {
         if (Tour.list.Length && !FlyDue && Dirs != "")
             Snapshot("step-" StrReplace(Stat.field, " ") "-" Format("{:02}", i) "-" StrReplace(step, " "))
     }
+}
+; The portal shows a blue button when you're at it. No button means we aren't there, and walking on blind would only get us lost
+UsePortal() {
+    for way in ["", "a 1.5", "d 3", "d 1.5", "a 3", "w 2", "s 4"] {
+        if (way != "")
+            part := StrSplit(way, " "), Move(part[1], Number(part[2]))
+        Steer("")
+        loop A_Index = 1 ? 5 : 2 {
+            Wait(180)
+            if (PromptBlue() >= 20)
+                continue
+            text := PromptText() PromptText(100)
+            if (text ~= "i)shop|leave|hive|honey|talk|claim|donate|collect|buy")
+                break
+            Tap("e", 60), Wait(1500)
+            return true
+        }
+    }
+    Log("Not at the portal"), Snapshot("no-portal")
+    return false
 }
 EndsAtRamp() => HOMES.Has(Stat.field) && (home := HOMES[Stat.field])[home.Length] = "s 2.7" && home[home.Length - 1] ~= "^d \d"
 ; The way home ends up against the wall of hives. A bump on the way can leave you short of it, so go on until nothing moves anymore
@@ -1973,15 +2001,21 @@ GoHome() {
     global RouteMissed := false
     RunSteps(HOMES[field])
     FinishTurn(), Steer("")
-    if (RouteMissed && FindMyself())    ; that way didn't work, but there's another field close by to go home from
+    static again := 0
+    if (RouteMissed && ++again <= 3 && FindMyself())    ; that way didn't work, but there's another field close by to go home from
         return GoHome()
     LookToward(RouteCam)
     last := HOMES[field][HOMES[field].Length]
     if (last = "wall" ? HomeByWall(true) : last = "row" ? FindHive(false, "d") : FindHive())
-        return AtHome := ViewKnown := true
+        return (again := 0, AtHome := ViewKnown := true)
     Snapshot("no-hive-walking")
     if HomeByWall(HOMES[field][HOMES[field].Length] != "wall")
-        return AtHome := true
+        return (again := 0, AtHome := true)
+    if (++again <= 3 && FindMyself()) {
+        Log("Not home, but I know where I am again. Once more from " Stat.field)
+        return GoHome()
+    }
+    again := 0
     throw StopRun("Couldn't find the hive on foot. I stopped so you keep your pollen. Walk to your hive and press Start")
 }
 ; Along the hives, left from the ramp first, until your own hive's prompt shows.
