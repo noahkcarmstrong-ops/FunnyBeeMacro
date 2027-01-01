@@ -20,7 +20,40 @@ Only trips in the real game. A new way starts again at 0. "Lost" counts every ti
 
 - 15:48:48 v0.47.104.1 BAD F2 again after zooming out, grass 0.00. No departure.
 
+- 15:51:06 v0.47.104.1 BAD F2, daylight and grass 0.00 despite visible flowers. No departure.
+
+- 15:52:46 v0.47.104.2 F2 BAD at hive during conversion. Correct rejection, excluded from Pepper attempts.
+
+- 15:54:32 v0.47.104.3 BAD outbound, facing-fields and ramp showed camera underneath avatar. Stopped at step 31. No return.
+
+- 15:55:24 v0.47.104.3 BAD outbound after tilt correction. Caught right of snowy platform at step 14, reached 35 gate late and ended below map path.
+
+- 15:56:42 v0.47.104.4 BAD outbound. Fell to lower step after wa 5, then wedged left of 35 gate. No return.
+
+- 15:57:35 v0.47.104.5 BAD outbound. Short climb reached snowy platform, hit green frame left of 35 opening at step 20. No return.
+
+- 15:58:31 v0.47.104.6 BAD outbound. Longer slide reached green gate frame before the upward jump. No return.
+
+- 15:59:29 v0.47.104.7 BAD startup. Three missing prompts, still at 35 gate. Short slide untested.
+
+- 16:00:47 v0.47.104.7 BAD outbound. Shorter diagonal still reached green frame by step 18. No return.
+
+- 16:01:52 v0.47.104.8 BAD outbound. Backing off six tiles overshot the brown ledge and dropped onto red platform.
+
+- 16:02:58 v0.47.104.9 BAD startup. Still on red platform after 3 tries. No departure.
+
+- 16:03:59 v0.47.104.10 BAD startup. Three diagnostic shots show no menu after corner clicks. No departure.
+
+- 16:04:57 v0.47.104.11 BAD outbound. Keyboard menu opened first try. Three tiles back hit seam and dropped below ledge.
+
+- 16:05:57 v0.47.104.12 BAD outbound. 1.5 tile backstep still fell through seam. Keyboard menu worked.
+
+- 16:06:24 v0.47.104.13 BAD startup. Pollen unreadable. Reset refused. No departure.
+- 16:06:29 v0.47.104.13 BAD startup. Pollen unreadable again. Reset refused, auto-rejoin started. Stopped. Diagonal jump untested.
+
 ## Bugs (not about one zone)
+- Codex: two unreadable pollen checks triggered auto-rejoin at 16:06:29 before any route started. Check window visibility before escalating to rejoin.
+- Codex: two cases where three reset attempts left avatar in original location, then CheckClaim looked for hives (15:59 and 16:02). Investigating test menu input locally.
 - Codex: F2 missed a visible Pepper field twice at night with a Red Clay Planter, Bloom and bees in the middle. f2-look-2 and 4 show flowers, 1 and 3 show sky. Investigating positioning only.
 - Codex 15:44 Pepper departure: two missing hive prompts, then Hive wall by direction chose 3. facing-fields.jpg shows an angled view, ramp.jpg still at the hive, step 07 in the ticket shop. No purchase. Needs a ramp check before leaving.
 - Movespeed: the game's page keeps the Haste number for a while after Haste is gone, so the base speed was read 30% too high. Fixed in lib/Speed.ahk.
