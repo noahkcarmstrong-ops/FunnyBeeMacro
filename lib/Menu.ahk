@@ -94,7 +94,7 @@ BuildMenu() {
         {key: "Pattern", label: "Pattern", list: PATTERNS, show: NoQuest},
         {key: "Goal", label: "Goal", list: GOALS, show: NoQuest},
         {key: "GoalAmount", label: "Goal number", hint: "", show: (*) => NoQuest() && S["Goal"] != GOALS[1]},
-        {key: "Extras", label: "New stuff", list: ["Off", "On"], show: (*) => !NoQuest()}]     ; experimental quest helpers
+        {key: "Extras", label: "Hand in", list: ["Off", "On"], show: (*) => !NoQuest()}]     ; walks to the giver, claims it and takes the next one
     for d in OptionRows()               ; everything in the other tabs, see Options.ahk
         MENU_ROWS.Push(d)
     Ui.btns := [], Ui.rows := []
@@ -119,7 +119,7 @@ BuildMenu() {
     Ui.tabBtns := []
     for name in SETTING_TABS
         b := AddBtn(name, 0, 0, OpenTab.Bind(name), "tab"), b.tab := name, Ui.tabBtns.Push(b)
-    Ui.tabs := Spring(1, 300, 26), ColorTabs()
+    Ui.tabs := Spring(1, 300, 26), Ui.panel := Spring(0, 300, 26), ColorTabs(), BuildQuestTab()
     Ui.tools := Spring(NoQuest() ? 1 : 0, 300, 26)
     Ui.h := Spring(TargetHeight(), 300, 26)
     Menu1.OnEvent("Close", (*) => ExitApp())
@@ -150,6 +150,7 @@ ColorTabs() {
 ShowRows() {
     for r in Ui.rows
         r.open.to := RowOn(r.d) ? 1 : 0
+    Ui.panel.to := Ui.tab = "Quests" ? 1 : 0
     Ui.tools.to := Ui.tab = "Farm" && NoQuest() ? 1 : 0
     Ui.h.to := TargetHeight(), Wake()
 }
@@ -157,7 +158,7 @@ TargetHeight() {
     n := 0
     for row in Ui.rows
         n += row.open.to
-    return 64 + 42 * Ui.tabs.to + n * RowGap() + 8 + 54 + 42 * Ui.tools.to + 82
+    return 64 + 42 * Ui.tabs.to + QTAB_H * Ui.panel.to + n * RowGap() + 8 + 54 + 42 * Ui.tools.to + 82
 }
 ShapeMenu() {
     w := P(Ui.w), h := P(Ui.h.v)
@@ -336,7 +337,7 @@ MenuCommand(w, l, msg, hwnd) {
 At(l) => [(l << 48 >> 48) * 96 / A_ScreenDPI, (l << 32 >> 48) * 96 / A_ScreenDPI]
 BtnAt(x, y) {
     for b in Ui.btns
-        if (b.w && x >= b.x && x < b.x + b.w && y >= b.y - 2 && y < b.y + b.h + 5 && (!b.row || b.row.open.v > 0.7) && (!b.HasProp("tool") || Ui.tools.v > 0.7) && (!b.HasProp("tab") || Ui.tabs.v > 0.7))
+        if (b.w && x >= b.x && x < b.x + b.w && y >= b.y - 2 && y < b.y + b.h + 5 && (!b.row || b.row.open.v > 0.7) && (!b.HasProp("tool") || Ui.tools.v > 0.7) && (!b.HasProp("tab") || b.kind = "tab" || Ui.panel.v > 0.7))
             return b
     return 0
 }
@@ -451,7 +452,7 @@ OneFrame(lazy := false) {
         for sp in [b.hot, b.press, b.wob]
             if (sp.v != sp.to || sp.s)
                 moving := StepSpring(sp, dt) || moving
-    for sp in [Ui.tools, Ui.tabs]
+    for sp in [Ui.tools, Ui.tabs, Ui.panel]
         if (sp.v != sp.to || sp.s)
             moving := StepSpring(sp, dt) || moving
     if StepSpring(Ui.h, dt)
@@ -514,6 +515,9 @@ PaintMenu(gfx, all := false) {
     for b in Ui.tabBtns
         looks1 .= Looks(b)
     parts.Push({id: "tabs", a: 58, b: 104, sig: looks1, draw: PaintTabs.Bind(gfx, tabs)})
+    if (Ui.panel.v > 0.02)
+        parts.Push({id: "quests", a: y - 2, b: y + QTAB_H * Ui.panel.v + 2, sig: Ui.panel.v " " QuestSig(), draw: PaintQuests.Bind(gfx, y, Max(0, Min(1, Ui.panel.v)))})
+    y += QTAB_H * Ui.panel.v
     for row in Ui.rows {
         o := Max(0, Min(1, row.open.v))
         sig := y " " o " " row.enter.v " " row.slide.v " " row.focus.v " " Looks(row.pill) RowText(row)
@@ -575,7 +579,7 @@ PaintMenu(gfx, all := false) {
 PaintTabs(gfx, open) {
     for b in Ui.tabBtns
         if (open > 0.03)
-            PaintBtn(gfx, b, 14 + (A_Index - 1) * 56, 66 - 14 * (1 - open), 52, 26, 10, 255 * open ** 2)
+            PaintBtn(gfx, b, 12 + (A_Index - 1) * 48.3, 66 - 14 * (1 - open), 46, 26, 10, 255 * open ** 2)
 }
 PaintBig(gfx, y, alpha, glow) {
     RoundBox(gfx, 0xCFFF6A, 12 - glow * 2, y - 4 - glow * 2, 166 + glow * 4, 50 + glow * 4, 18, 70 * glow * alpha / 255)
@@ -592,7 +596,7 @@ SpeedText() {                           ; "Speed 46 = 29.7 + Haste x4 + Bear"
 }
 PaintFoot(gfx, y, alpha) {
     need := PLACES[S["Field"]].bees
-    Write_(gfx, Ui.tab != "Farm" ? TabHint() : !NoQuest() ? "It picks the best fields for your quests" : S["Field"] (need ? " needs " need " bees" : " is open to everyone"), 16, y + 136, 328, 18, 12, 0x6B5E10, alpha)
+    Write_(gfx, Ui.tab != "Farm" ? TabHint() : !NoQuest() ? QuestFoot() : S["Field"] (need ? " needs " need " bees" : " is open to everyone"), 16, y + 136, 328, 18, 12, 0x6B5E10, alpha)
     Write_(gfx, S["BarY"] != "" ? SpeedText() (Running && SpeedWhy != "" ? "" : "   -   version " VERSION) : "Ready   -   version " VERSION, 16, y + 154, 328, 18, 12, 0x8A7A1C, alpha)
     if ((state := Sight.state != "" ? Sight.state : Upd.state) != "")
         Write_(gfx, state, 16, y + 170, 328, 18, 11, InStr(state, "up to") ? 0x8A7A1C : 0xB05A00, alpha)
@@ -715,5 +719,5 @@ PaintBtn(gfx, b, x, y, w, h, r, a, arrow := 0) {
         cx := fx + fw / 2 + arrow * (2.5 * hot + 3 * wob), cy := fy + h / 2, z := 5 + hot
         Gdip_FillPolygon(gfx, Brush(b.ink, a), [[cx - arrow * z * 0.7, cy - z], [cx + arrow * z * 0.9, cy], [cx - arrow * z * 0.7, cy + z]])
     } else
-        Write_(gfx, b.text, fx, fy, fw, h, b.kind = "big" ? 19 : b.text = "×" || b.text = "–" ? 20 : b.kind = "tab" ? 12 : 15, b.ink, a)
+        Write_(gfx, b.text, fx, fy, fw, h, b.kind = "big" ? 19 : b.text = "×" || b.text = "–" ? 20 : b.kind = "tab" ? 11 : b.kind = "chip" ? 12 : 15, b.ink, a)
 }

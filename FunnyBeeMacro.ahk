@@ -48,6 +48,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Flowers.ahk
 #Include lib\Patterns.ahk
 #Include lib\Options.ahk
+#Include lib\QuestTab.ahk
 #Include lib\World.ahk
 #Include lib\Scene.ahk
 
@@ -1954,6 +1955,8 @@ StartRun(here1) {
             break
         }
     }
+    if (why != "" && Running && Quest.on && !Quest.done && !Quest.all && !(why ~= "i)time limit|^Goal done"))
+        CountQuest(Quest.title, 0)      ; it ended by itself and the quest isn't finished
     if (why != "")
         StopMacro(why)
     ReleaseAll()

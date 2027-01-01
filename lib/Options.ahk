@@ -1,5 +1,5 @@
 ; The settings in the tabs: what there is, and what each one does. Every row here changes how it plays, nothing is for show.
-global SETTING_TABS := ["Farm", "You", "Zones", "Tokens", "Safety", "Screen"]
+global SETTING_TABS := ["Farm", "Quests", "You", "Zones", "Tokens", "Safety", "Screen"]
 global OPTION_DEFAULTS := Map("Bees", "", "SpeedMode", "Auto", "Field2", "None", "Field3", "None", "SwitchMinutes", 20, "SellAt", 95, "GoHome", "Fastest"
     , "Tokens", "All", "Reach", "Whole zone", "Favorite", "None", "Mobs", "Dodge", "LeaveAt", 45, "Deadly", "Leave", "LostReset", "On"
     , "ChamZone", "On", "ChamTokens", "On", "ChamMobs", "On")
@@ -32,7 +32,7 @@ OptionRows() => [
     {tab: "Screen", key: "ChamTokens", label: "Token rings", list: ["On", "Off"], show: (*) => S["Chams"] = "On"},
     {tab: "Screen", key: "ChamMobs", label: "Mob boxes", list: ["On", "Off"], show: (*) => S["Chams"] = "On"},
     {tab: "Screen", key: "HudCorner", label: "Info box", list: ["Bottom left", "Bottom right", "Top left", "Top right"]}]
-TabHint() => Map("You", "Your account, so it knows what you can do", "Zones", "Where it farms, when it sells, how it gets there", "Tokens", "What it runs after"
+TabHint() => Map("Quests", "Pick who you do quests for, and which one", "You", "Your account, so it knows what you can do", "Zones", "Where it farms, when it sells, how it gets there", "Tokens", "What it runs after"
     , "Safety", "When it dodges, leaves or resets", "Screen", "What you see while it works")[Ui.tab]
 
 ; How many bees you have decides which zones it may go to. 0: you didn't say
