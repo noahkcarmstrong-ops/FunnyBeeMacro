@@ -109,18 +109,19 @@ ListenForTyping() {
 }
 TypingStarted(ear, vk, sc) {
     global TypedAt
+    static waiting := []
     name := GetKeyName(Format("vk{:x}sc{:x}", vk, sc))
     if (StrLen(name) > 1 && name != "Space" && name != "Backspace")
         return                          ; arrows, volume, Shift and so on do what they always do
-    ear.Stop()
-    if (!Running || !WinExist(TypeTo))
-        return Send("{Blind}{" Format("vk{:x}sc{:x}", vk, sc) "}")      ; the key was caught, so still pass it on
+    waiting.Push("{Blind}{" Format("vk{:x}sc{:x}", vk, sc) "}")
+    if (waiting.Length > 1)
+        return                          ; a fast typer: the first letter is still bringing the window back
     TypedAt := A_TickCount
-    try {
-        WinActivate TypeTo
-        if WinWaitActive(TypeTo, , 0.3)
-            Send "{Blind}{" Format("vk{:x}sc{:x}", vk, sc) "}"
-    }
+    if (Running && WinExist(TypeTo))
+        try WinActivate(TypeTo), WinWaitActive(TypeTo, , 0.3)
+    keys := waiting, waiting := [], ear.Stop()
+    for key in keys
+        Send key
 }
 ; Was a keyboard key pressed since the last time? Volume and music keys don't count.
 KeyTouched() {

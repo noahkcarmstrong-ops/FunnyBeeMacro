@@ -425,8 +425,12 @@ CheckCam(place) {
     if OddView
         return (OddView := false, CamTime := A_TickCount, RightWay(place, false, true))
     ; the flowers line up with us, so the camera can only be straight or turned by exactly a quarter
-    if (A_TickCount - GridAt < 400 && GridFit > 45 && (BigOff <= 6 || place.HasProp("blind")))
+    ; or half way round. Then the edges are off by a lot. Where things hide the edges that says less, so not too often there
+    static blindAt := 0
+    if (A_TickCount - GridAt < 400 && GridFit > 45 && (BigOff <= 6 || place.HasProp("blind") && A_TickCount - blindAt < 20000))
         return (CamTime := CamChecked := A_TickCount, BigOff := 0)
+    if place.HasProp("blind")
+        blindAt := A_TickCount
     asked := !CamTime, CamTime := A_TickCount, was := 999
     global CamChecked := A_TickCount
     loop 2 {                            ; two looks that say the same, so a bubble or a bee can't fool it
