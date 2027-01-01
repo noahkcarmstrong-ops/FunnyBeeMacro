@@ -18,6 +18,8 @@ SetKeyDelay -1, -1
 CoordMode "Pixel", "Client"
 CoordMode "Mouse", "Client"
 SetWorkingDir A_ScriptDir
+try TraySetIcon(A_ScriptDir "\FunnyBeeMacro.exe")      ; started from the .ahk file it would wear AutoHotkey's logo
+try DllCall("shell32\SetCurrentProcessExplicitAppUserModelID", "wstr", "FunnyBee.Macro")
 try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels on every monitor, also when they're scaled differently
 #Include lib\Gdip_All.ahk
 #Include lib\Gdip_ImageSearch.ahk
@@ -51,6 +53,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Patterns.ahk
 #Include lib\Options.ahk
 #Include lib\QuestRead.ahk
+#Include lib\QuestMenu.ahk
 #Include lib\QuestTab.ahk
 #Include lib\ZoneTab.ahk
 #Include lib\World.ahk
@@ -2471,9 +2474,9 @@ FarmLoop(guessed) {
         px += side * step[2] * part, py += up * step[2] * part
         path.Push([px, py])
     }
-    if SPOTS.Has(pattern) {
+    if WAYS.Has(pattern) {
         path := []
-        for p in SPOTS[pattern]
+        for p in WAYS[pattern]
             path.Push([p[1] * Min(10, place.wide * 0.78), p[2] * Min(10, place.long * 0.78)])
     }
     loop {

@@ -127,7 +127,7 @@ ParseQuests(lines) {
 }
 ; Works out what a task wants, how far along it is, and where to do it.
 ReadTask(t) {
-    text := FixWords(t.text), t.have := 0, t.need := 0, t.kind := "", t.fields := [], t.pct := 0
+    text := CleanWords(t.text), t.have := 0, t.need := 0, t.kind := "", t.fields := [], t.pct := 0
     while (new := RegExReplace(text, "(?<=[\d.,])[oO](?=[\doO.,/]|\b)|(?<=[/\s])[oO](?=\d)", "0")) != text
         text := new
     text := RegExReplace(text, "\bIO\b", "10")
@@ -171,7 +171,7 @@ ReadTask(t) {
         t.petals := true
         return
     }
-    if (Near(text, "Pollen") <= 1) {
+    if (Near(text, "Pollen") <= 1 || t.need >= 1000 && RegExMatch(text, "i)^\W*collect [\d.,]+ (red|blue|white)\b") && !RegExMatch(text, "i)token|petal|goo")) {
         t.kind := "pollen"
         best := 2
         for f in FIELDS {
@@ -255,29 +255,10 @@ SetupQuest(skipIt := false) {
     if (S["Quest"] = "Off" || skipIt)
         return ""
     Sleep 400
-    list := ReadQuests()
-    if !HasTasks(list) {                ; the list is closed or another page is open, so press the ? button
-        UpdateWindow()
-        PointAt(84, offsetY + 120)
-        Sleep 60
-        Click
-        Sleep 250
-        PointAt(350, offsetY + 100)
-        Sleep 900
-        list := ReadQuests()
-    }
-    if (QuestsOpen() && (S["Quest"] = ALL_QUESTS || S["Quest"] = "Fastest one" || !FindQuest(list, S["Quest"]))) {     ; the rest of the list counts too
-        whole := ScanQuests()
-        if whole.Length {
-            list := []
-            for q in whole
-                list.Push({title: q.title, y: q.y, tasks: Left(q.tasks), every: q.tasks, complete: q.complete, bars: false, who: q.who}), q.HasProp("talk") && list[list.Length].talk := q.talk
-        }
-    } else
-        LogQuests(list)
+    list := WholeList()                 ; all of them, from the quest menu
     if !HasTasks(list) {
         Snapshot("no-quests")
-        return "I can't read your quest list. Open it (the ? button at the top left) and press Start again."
+        return "I can't read your quest menu (the ? button at the top left). Try once more."
     }
     pick := 0
     if (S["Quest"] = ALL_QUESTS) {
@@ -402,14 +383,12 @@ SortFields() {
 ; What's left to do, from the quest you picked or from all of them together.
 QuestNow(list) {
     if !Quest.all
-        return FindQuest(list, Quest.title)
+        return FindQuest(list, Quest.title) || ((q := FindQuest(QTab.list, Quest.title)) ? Running1(q) : 0)      ; not pinned? Then the way we last saw it
     out := {title: "All quests", tasks: [], bars: false, complete: list.Length > 0}, Quest.skipped := ""
-    if (list.Length && list[list.Length].y > windowHeight * 0.7) {     ; the list goes on below the screen: those still count
-        list := list.Clone()
-        for q in QTab.list
-            if (!q.complete && !FindSame(list, q.title))
-                list.Push({title: q.title, y: 0, tasks: Left(q.tasks), complete: false, bars: false})
-    }
+    list := list.Clone()
+    for q in QTab.list                  ; the ones that aren't pinned on the screen count too
+        if !FindSame(list, q.title)
+            list.Push(Running1(q))
     for one in list {
         if !one.complete
             out.complete := false
@@ -461,12 +440,7 @@ QuestTick(force := false) {
     if (Dirs != "")
         Steer("")                       ; stand still, reading takes a moment
     Quest.last := A_TickCount
-    list := ReadQuests()
-    if (force && !list.Length) {        ; at the hive: something closed the quest list, so open it again
-        MenuTab(84, TabOff), list := ReadQuests()
-        if !list.Length
-            MenuTab(84, TabOff)
-    }
+    list := force ? WholeList() : ReadQuests()       ; at the hive there's time for the whole menu. In a field only what's pinned on the screen
     q := QuestNow(list)
     if !q {
         if (list.Length && ++Quest.missing >= 8) {

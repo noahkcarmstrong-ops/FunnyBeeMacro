@@ -122,14 +122,14 @@ SinceClaim(name) {                      ; minutes since we last took a quest fro
 ClaimQuests() {
     global Quest, AtHome
     loop 6 {
-        list := ReadQuests()
+        list := WholeList()
         for q in list                   ; say once which ones are yours to claim
             if (q.complete && (why := ClaimProblem(q)) != "" && why != "wait" && !ClaimTold.Has(q.title))
                 ClaimTold[q.title] := true, Tell(q.title " is done! Please claim it yourself: " why ".")
         if !(q := CanClaim(list))
             break
         Wait(300)
-        again := FindSame(ReadQuests(), q.title)
+        again := FindSame(WholeList(0), q.title)
         if (!again || !again.complete)
             break                       ; misread, the next trip looks again
         if (PollenPct() != 0 && !Convert())
@@ -223,26 +223,13 @@ FindSame(list, title) {
 ; Reads the list again to see if the claim worked: the quest is gone, or it started over with new tasks.
 ; Has to look the same twice. Returns the new list, or 0.
 AfterVisit(before, q) {
-    good := 0, still := 0
-    loop 8 {
-        if (A_Index > 1)
-            Wait(500)
-        list := ReadQuests()
-        if !HasTasks(list) {
-            if (A_Index = 2 || A_Index = 5)     ; the talk closed the list: press the ? button
-                UpdateWindow(), PointAt(84, offsetY + 120), Wait(60), Click(), Wait(250), PointAt(350, offsetY + 100), Wait(900)
+    loop 3 {
+        list := WholeList(0)
+        if !HasTasks(list)
             continue
-        }
         now := FindSame(list, q.title)
-        if (now && now.complete) {
-            if (++still >= 2)
-                return 0
-            good := 0
-        } else if (now ? now.tasks.Length : list.Length >= before.Length - 1) {
-            if (++good >= 2)
-                return list
-            still := 0
-        }
+        if (!now || !now.complete)
+            return list
     }
     return 0
 }

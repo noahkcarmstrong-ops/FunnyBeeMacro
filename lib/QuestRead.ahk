@@ -46,6 +46,9 @@ ReadBoxes(bmp, words := true) {
         } else if (r.k = "t" && i < runs.Length && runs[i + 1].k = "b" && runs[i + 1].a - r.b <= 8)
             last := r.b, out.Push({title: words ? ReadName(bmp, r.b) : "", y: (r.b - 10), tasks: [], complete: false, face: 0})
     }
+    return FinishedOnes(out)
+}
+FinishedOnes(out) {
     for q in out {                      ; "Complete! Talk to Black Bear" is a bar too, a full one
         for t in q.tasks
             if (t.HasProp("raw") && Near(t.raw, "Complete! Talk to") <= 4)
@@ -74,10 +77,10 @@ ReadName(bmp, bottom) {
     return CleanTitle(best)
 }
 ; Reads a task a few times and keeps the one whose numbers fit the green bar
-ReadBar(bmp, r) {
+ReadBar(bmp, r, menu := false) {
     best := 0, off := 999
     for mode in [85, 100, 0, 120] {
-        t := {text: CutText(bmp, 6, r.a - 1, 250, r.b - r.a + 3, mode)}
+        t := {text: menu ? CutText(bmp, 16, r.a, 288, r.b - r.a + 1, mode) : CutText(bmp, 6, r.a - 1, 250, r.b - r.a + 3, mode)}
         if (StrLen(t.text) < 5)
             continue
         ReadTask(t), miss := Abs(t.pct - r.pct) + (t.kind = "" ? 25 : 0) + (t.need ? 0 : 20)
@@ -88,7 +91,7 @@ ReadBar(bmp, r) {
     }
     if !best
         best := {text: "?", kind: "", have: 0, need: 0, pct: 0, fields: []}
-    best.raw := best.text
+    best.raw := best.text, best.a := r.a, best.b := r.b
     ; "...complete Round 10 or higher. 0/1": the number that counts is the one at the end, if it fits the bar
     if (RegExMatch(best.text, "([\d.,]*\d)\s*/\s*([\d.,]*\d)\D*$", &m) && (n := Digits(m[2])) && Abs(100 * Digits(m[1]) / n - r.pct) < 1.5)
         best.have := Digits(m[1]), best.need := n, best.pct := r.pct
@@ -164,6 +167,12 @@ ReadQuests(mode := "", bmp := 0) {
         list := ReadBoxes(bmp), look := now, at := A_TickCount, old := list
         for i, q in list
             q.every := q.tasks, q.boxes := fresh[i].tasks, q.bars := false
+        DirCreate "pictures\from your game"
+        for q in list {                 ; the little face in front is the icon in the Quests tab. It stays on this PC
+            file := "pictures\from your game\" (who := BEARS[BearOf(q.title)].name) ".png"
+            if (InStr(q.title, who) && !FileExist(file))
+                face := FaceOf(bmp, q.y + 10), Gdip_SaveBitmapToFile(face, file), Gdip_DisposeImage(face)
+        }
     }
     for q in list
         q.tasks := Left(q.every)
@@ -173,36 +182,27 @@ ReadQuests(mode := "", bmp := 0) {
     return list
 }
 ; ---------------------------------------------------------------- nice and clean again
-global GAME_WORDS := ["Pollen", "Tokens", "Honey", "Collect", "Defeat", "Catch", "Ladybugs", "Rhino Beetles", "Spiders", "Scorpions", "Werewolves", "Mantises", "Strawberry", "Blueberry"
-    , "Sunflower", "Pineapple", "Dandelion", "Mushroom", "Flower", "Clover", "Bamboo", "Spider", "Stump", "Cactus", "Pumpkin", "Mountain", "Coconut", "Pepper", "Forest", "Patch", "Field"
-    , "Planter", "Window", "Stickers", "Science", "Petals", "Bloom", "Booster", "Dispenser", "Treats", "Nectar", "Minutes", "Haste", "Focus", "Bomb", "Sprout", "Leaves", "Bubbles", "Vicious"]
-KnownWords() {
-    static all := ""
-    if (all = "")
-        for w in GAME_WORDS
-            all .= (all = "" ? "" : "|") w
-    return all
-}
+global GAME_WORDS := ["Pollen", "Token", "Tokens", "Honey", "Collect", "Defeat", "Catch", "Ladybug", "Ladybugs", "Rhino", "Beetle", "Beetles", "Spider", "Scorpion", "Werewolf", "Werewolves", "Mantis", "Mantises", "Strawberry", "Blueberry"
+    , "Sunflower", "Pineapple", "Dandelion", "Mushroom", "Flower", "Clover", "Bamboo", "Stump", "Cactus", "Pumpkin", "Mountain", "Coconut", "Pepper", "Forest", "Patch", "Field", "Rose", "White", "Blue"
+    , "Planter", "Window", "Sticker", "Science", "Petal", "Bloom", "Booster", "Dispenser", "Treat", "Nectar", "Minute", "Haste", "Focus", "Bomb", "Sprout", "Leaves", "Bubbles", "Vicious", "Obtain"
+    , "Complete", "Activate", "Combo", "Challenge", "Round", "Higher", "Then", "Retro", "Swarm", "Hive", "Give", "Mutation", "Times", "Boost", "Talk", "Bear", "Black", "Brown", "Polar", "Mother", "Panda"
+    , "Spirit", "From", "With", "Using", "Level", "Gifted", "Royal", "Jelly", "Gumdrops", "Ticket", "Clock", "Wealth", "Convert", "Craft", "Feed", "Plant", "Harvest", "Discover", "Donate", "Share", "Ants"
+    , "Army", "Giant", "Flying", "Queen", "Mondo", "Chick", "Tunnel", "King", "Stick", "Inspire", "Melody", "Snowflake", "Glitter", "Enzymes", "Extract", "Bitterberries", "Bees", "Your", "Make", "Spawn"
+    , "Link", "Bloom", "Pink", "Cyan", "Violet", "Green", "Scarlet", "Yellow", "Gray", "Goo", "Gummy", "Ability", "Different", "Into", "Each", "Shower", "Meteor", "Memory", "Lights", "Beesmas", "Cream", "Candles", "Feast", "Presents", "Match", "Play", "Sprinkler"]
 ; The task the way the game means it: "Collect 25,000 Blue Pollen"
 TaskText(t) {
     if t.HasProp("show")
         return t.show
-    text := FixWords(t.text)
+    text := CleanWords(t.text)
     if (t.kind = "pollen" && t.need > 0 && RegExMatch(text, "i)^\W*c[o0][l1I|]{2}ect\b") && Near(text, "Pollen") <= 1 && !t.HasProp("petals")) {
         f := NamedField(text), f := f = "" && t.fields.Length = 1 ? t.fields[1] : f
         return t.show := "Collect " Commas(t.need) " " (t.HasProp("color") ? t.color " " : "") "Pollen" (f = "" ? "" : " from the " f " " (f = "Pineapple" || f = "Pumpkin" || f = "Pepper" ? "Patch" : f = "Pine Tree" ? "Forest" : "Field"))
     }
     text := Trim(RegExReplace(text, "[\s.:]*[\d.,oOlI|]*\s*/\s*[\d.,\soOlI|]*\D{0,2}$"), " ."), out := ""
     loop parse text, " " {
-        word := A_LoopField, bare := RegExReplace(word, "^\W+|\W+$")
+        word := A_LoopField
         if (RegExMatch(word, "^\d[\d.,]*$") && Digits(word) > 999)
             word := Commas(Digits(word))
-        else if (StrLen(bare) >= 5 && !InStr("|" KnownWords() "|", "|" bare "|"))
-            for good in GAME_WORDS
-                if (bare != good && Abs(StrLen(good) - StrLen(bare)) <= 1 && Near(bare, good) <= 1 && Near(good, bare) <= 1 && good "s" != bare && bare "s" != good) {
-                    word := StrReplace(word, bare, good)
-                    break
-                }
         out .= (out = "" ? "" : " ") word
     }
     return t.show := out
@@ -210,7 +210,7 @@ TaskText(t) {
 ; The name the way the game writes it
 CleanTitle(title) {
     title := Trim(RegExReplace(title, "^[^A-Za-z]+"))
-    title := RegExReplace(RegExReplace(title, "(?<=[A-Za-z])1(?=[a-z])", "l"), "(?<=[A-Za-z])0(?=[a-z])", "o")
+    title := RegExReplace(RegExReplace(title, "(?<=[a-z])1(?![0-9])", "l"), "(?<=[A-Za-z])0(?=[a-z])", "o")
     for b in BEARS                      ; "Po1ar Bear: Mashed B1ooms"
         if (A_Index < BEARS.Length && !InStr(title, b.name) && Near(SubStr(title, 1, StrLen(b.name)), b.name) <= 2)
             return b.name SubStr(title, StrLen(b.name) + 1)
@@ -218,5 +218,9 @@ CleanTitle(title) {
     for known in BLACK_QUESTS
         if (Abs(StrLen(bare) - StrLen(known)) <= 1 && Near(bare, known) <= (StrLen(known) > 9 ? 2 : 1))
             return known num
-    return title
+    at := InStr(title, ":"), name := Trim(SubStr(title, at + 1)), best := "", title := RegExReplace(title, "^((?:\w+ (?:Bear|Bee)))[.;,]", "$1:"), at := InStr(title, ":"), name := Trim(SubStr(title, at + 1)), off := Max(1, StrLen(name) // 4) + 0.5
+    for known in QUEST_NAMES
+        if (Abs(StrLen(known) - StrLen(name)) <= 2 && (n := Letters(StrLower(name), StrLower(known))) < off)
+            best := known, off := n
+    return best != "" && at ? SubStr(title, 1, at) " " best : FixTypos(title)
 }
