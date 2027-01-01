@@ -1,5 +1,6 @@
 ; For testing in the real game: goes through the zones, a small bag each, and writes down how every trip went. Only when
 ; settings.ini says so: [Test] tour=Sunflower,Rose (or * for all you can enter), sellat=6
+global JoinFirst := false               ; do=join: go to your own server first, then start
 global FirstStamp := FileStamp()        ; the files this copy was started with
 global Tour := {list: [], at: 1, t0: 0, good: 0, bad: 0}
 ; New files while testing: go on with those after selling, nobody has to press anything.
@@ -72,6 +73,7 @@ TourOrders() {
         return Running && StopMacro("Stopped")
     if Running
         return
+    global JoinFirst := what = "join"
     try WinActivate(S["Target"]), WinWaitActive(S["Target"], , 3)
     SetTimer(() => StartMacro(what = "here"), -200)
 }

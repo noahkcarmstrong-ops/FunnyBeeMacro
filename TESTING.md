@@ -26,7 +26,8 @@ ways=blue
 do=start
 ```
    `tour` = the zones, one after the other, over and over. `sellat=6` = go home at 6%, so a trip takes a minute. `ways=blue` = use the new short
-   ways in BLUEWAYS where there is one. `do=start` starts it, `do=stop` stops it, `do=empty` starts once the bag is empty. F3 also stops.
+   ways in BLUEWAYS where there is one. `do=start` starts it, `do=stop` stops it, `do=empty` starts once the bag is empty,
+   `do=join` first joins your own server (paste its link under You > My server). F3 also stops.
 5. Changed a file while it runs? It picks that up by itself after the next time it sells. Raise VERSION (0.47.99.1, .2 ...) so the log shows it.
 
 ## Where things are
