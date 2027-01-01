@@ -2026,8 +2026,13 @@ GoHome() {
     finally HopAll := false
     FinishTurn(), Steer("")
     static again := 0
-    if (RouteMissed && ++again <= 3 && FindMyself())    ; that way didn't work, but there's another field close by to go home from
-        return GoHome()
+    if RouteMissed {                    ; that way didn't work, but there's another field close by to go home from
+        if (++again <= 3 && FindMyself())
+            return GoHome()
+        again := 0                      ; never go looking for the hives from the middle of nowhere
+        Snapshot("lost-with-pollen")
+        throw StopRun("Lost with pollen in your bag. I stopped so you don't lose it. Walk home and sell, then press Start")
+    }
     LookToward(RouteCam)
     last := HOMES[field][HOMES[field].Length]
     if (last = "wall" ? HomeByWall(true) : last = "row" ? FindHive(false, "d") : FindHive())
