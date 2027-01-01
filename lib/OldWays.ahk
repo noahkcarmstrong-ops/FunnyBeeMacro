@@ -66,17 +66,43 @@ HiveFrom(at) {
     Move("s", 4.2), Steer(""), Wait(200)
     if AtHive()
         return true
-    n := HiveSlot()
-    if (IsInteger(n) && n >= 1 && n <= 6 && n != at)
-        Move(n > at ? "a" : "d", Abs(n - at) * HIVE_GAP), Steer(""), Wait(250)
-    for way in ["", "a 1.5", "a 1.5", "d 4.5", "d 1.5", "a 3", "w 1.5", "a 1.5", "d 3", "s 3", "a 1.5"] {
-        if (way != "")
-            part := StrSplit(way, " "), Move(part[1], Number(part[2])), Steer(""), Wait(250)
-        if AtHive()
-            return true
+    ; The flight can land half a hive further left or right. So don't count on the distance: run that way until the button shows, and when it
+    ; doesn't, go back over the whole stretch slowly. It once stood right between two hives, looked 3 tiles around and then wandered off
+    n := HiveSlot(), known := IsInteger(n) && n >= 1 && n <= 6, way := known && n > at ? "a" : "d", far := known ? Abs(n - at) * HIVE_GAP : 20, back := way = "a" ? "d" : "a"
+    if (known && n = at)
+        far := 4
+    if SeekPad(way, far + 5, 0.5)
+        return true
+    if SeekPad(back, far + 12, 1.5)
+        return true
+    Move("w", 2), Steer("")             ; some hives are thicker, so a bit closer to the wall
+    if SeekPad(way, far + 14, 1.5)
+        return true
+    Log("Landed by the hives, but no button"), Snapshot("no-pad")
+    return false                        ; no walking around: GoHome knows what to do when it's lost
+}
+; Along the hives until your own button shows. Small steps run on, big ones stop every time to give the button a moment
+SeekPad(way, far, step) {
+    gone := 0
+    while (gone < far) {
+        if (step < 1)
+            Steer(way), Walk(step)
+        else
+            Move(way, step), Steer(""), Wait(230)
+        gone += step
+        if (PromptBlue() < 20 && !MakingHoney())
+            continue
+        Steer("")
+        loop 5 {                        ; maybe ran a little past it
+            Wait(220)
+            if AtHive()
+                return true
+            Move(way = "a" ? "d" : "a", 1.2), Steer("")
+        }
+        Move(way, 6), gone += 1         ; another button, so past that one
     }
-    Log("Landed by the hives, but no button yet"), Snapshot("no-pad")
-    return true                         ; the search along the whole row comes next
+    Steer("")
+    return false
 }
 ; On the cannon's platform: on to the button, fire, open the glider right away and hold forward until it lands by the hives
 ShotHome(color) {
