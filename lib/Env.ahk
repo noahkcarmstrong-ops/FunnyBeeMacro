@@ -119,7 +119,7 @@ EnvWatch(scan0, stride, &x, &y) {
     }
     Env.at := A_TickCount, g := Garden()
     for i, d in [dx, dy] {
-        least := g.exact[i] || same.Length < 6 ? 1.6 : 0.8
+        least := 1.6                    ; one flower off is for the flowers themselves to sort out
         if (Abs(d) < least)
             continue
         by := Round(d), Log("The map says I'm " Abs(by) " tiles more to the " (i = 1 ? by > 0 ? "right" : "left" : by > 0 ? "front" : "back") " of " Stat.field)

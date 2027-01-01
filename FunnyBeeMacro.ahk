@@ -56,8 +56,8 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\World.ahk
 #Include lib\Scene.ahk
 
-global VERSION := "0.47"
-global NEWS := "It hops so mobs can't hit you, has a new ESP with token timers, and finds the way home much better."    ; the popup after an update says this. Change it with every VERSION
+global VERSION := "0.48"
+global NEWS := "New menu with tabs: click your zone, see all your quests with progress bars, and settings for your account. It also knows where it is by the walls and rocks around a zone."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Most optimal", "Figure 8", "Sweep", "Snake", "X snake", "Corner snake", "Squares", "Diamonds", "Lines"]
 global GOALS := ["Until I press Stop", "Honey", "Minutes", "Bags"]

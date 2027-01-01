@@ -164,7 +164,7 @@ FitGarden(g, &x, &y) {
         }
         least := FPAD + 1 - lo, most := FPAD + size - hi    ; how far it may still be shifted
         move := least > 0 ? least : most < 0 ? most : 0
-        if (move && EnvSure())          ; the map of the island just said where we are, and that beats counting rows
+        if (Abs(move) > 1 && EnvSure())          ; the map of the island just said where we are, and that beats counting rows
             continue
         if move {                       ; only when it says the same three times
             g.same[i] := g.want[i] = move ? g.same[i] + 1 : 1, g.want[i] := move

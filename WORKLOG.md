@@ -28,3 +28,11 @@
   Also new: the ESP (Chams.ahk) with a countdown per token, a watchdog (150 seconds without anything new outside a field), dying is noticed, the cannon's button is read before pressing E (it ended up in the ticket shop), words decide if something is the hive (the red base looked like "Stop Making Honey").
 - Next (Noah, he goes on with it himself): the zones above, several clean rounds, token times (logged as "Watched ..." during a tour), position in Mushroom (Strawberry's grass on the ledge counts as its edge), quests that stop a run at night, test/zones.py doesn't check ways home.
 - To release it: run test/night.py and all of test/zones.py, then publish.sh from main.
+## 2027-01-01, Noah
+- 0.48: menu with tabs (Options.ahk, ZoneTab.ahk: click a zone, QuestTab.ahk: the quest list like in the game). QuestRead.ahk reads the quest list box by box and measures the green bars, words only get read when the boxes change.
+  Exact places of all zones and new ways home worked out on a full size copy of the island (World.ahk, Scene.ahk, Map.ahk). Real trips that got home and sold with them: Rose, Mountain Top, Pineapple, Bamboo, Pine Tree, Blue Flower, Spider, and Mushroom on foot.
+  NOT tried in the real game yet: the new ways home from Strawberry, Dandelion, Sunflower, Clover, Cactus, Pumpkin and Stump; handing in and getting quests with "Do my quests"; scrolling through the whole quest list.
+  Env.ahk + EnvMap.ahk (new): draws what should stand around the zone from every spot and direction and compares that with the screen. Found because Clover was farmed 180 degrees turned for a whole run (Noah, 00:57): the flowers had been learned the wrong way round
+  after a start with pollen in the bag. On 30 real pictures of 15 zones it had the direction right in 29. Direction and spot need their own proof, Mountain Top's walls look the same along its length.
+  The pretend game (test/game.ahk) draws the real surroundings now, with the same code.
+- Next: the zones above in the real game, the ESP outline turning with the camera, the way to Coconut and Pepper.
