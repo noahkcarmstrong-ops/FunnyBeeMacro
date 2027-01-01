@@ -1,5 +1,5 @@
-﻿; The zone pop-out: all zones as cards with a little picture. Click one and that's it. The pictures are drawn here, and a file in the pictures
-; folder with the zone's name takes their place.
+﻿; The zone pop-out: all zones as cards with a little picture. Click one and that's it. The pictures come out of your own game, and a file in
+; the pictures folder with the zone's name takes their place.
 global ZTAB_H := 424
 global Pick := {key: "Field", from: "Farm", cards: [], none: 0, back: 0}
 global ZONE_COLOR := Map("Blue Flower", "Blue", "Bamboo", "Blue", "Pine Tree", "Blue", "Stump", "Blue", "Mushroom", "Red", "Strawberry", "Red", "Rose", "Red", "Pepper", "Red"
@@ -51,61 +51,23 @@ PaintZones(gfx, y, open) {
     }
     Write_(gfx, MyBees() ? MyBees() " bees" : "Tell me your bees in the You tab", 244, y + 35 + 5 * 64 + 16, 104, 14, MyBees() ? 11 : 9, 0x7A6B12, a)
 }
+; A small real picture of the zone out of your own game. No picture yet? Then just the color of its flowers, until you've been there once
 ZonePicture(gfx, name, x, y, w, h, a) {
+    static asked := Map()
+    if (!asked.Has(name) && (asked[name] := true) && FileExist(was := "logs\above-" StrReplace(name, " ") ".jpg")) {
+        try bmp := Gdip_CreateBitmapFromFile(was), ZoneShot(name, bmp), Gdip_DisposeImage(bmp)
+    }
     if (pic := Picture(name))
         return DrawPicture(gfx, pic, x, y, w, h, a)
-    mix := Map("Blue", [0x4D7BE8, 0x3F68D0], "Red", [0xE8655A, 0xD24E44], "White", [0xEDEFF2, 0xD5DAE2], "Mixed", [0xF2C94C, 0xDDB032])[ZONE_COLOR[name]]
-    RoundBox(gfx, 0x3E8E3C, x, y, w, h, 9, a), keep := Clip(gfx, x + 1, y + 1, w - 2, h - 2)
-    loop 24 {                           ; flowers in this zone's color
-        fx := x + 4 + Mod(A_Index - 1, 5) * 7 + 3 * Mod((A_Index - 1) // 5, 2), fy := y + 5 + (A_Index - 1) // 5 * 10
-        Gdip_FillEllipse(gfx, Brush(mix[Mod(A_Index, 2) + 1], 150 * a / 255), fx, fy, 5, 5)
-    }
-    Gdip_FillEllipse(gfx, Brush(0x1F5A26, 90 * a / 255), x + 6, y + h - 14, w - 12, 9)
-    Emblem(gfx, name, x + w / 2, y + h / 2, 15, a), Unclip(gfx, keep)
+    RoundBox(gfx, Map("Blue", 0x6E93E6, "Red", 0xE0776D, "White", 0xDDE3E8, "Mixed", 0xE3C25A)[ZONE_COLOR[name]], x, y, w, h, 8, a * 0.6)
 }
-; One simple drawing for every zone. Sizes are in parts of r
-Emblem(gfx, name, x, y, r, a) {
-    O := (cx, cy, rx, ry, rgb) => Gdip_FillEllipse(gfx, Brush(rgb, a), x + (cx - rx) * r, y + (cy - ry) * r, 2 * rx * r, 2 * ry * r)
-    B := (x1, y1, w1, h1, rgb, round1 := 0.1) => RoundBox(gfx, rgb, x + x1 * r, y + y1 * r, w1 * r, h1 * r, round1 * r, a)
-    G := (rgb, pts*) => Gdip_FillPolygon(gfx, Brush(rgb, a), Grow(pts, x, y, r))
-    Petals(n, far, size, rgb, cx := 0, cy := 0) {
-        loop n
-            t1 := (A_Index - 1) * 6.2832 / n, O(cx + far * Cos(t1), cy + far * Sin(t1), size, size, rgb)
-    }
-    switch name {
-        case "Sunflower": B(-0.08, 0.3, 0.16, 0.95, 0x2F7D32), Petals(10, 0.62, 0.27, 0xFFC928, 0, -0.2), O(0, -0.2, 0.46, 0.46, 0x6B3E1D)
-        case "Dandelion": B(-0.06, 0.1, 0.12, 1.1, 0x4C8F3A), Petals(12, 0.55, 0.17, 0xFFFFFF, 0, -0.35), O(0, -0.35, 0.45, 0.45, 0xF4F6F8), O(0, -0.35, 0.16, 0.16, 0xC9B27A)
-        case "Mushroom": B(-0.25, 0, 0.5, 0.95, 0xF3E6CF, 0.2), O(0, -0.15, 0.95, 0.62, 0xD8392F), B(-0.95, -0.1, 1.9, 0.25, 0xD8392F), O(-0.4, -0.35, 0.16, 0.14, 0xFFFFFF), O(0.3, -0.45, 0.19, 0.16, 0xFFFFFF), O(0.6, -0.1, 0.12, 0.1, 0xFFFFFF)
-        case "Blue Flower": B(-0.07, 0.2, 0.14, 1, 0x2F7D32), Petals(5, 0.48, 0.4, 0x3F74F2, 0, -0.2), O(0, -0.2, 0.25, 0.25, 0xFFE066)
-        case "Clover": B(-0.06, 0.1, 0.12, 1, 0x1F6B2B), Petals(4, 0.5, 0.44, 0x38B449, 0, -0.15), Petals(4, 0.5, 0.22, 0x6FD67A, 0, -0.15)
-        case "Strawberry": G(0xE3342F, [-0.75, -0.45], [0.75, -0.45], [0.45, 0.45], [0, 1.05], [-0.45, 0.45]), O(-0.38, -0.3, 0.42, 0.4, 0xE3342F), O(0.38, -0.3, 0.42, 0.4, 0xE3342F), G(0x3FA34D, [-0.6, -0.75], [0, -0.35], [0.6, -0.75], [0.2, -0.85], [0, -1.15], [-0.2, -0.85])
-            , O(-0.3, 0, 0.06, 0.09, 0xFFE08A), O(0.3, 0, 0.06, 0.09, 0xFFE08A), O(0, 0.35, 0.06, 0.09, 0xFFE08A), O(0, -0.15, 0.06, 0.09, 0xFFE08A)
-        case "Spider":
-            for side in [-1, 1]
-                for leg in [-0.35, -0.05, 0.25, 0.5]
-                    G(0x26222B, [0, leg], [side * 0.75, leg - 0.38], [side * 1.05, leg + 0.15], [side * 0.72, leg - 0.25], [0, leg + 0.1])
-            O(0, 0.25, 0.55, 0.6, 0x39333F), O(0, -0.42, 0.36, 0.34, 0x39333F), O(-0.13, -0.47, 0.08, 0.1, 0xFF5252), O(0.13, -0.47, 0.08, 0.1, 0xFF5252)
-        case "Bamboo":
-            for p1 in [[-0.6, -0.9, 1.9], [-0.12, -1.15, 2.2], [0.36, -0.75, 1.8]] {
-                B(p1[1], p1[2], 0.26, p1[3], 0x5DBB3F, 0.08)
-                loop 3
-                    B(p1[1] - 0.04, p1[2] + A_Index * 0.5, 0.34, 0.08, 0x3B8A28, 0.04)
-            }
-            G(0x3B8A28, [0.1, -0.9], [0.85, -1.15], [0.35, -0.65])
-        case "Pineapple": O(0, 0.3, 0.62, 0.78, 0xF2B233), G(0xC98A1B, [-0.5, 0], [-0.4, -0.1], [0.5, 0.7], [0.4, 0.8]), G(0xC98A1B, [0.5, 0], [0.4, -0.1], [-0.5, 0.7], [-0.4, 0.8]), G(0x3FA34D, [-0.55, -1.05], [-0.15, -0.35], [-0.2, -1.2], [0, -0.4], [0.2, -1.2], [0.15, -0.35], [0.55, -1.05], [0.25, -0.25], [-0.25, -0.25])
-        case "Stump": B(-0.75, -0.25, 1.5, 1.05, 0x7A4B25, 0.15), O(0, -0.25, 0.75, 0.36, 0xC68B55), O(0, -0.25, 0.5, 0.23, 0xA86F3E), O(0, -0.25, 0.27, 0.12, 0xC68B55)
-        case "Cactus": B(-0.25, -1.05, 0.5, 2.1, 0x3FA34D, 0.25), B(-0.8, -0.35, 0.28, 0.7, 0x3FA34D, 0.14), B(-0.75, 0.1, 0.6, 0.26, 0x3FA34D, 0.12), B(0.52, -0.6, 0.28, 0.75, 0x3FA34D, 0.14), B(0.15, -0.1, 0.6, 0.26, 0x3FA34D, 0.12), B(-0.05, -0.9, 0.06, 1.8, 0x2C7A38, 0.03), O(0, -1.05, 0.15, 0.12, 0xFF7BAC)
-        case "Pumpkin": O(-0.45, 0.2, 0.45, 0.62, 0xE8761A), O(0.45, 0.2, 0.45, 0.62, 0xE8761A), O(0, 0.2, 0.42, 0.68, 0xF68B2C), B(-0.1, -0.85, 0.22, 0.45, 0x3B7D2E, 0.06), G(0x3FA34D, [0.05, -0.6], [0.7, -0.85], [0.45, -0.4])
-        case "Pine Tree": B(-0.13, 0.55, 0.26, 0.55, 0x7A4B25, 0.04), G(0x1F6B3A, [0, -0.45], [0.85, 0.65], [-0.85, 0.65]), G(0x27834A, [0, -0.85], [0.68, 0.15], [-0.68, 0.15]), G(0x2F9B59, [0, -1.2], [0.5, -0.35], [-0.5, -0.35])
-        case "Rose": B(-0.07, 0.2, 0.14, 1, 0x2F7D32), G(0x3FA34D, [0, 0.75], [0.6, 0.4], [0.35, 0.8]), O(0, -0.25, 0.68, 0.62, 0xC7202F), O(-0.12, -0.3, 0.48, 0.42, 0xE2404D), O(0.05, -0.33, 0.28, 0.24, 0xB0182A), O(0.02, -0.35, 0.12, 0.1, 0xF0707A)
-        case "Mountain Top": G(0x7C8592, [-1.1, 0.95], [-0.15, -1], [1.1, 0.95]), G(0x646D7A, [-0.15, -1], [1.1, 0.95], [0.15, 0.95]), G(0xFFFFFF, [-0.15, -1], [0.27, -0.35], [0.05, -0.42], [-0.12, -0.2], [-0.28, -0.42], [-0.47, -0.35])
-        case "Coconut": O(0, 0.1, 0.85, 0.85, 0x6B4323), O(0, -0.02, 0.62, 0.6, 0xFFFFFF), O(0, 0.02, 0.46, 0.42, 0xE6F2F0)
-        case "Pepper": G(0xE3342F, [-0.55, -0.5], [0.45, -0.55], [0.6, 0], [0.3, 0.65], [-0.35, 1.1], [-0.15, 0.5], [-0.45, 0.1]), O(-0.25, -0.35, 0.34, 0.32, 0xE3342F), O(0.25, -0.38, 0.34, 0.32, 0xE3342F), B(-0.08, -1.05, 0.18, 0.5, 0x3FA34D, 0.08), O(-0.25, -0.25, 0.08, 0.2, 0xFF8A80)
-    }
-}
-Grow(pts, x, y, r) {
-    out := []
-    for p1 in pts
-        out.Push([x + p1[1] * r, y + p1[2] * r])
-    return out
+; Cuts the picture for a zone's card out of a screenshot: right of the bear, where the things are that stand around the zone
+ZoneShot(name, bmp) {
+    file := "pictures\from your game\" name ".png"
+    if (bmp <= 0 || FileExist(file))
+        return
+    DirCreate "pictures\from your game"
+    w0 := Gdip_GetImageWidth(bmp), h0 := Gdip_GetImageHeight(bmp), h := h0 * 0.61, w := h * 36 / 47, x := Min(w0 - w, w0 / 2 + h0 * 0.05)
+    small := Gdip_CreateBitmap(108, 141), gfx := Gdip_GraphicsFromImage(small), Gdip_SetInterpolationMode(gfx, 7)
+    Gdip_DrawImage(gfx, bmp, 0, 0, 108, 141, x, h0 * 0.11, w, h), Gdip_DeleteGraphics(gfx), Gdip_SaveBitmapToFile(small, file), Gdip_DisposeImage(small)
 }

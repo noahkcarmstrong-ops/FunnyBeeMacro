@@ -178,6 +178,9 @@ EnvPlace(why) {
     EnvForget(), CamTime := CamChecked := A_TickCount
     if known
         Env.at := A_TickCount
+    if (!e.dir && !FileExist("pictures\from your game\" Stat.field ".png")) {      ; the picture on this zone's card
+        UpdateWindow(), bmp := Grab(windowX "|" windowY "|" windowWidth "|" windowHeight), ZoneShot(Stat.field, bmp), Gdip_DisposeImage(bmp)
+    }
     global DirAt := A_TickCount, KnowSpot := A_TickCount
     return true
 }

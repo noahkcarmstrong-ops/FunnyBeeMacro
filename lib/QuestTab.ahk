@@ -1,8 +1,8 @@
 ﻿; The Quests tab: your whole quest list, laid out like in the game. Every quest folds open with the + on the right, every task is a bar that
 ; fills up, and the small face in front says who it's from. What it can't do by itself is gray and says why.
-global BEARS := [{name: "Black Bear", fur: 0x3B3A40}, {name: "Brown Bear", fur: 0x9A6237}, {name: "Mother Bear", fur: 0xD9A066}, {name: "Panda Bear", fur: 0xF3F3F1, ears: 0x2A2A2E}
-    , {name: "Science Bear", fur: 0x8C97A8}, {name: "Polar Bear", fur: 0xE8F4FB}, {name: "Spirit Bear", fur: 0x9AE0D2}, {name: "Honey Bee", fur: 0xFFC93A, bee: true}
-    , {name: "Bucko Bee", fur: 0x4C93F0, bee: true}, {name: "Riley Bee", fur: 0xF0564C, bee: true}, {name: "Dapper Bear", fur: 0x92735E}, {name: "Onett", fur: 0xC8D2DA, other: true}, {name: "Robo Bear", fur: 0x6F7C86}, {name: "Gummy Bear", fur: 0xF2A3D0}, {name: "Sun Bear", fur: 0xE8B04A}, {name: "Bee Bear", fur: 0xE9C24D}, {name: "Others", fur: 0xB9A4E8, other: true}]
+global BEARS := [{name: "Black Bear"}, {name: "Brown Bear"}, {name: "Mother Bear"}, {name: "Panda Bear"}
+    , {name: "Science Bear"}, {name: "Polar Bear"}, {name: "Spirit Bear"}, {name: "Honey Bee"}
+    , {name: "Bucko Bee"}, {name: "Riley Bee"}, {name: "Dapper Bear"}, {name: "Onett", other: true}, {name: "Robo Bear"}, {name: "Gummy Bear"}, {name: "Sun Bear"}, {name: "Bee Bear"}, {name: "Others", other: true}]
 global QTAB_H := 392, QLIST_H := 340, QMAX := 40
 global QTab := {list: [], open: Map(), note: "", at: "", heads: [], signs: [], only: [], go: 0, read: 0, move: 0, tall: 0, busy: false}
 
@@ -115,8 +115,11 @@ ScanQuests() {
     while (i > 0)                       ; a name without any task isn't worth showing
         (!all[i].tasks.Length && !all[i].complete) && all.RemoveAt(i), i--
     if all.Length {
-        for q in all
+        for q in all {
             q.who := WhoGave(q)
+            if (q.who < BEARS.Length && FileExist(was := "pictures\" FaceName(q.title) ".png"))       ; the same face for whoever gave it
+                try FileCopy was, "pictures\from your game\" BEARS[q.who].name ".png", true
+        }
         LogQuests(all), KeepQuests(all), ScanAt(A_TickCount)
     }
     QTab.note := ""
@@ -384,29 +387,11 @@ GoalBar(gfx, x, y, w, h, pct, rgb, r, a, back := 0xD9DDE0) {
         keep := Clip(gfx, x, y, w * Min(100, pct) / 100, h), RoundBox(gfx, rgb, x, y, w, h, r, a), Unclip(gfx, keep)
 }
 Brief(n) => n >= 1000000 ? RegExReplace(Round(Floor(n / 100000) / 10, 1), "\.0$") "m" : n >= 10000 ? Floor(n / 1000) "k" : String(n)
-; A plain cartoon head: round face, two ears, a snout. Bees get stripes and feelers instead
+; No picture of this one yet: just a letter, nothing drawn
 Head(gfx, x, y, r, who, a) {
     if (pic := Picture(who.name))
         return DrawPicture(gfx, pic, x - r * 1.05, y - r * 1.05, r * 2.1, r * 2.1, a)
-    dot := (cx, cy, rx, ry, rgb) => Gdip_FillEllipse(gfx, Brush(rgb, a), x + cx * r - rx * r, y + cy * r - ry * r, 2 * rx * r, 2 * ry * r)
-    dark := 0x1B1710, fur := who.fur, edge := Mix(fur, 0x1B1710, 0.35)
-    if who.HasProp("other") {
-        dot(0, 0, 1, 1, edge), dot(0, 0, 0.88, 0.88, fur), Write_(gfx, "?", x - r, y - r, 2 * r, 2 * r, Round(r * 1.3), 0xFFFFFF, a)
-        return
-    }
-    if who.HasProp("bee") {
-        dot(-0.45, -1.05, 0.16, 0.16, dark), dot(0.45, -1.05, 0.16, 0.16, dark), dot(-0.95, -0.2, 0.42, 0.6, 0xE4F5FF), dot(0.95, -0.2, 0.42, 0.6, 0xE4F5FF)
-        dot(0, 0, 0.92, 0.92, edge), dot(0, 0, 0.8, 0.8, fur), RoundBox(gfx, dark, x - 0.66 * r, y + 0.34 * r, 1.32 * r, 0.24 * r, 0.1 * r, a)
-        dot(-0.3, -0.12, 0.13, 0.2, dark), dot(0.3, -0.12, 0.13, 0.2, dark)
-        return
-    }
-    ear := who.HasProp("ears") ? who.ears : fur
-    for side in [-1, 1]
-        dot(side * 0.68, -0.68, 0.4, 0.4, Mix(ear, 0x1B1710, 0.35)), dot(side * 0.68, -0.68, 0.3, 0.3, ear)
-    dot(0, 0.05, 1, 0.94, edge), dot(0, 0.05, 0.88, 0.82, fur)
-    light := Mix(fur, 0xFFFFFF, 0.55), dot(0, 0.42, 0.44, 0.34, light), dot(0, 0.28, 0.16, 0.12, dark)
-    eye := (fur >> 8 & 255) < 90 ? 0xFFFFFF : dark
-    dot(-0.36, -0.1, 0.12, 0.15, eye), dot(0.36, -0.1, 0.12, 0.15, eye)
+    Gdip_FillEllipse(gfx, Brush(0x8FA3AE, a), x - r, y - r, 2 * r, 2 * r), Write_(gfx, who.name = "Others" ? "?" : SubStr(who.name, 1, 1), x - r, y - r, 2 * r, 2 * r, Round(r * 1.1), 0xFFFFFF, a)
 }
 QuestFoot() {
     if (QTab.note != "")
