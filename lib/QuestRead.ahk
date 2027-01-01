@@ -1,4 +1,4 @@
-; Reads the quest list box by box. Every quest is a light bar with its name, and under it a bar for every task that fills up green.
+﻿; Reads the quest list box by box. Every quest is a light bar with its name, and under it a bar for every task that fills up green.
 ; The boxes say exactly what belongs together and the green says exactly how far it is, so a misread number can't ruin it.
 QuestKind(c) {
     r := c >> 16 & 255, g := c >> 8 & 255, b := c & 255
@@ -42,7 +42,7 @@ ReadBoxes(bmp, words := true) {
             if words
                 q.tasks.Push(ReadBar(bmp, r))
             else
-                q.tasks.Push({text: "", pct: r.pct})
+                q.tasks.Push({text: "", pct: r.pct, a: r.a, b: r.b})
         } else if (r.k = "t" && i < runs.Length && runs[i + 1].k = "b" && runs[i + 1].a - r.b <= 8)
             last := r.b, out.Push({title: words ? ReadName(bmp, r.b) : "", y: (r.b - 10), tasks: [], complete: false, face: 0})
     }
@@ -71,7 +71,7 @@ ReadName(bmp, bottom) {
         if (StrLen(RegExReplace(text, "[^A-Za-z]")) > StrLen(RegExReplace(best, "[^A-Za-z]")))
             best := text
     }
-    return best
+    return CleanTitle(best)
 }
 ; Reads a task a few times and keeps the one whose numbers fit the green bar
 ReadBar(bmp, r) {
@@ -89,6 +89,9 @@ ReadBar(bmp, r) {
     if !best
         best := {text: "?", kind: "", have: 0, need: 0, pct: 0, fields: []}
     best.raw := best.text
+    ; "...complete Round 10 or higher. 0/1": the number that counts is the one at the end, if it fits the bar
+    if (RegExMatch(best.text, "([\d.,]*\d)\s*/\s*([\d.,]*\d)\D*$", &m) && (n := Digits(m[2])) && Abs(100 * Digits(m[1]) / n - r.pct) < 1.5)
+        best.have := Digits(m[1]), best.need := n, best.pct := r.pct
     if (Abs(best.pct - r.pct) > 1.5 && best.need > 0)     ; the number was misread, the bar never is
         best.have := Round(best.need * r.pct / 100)
     best.pct := r.pct
@@ -122,4 +125,98 @@ Picture(name) {
 DrawPicture(gfx, bmp, x, y, w, h, a) {          ; fitted inside the box, never stretched
     Gdip_GetImageDimensions(bmp, &iw, &ih), k := Min(w / iw, h / ih)
     Gdip_SetInterpolationMode(gfx, 7), Gdip_DrawImage(gfx, bmp, x + (w - iw * k) / 2, y + (h - ih * k) / 2, iw * k, ih * k, 0, 0, iw, ih, a / 255)
+}
+
+; What you see of the quest list right now. Reading words takes long, so while the same boxes stand in the same spots only the green gets
+; measured. tasks: what's left to do, every: all of them
+ReadQuests(mode := "", bmp := 0) {
+    static old := [], look := "", at := 0
+    if (mode != "")
+        return ReadWords(mode, bmp)
+    own := !bmp
+    if own
+        UpdateWindow(), bmp := Grab(windowX "|" windowY "|" windowWidth "|" windowHeight)
+    fresh := ReadBoxes(bmp, false), now := "", same := true
+    for q in fresh {
+        now .= q.y ":"
+        for t in q.tasks
+            now .= t.a "-" t.b " "
+    }
+    if (now != look || A_TickCount - at > 240000)
+        same := false
+    else for i, q in fresh              ; less green than before, or suddenly a lot more: that's another task
+        for k, t in q.tasks
+            if (old[i].boxes[k].pct > t.pct + 1.5 || old[i].boxes[k].pct < t.pct - 25)
+                same := false
+    if !fresh.Length {
+        list := UiSize != 1 ? ReadWords("", bmp) : []
+        for q in list
+            q.every := q.tasks
+    } else if same {
+        list := old
+        for i, q in fresh
+            for k, t in q.tasks {
+                old[i].boxes[k].pct := t.pct
+                if (k <= old[i].every.Length)
+                    one := old[i].every[k], one.have := one.need > 1 && Abs(one.pct - t.pct) > 0.5 ? Round(one.need * t.pct / 100) : one.have, one.pct := t.pct
+            }
+    } else {
+        list := ReadBoxes(bmp), look := now, at := A_TickCount, old := list
+        for i, q in list
+            q.every := q.tasks, q.boxes := fresh[i].tasks, q.bars := false
+    }
+    for q in list
+        q.tasks := Left(q.every)
+    if own
+        Gdip_DisposeImage(bmp)
+    SeenQuests(list)
+    return list
+}
+; ---------------------------------------------------------------- nice and clean again
+global GAME_WORDS := ["Pollen", "Tokens", "Honey", "Collect", "Defeat", "Catch", "Ladybugs", "Rhino Beetles", "Spiders", "Scorpions", "Werewolves", "Mantises", "Strawberry", "Blueberry"
+    , "Sunflower", "Pineapple", "Dandelion", "Mushroom", "Flower", "Clover", "Bamboo", "Spider", "Stump", "Cactus", "Pumpkin", "Mountain", "Coconut", "Pepper", "Forest", "Patch", "Field"
+    , "Planter", "Window", "Stickers", "Science", "Petals", "Bloom", "Booster", "Dispenser", "Treats", "Nectar", "Minutes", "Haste", "Focus", "Bomb", "Sprout", "Leaves", "Bubbles", "Vicious"]
+KnownWords() {
+    static all := ""
+    if (all = "")
+        for w in GAME_WORDS
+            all .= (all = "" ? "" : "|") w
+    return all
+}
+; The task the way the game means it: "Collect 25,000 Blue Pollen"
+TaskText(t) {
+    if t.HasProp("show")
+        return t.show
+    text := FixWords(t.text)
+    if (t.kind = "pollen" && t.need > 0 && RegExMatch(text, "i)^\W*c[o0][l1I|]{2}ect\b") && Near(text, "Pollen") <= 1 && !t.HasProp("petals")) {
+        f := NamedField(text), f := f = "" && t.fields.Length = 1 ? t.fields[1] : f
+        return t.show := "Collect " Commas(t.need) " " (t.HasProp("color") ? t.color " " : "") "Pollen" (f = "" ? "" : " from the " f " " (f = "Pineapple" || f = "Pumpkin" || f = "Pepper" ? "Patch" : f = "Pine Tree" ? "Forest" : "Field"))
+    }
+    text := Trim(RegExReplace(text, "[\s.:]*[\d.,oOlI|]*\s*/\s*[\d.,\soOlI|]*\D{0,2}$"), " ."), out := ""
+    loop parse text, " " {
+        word := A_LoopField, bare := RegExReplace(word, "^\W+|\W+$")
+        if (RegExMatch(word, "^\d[\d.,]*$") && Digits(word) > 999)
+            word := Commas(Digits(word))
+        else if (StrLen(bare) >= 5 && !InStr("|" KnownWords() "|", "|" bare "|"))
+            for good in GAME_WORDS
+                if (bare != good && Abs(StrLen(good) - StrLen(bare)) <= 1 && Near(bare, good) <= 1 && Near(good, bare) <= 1 && good "s" != bare && bare "s" != good) {
+                    word := StrReplace(word, bare, good)
+                    break
+                }
+        out .= (out = "" ? "" : " ") word
+    }
+    return t.show := out
+}
+; The name the way the game writes it
+CleanTitle(title) {
+    title := Trim(RegExReplace(title, "^[^A-Za-z]+"))
+    title := RegExReplace(RegExReplace(title, "(?<=[A-Za-z])1(?=[a-z])", "l"), "(?<=[A-Za-z])0(?=[a-z])", "o")
+    for b in BEARS                      ; "Po1ar Bear: Mashed B1ooms"
+        if (A_Index < BEARS.Length && !InStr(title, b.name) && Near(SubStr(title, 1, StrLen(b.name)), b.name) <= 2)
+            return b.name SubStr(title, StrLen(b.name) + 1)
+    num := RegExMatch(title, "\s\d+$", &m) ? m[0] : "", bare := RegExReplace(title, "\s\d+$")
+    for known in BLACK_QUESTS
+        if (Abs(StrLen(bare) - StrLen(known)) <= 1 && Near(bare, known) <= (StrLen(known) > 9 ? 2 : 1))
+            return known num
+    return title
 }

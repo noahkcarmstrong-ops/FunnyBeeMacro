@@ -1,4 +1,4 @@
-; Quest givers: when a quest says "Complete! Talk to ...", walk there from the hive, claim it, take the
+﻿; Quest givers: when a quest says "Complete! Talk to ...", walk there from the hive, claim it, take the
 ; next one and go on. Routes and the way through the talk window come from Natro Macro (GPL-3.0; path
 ; authors: noobyguy, dully176 and the Natro Team). Only givers with a Natro route are visited.
 ;
@@ -164,8 +164,54 @@ ClaimQuests() {
         if (result = "choice")
             ClaimTold[q.title] := true, Tell(name " asked something that could cost items, so I left. Please claim " q.title " yourself.")
     }
+    GetQuest()
     if (!Quest.tasks.Length && Quest.field = "")
         EndQuests("Nothing left that I can do by myself in your quests.")
+}
+; Bears that never run out of quests: Polar Bear right away, Brown and Black Bear once an hour. Who has nothing for us in the list right now?
+global ENDLESS := ["Polar Bear", "Brown Bear", "Black Bear"]
+NeedsQuest() {
+    if (!Extras() || !Quest.all || !QTab.list.Length)
+        return ""
+    for name in ENDLESS {
+        g := GIVERS[name], has := false
+        for q in QTab.list
+            has := has || BEARS[q.who].name = name || GiverOf(q) = name
+        last := IniRead(INI, "Asked", name, ""), ago := 9999
+        try ago := DateDiff(A_NowUTC, last, "Minutes")
+        if (!has && g.bees <= MaxBees() && ago >= 60 && (!g.HasProp("hour") || SinceClaim(name) >= 61))
+            return name
+    }
+    return ""
+}
+GetQuest() {
+    if ((name := NeedsQuest()) = "")
+        return
+    if (PollenPct() != 0 && !Convert())
+        return
+    bag := PollenPct()                  ; only with an empty bag, because the way back is a reset
+    if (bag < 0 || bag >= 1 || !AtHive())
+        return
+    Status("Getting a quest from " name), IniWrite(A_NowUTC, INI, "Asked", name), before := QTab.list.Length
+    lost := 0
+    global AtHome := false
+    result := Visit(name, 0)
+    try GoHome()
+    catch StopRun as e
+        lost := e
+    if (Running && DialogY() >= 0)
+        throw StopRun(name " is asking something that could cost items. I stopped so you can choose")
+    if lost
+        throw lost
+    list := ScanQuests()
+    Log("Asked " name " for a quest (" result "): " before " quests before, " list.Length " now")
+    if (list.Length > before)
+        IniWrite A_NowUTC, INI, "Givers", name
+    if list.Length {
+        for q in list
+            q.every := q.tasks, q.bars := false
+        now := QuestNow(list), Quest.tasks := Left(now.tasks), Quest.field := "", PickJob()
+    }
 }
 ; The same quest in another look at the list. Titles can come out a letter or two different.
 FindSame(list, title) {

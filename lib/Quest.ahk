@@ -1,4 +1,4 @@
-; Quests: reads the quest list on the left of the screen, picks what to do next, and knows when
+﻿; Quests: reads the quest list on the left of the screen, picks what to do next, and knows when
 ; the quest is finished. Finished tasks disappear from the list in the game.
 global Quest := {on: false, all: false, saw: false, skipped: "", title: "", tasks: [], field: "", mob: "", until: 0, line: "", eta: -1, done: false}
 global MobSeen := Map()                 ; when we last went after the mobs of each field
@@ -56,7 +56,7 @@ OcrLines(bmp, mode) {
         out.Push({text: line.Text, x: line.x, y: line.y, h: line.h})
     return out
 }
-ReadQuests(mode := "", bmp := 0) {
+ReadWords(mode := "", bmp := 0) {       ; the old way, straight from the text. ReadQuests is in QuestRead.ahk
     own := !bmp
     if own {
         UpdateWindow()
@@ -266,7 +266,15 @@ SetupQuest(skipIt := false) {
         Sleep 900
         list := ReadQuests()
     }
-    LogQuests(list)
+    if (QuestsOpen() && (S["Quest"] = ALL_QUESTS || S["Quest"] = "Fastest one" || !FindQuest(list, S["Quest"]))) {     ; the rest of the list counts too
+        whole := ScanQuests()
+        if whole.Length {
+            list := []
+            for q in whole
+                list.Push({title: q.title, y: q.y, tasks: Left(q.tasks), every: q.tasks, complete: q.complete, bars: false, who: q.who}), q.HasProp("talk") && list[list.Length].talk := q.talk
+        }
+    } else
+        LogQuests(list)
     if !HasTasks(list) {
         Snapshot("no-quests")
         return "I can't read your quest list. Open it (the ? button at the top left) and press Start again."
@@ -274,7 +282,7 @@ SetupQuest(skipIt := false) {
     pick := 0
     if (S["Quest"] = ALL_QUESTS) {
         Quest.all := true, pick := QuestNow(list)
-        if (!pick.tasks.Length && !CanClaim(list))
+        if (!pick.tasks.Length && !CanClaim(list) && NeedsQuest() = "")
             return pick.complete ? "All your quests are done! Go claim them." : "I can't do any of these quests by myself yet."
     } else if (S["Quest"] = "Fastest one") {
         for q in list
@@ -284,7 +292,7 @@ SetupQuest(skipIt := false) {
             return "None of your quests are ones I can finish by myself yet."
     } else if !(pick := FindQuest(list, S["Quest"]))
         return "I can't see the quest `"" S["Quest"] "`" in your list. Pick it again in the menu."
-    if (!pick.tasks.Length && !CanClaim(Quest.all ? list : [pick]))
+    if (!pick.tasks.Length && !CanClaim(Quest.all ? list : [pick]) && !(Quest.all && NeedsQuest() != ""))
         return pick.title " looks finished already. Go claim it!"
     Quest.on := true, Quest.title := pick.title, Quest.tasks := pick.tasks
     Log("Quest: " pick.title (Quest.skipped != "" ? " (not these yet: " Quest.skipped ")" : ""))
@@ -396,6 +404,12 @@ QuestNow(list) {
     if !Quest.all
         return FindQuest(list, Quest.title)
     out := {title: "All quests", tasks: [], bars: false, complete: list.Length > 0}, Quest.skipped := ""
+    if (list.Length && list[list.Length].y > windowHeight * 0.7) {     ; the list goes on below the screen: those still count
+        list := list.Clone()
+        for q in QTab.list
+            if (!q.complete && !FindSame(list, q.title))
+                list.Push({title: q.title, y: 0, tasks: Left(q.tasks), complete: false, bars: false})
+    }
     for one in list {
         if !one.complete
             out.complete := false

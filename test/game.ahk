@@ -3,6 +3,12 @@
 #SingleInstance Off
 #Include lib\Gdip_All.ahk
 #Include lib\Map.ahk
+#Include lib\EnvMap.ahk
+LoadCode(text) {
+    size := 0, DllCall("crypt32\CryptStringToBinary", "str", text, "uint", 0, "uint", 1, "ptr", 0, "uint*", &size, "ptr", 0, "ptr", 0), code := DllCall("GlobalAlloc", "uint", 0, "ptr", size, "ptr")
+    DllCall("crypt32\CryptStringToBinary", "str", text, "uint", 0, "uint", 1, "ptr", code, "uint*", &size, "ptr", 0, "ptr", 0), DllCall("VirtualProtect", "ptr", code, "ptr", size, "uint", 0x40, "uint*", 0)
+    return code
+}
 OnError((e, m) => (FileAppend(e.Message " " e.Extra " line " e.Line "`n", "gameerr.txt"), 1))
 token := Gdip_Startup()
 field := A_Args[1], factor := Number(A_Args[2]), pl := PLACES[field], X := Number(A_Args[3]), Y := Number(A_Args[4])
@@ -47,10 +53,28 @@ loop Round(2 * pl.long) {                       ; the real solid things of this 
 }
 for n, c in Map("w1", 0xff7a4fb0, "w2", 0xffb07a30, "w3", 0xff2f6f8f, "w4", 0xff8f3030, "big", 0xff2038d8, "eye", 0xffb09030)
     B[n] := Gdip_BrushCreateSolid(c)
+; what stands around this zone in the real game, from the map
+EnvCode := LoadEnvCode(), Things := ZoneThings(field), EnvParts := Buffer(Things.n * 88), EW := 192, EH := 101, EnvPx := Buffer(EW * EH * 4), EnvCam := 16
+DllCall(EnvCode, "int", 0, "ptr", Things.data, "int", Things.n, "ptr", EnvParts, "ptr", 0, "ptr", 0, "ptr", 0, "ptr", 0, "ptr", 0)
+for step9 in HOMES[field]
+    if RegExMatch(step9, "^turn (-?\d+)$", &m9)
+        EnvCam -= Integer(m9[1])
+DllCall("gdiplus\GdipCreateBitmapFromScan0", "int", EW, "int", EH, "int", EW * 4, "int", 0x26200A, "ptr", EnvPx, "ptr*", &EnvBmp := 0)
 SetTimer Frame, 25
 OnMessage(0x204, (w, l, *) => Drag(l, 0)), OnMessage(0x200, (w, l, *) => (w & 2) && Drag(l, 1))
 OnMessage(0x100, (w, l, *) => KeyIn(w, l))
 return
+DrawAround() {
+    static k := Buffer(14 * 8), p := Buffer(8)
+    a := EnvCam * 0.785398163, th := yaw * 0.0174533, c := Cos(pitch * 0.0174533), s := Sin(pitch * 0.0174533), m := ENV_MID[field]
+    R := [-Cos(a), -Sin(a)], A1 := [-Sin(a), Cos(a)]        ; the zone's own right and ahead, in the world
+    Rx := R[1] * Cos(th) - A1[1] * Sin(th), Rz := R[2] * Cos(th) - A1[2] * Sin(th), Fx := R[1] * Sin(th) + A1[1] * Cos(th), Fz := R[2] * Sin(th) + A1[2] * Cos(th)
+    cx := m[1] + 4 * (X * R[1] + Y * A1[1]) - 58.4 * c * Fx, cz := m[3] + 4 * (X * R[2] + Y * A1[2]) - 58.4 * c * Fz, u := W / 2 / F, v := H / 2 / F
+    for i, n in [cx, m[2] + 4.8 + 58.4 * s, cz, c * Fx, -s, c * Fz, u * Rx, 0, u * Rz, v * s * Fx, v * c, v * s * Fz, m[1], m[3]]
+        NumPut("double", n, k, (i - 1) * 8)
+    NumPut("int", EW, "int", EH, p), DllCall(EnvCode, "int", 4, "ptr", EnvParts, "int", Things.n, "ptr", EnvPx, "ptr", 0, "ptr", p, "ptr", k, "ptr", 0, "ptr", 0)
+    Gdip_SetInterpolationMode(gfx, 5), DllCall("gdiplus\GdipSetPixelOffsetMode", "ptr", gfx, "int", 4), Gdip_DrawImage(gfx, EnvBmp, 0, 0, W, H, 0, 0, EW, EH), DllCall("gdiplus\GdipSetPixelOffsetMode", "ptr", gfx, "int", 0)
+}
 Drag(l, turn) {
     global yaw, mouseX
     x1 := (l & 0xFFFF) << 48 >> 48, turn && (yaw += (x1 - mouseX) * 0.3), mouseX := x1
@@ -157,10 +181,6 @@ Frame() {
     if (hor > 0)
         Gdip_FillRectangle(gfx, B["sky"], 0, 0, W, hor)
     L9 := pl.long, W9 := pl.wide
-    Shape(B["w1"], [[-W9 - 9, L9 + 7, 0], [W9 + 9, L9 + 7, 0], [W9 + 9, L9 + 7, 7], [-W9 - 9, L9 + 7, 7]])
-    Shape(B["w2"], [[W9 + 7, -L9 - 9, 0], [W9 + 7, L9 + 2, 0], [W9 + 7, L9 + 2, 5], [W9 + 7, -L9 - 9, 5]])
-    Shape(B["w3"], [[-W9 - 9, -L9 - 7, 0], [W9 + 2, -L9 - 7, 0], [W9 + 2, -L9 - 7, 4], [-W9 - 9, -L9 - 7, 4]])
-    Shape(B["w4"], [[-W9 - 7, -L9 + 4, 0], [-W9 - 7, L9 + 9, 0], [-W9 - 7, L9 + 9, 6], [-W9 - 7, -L9 + 4, 6]])
     cut9 := pl.HasProp("round") ? [[8, 0], [4, 2], [2, 4], [0, 8]] : [[0, 0]], ring := []
     for s9 in [[-1, -1, 0], [1, -1, 1], [1, 1, 0], [-1, 1, 1]]
         loop cut9.Length
@@ -169,12 +189,6 @@ Frame() {
     if pl.HasProp("shade")
         Shape(B["blk"], [[-W9, L9 - pl.shade, 0], [W9, L9 - pl.shade, 0], [W9, L9, 0], [-W9, L9, 0]])
     sq := Sin(a)
-    for w9 in Snow {                    ; SNOWY: white spots on green behind the field, like snow through the cacti
-        if (!(z := Pt(w9[1], w9[2], &qx, &qy)) || qx < -60 || qx > W + 60)
-            continue
-        r := F / z
-        Gdip_FillRectangle(gfx, B["grass"], qx - r / 2, qy - r * sq / 2, r, r * sq), Gdip_FillEllipse(gfx, B["tok"], qx - r * 0.3, qy - r * sq * 0.3, r * 0.6, r * sq * 0.6)
-    }
     loop Round(L9 * 2) {
         fy := -L9 + A_Index - 0.5, i9 := A_Index
         loop Round(W9 * 2) {
@@ -190,6 +204,7 @@ Frame() {
             Gdip_FillEllipse(gfx, B[fy > L9 - (pl.HasProp("shade") ? pl.shade : 0) ? "dkblk" : Kinds[(i9 - 1) * 50 + A_Index]], qx - r, qy - r * sq, r * 2, r * 2 * sq)
         }
     }
+    DrawAround()
     for fk in fakes
         if (fk.k = "patch" && Pt(fk.x - 0.5, fk.y + 0.5, &p1, &p2) && Pt(fk.x + 0.5, fk.y - 0.5, &p3, &p4) && p4 > p2)
             Gdip_FillRectangle(gfx, B["patch"], p1, p2, p3 - p1, p4 - p2)

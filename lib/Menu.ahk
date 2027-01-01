@@ -1,4 +1,4 @@
-; The menu. Everything is drawn by hand so it can move: buttons are little springs, values slide in
+﻿; The menu. Everything is drawn by hand so it can move: buttons are little springs, values slide in
 ; from the side you clicked, rows drop in when it opens, and a bee flies loops in the corner.
 global Ui := {rows: [], btns: [], fonts: Map(), brushes: Map(), hover: 0, down: 0, edit: 0, t: 0, shown: 0
     , h: 0, tab: "Farm", bee: {x: 60, y: 22, trail: []}, drops: [], sparks: [], tip: "", hook: 0, w: 360, busy: 0, anim: false, home: 0, icon: 0, mdc: 0, gfx: 0, now: 0, drew: 0, pump: 0, painting: false}
@@ -430,7 +430,7 @@ OneFrame(lazy := false) {
         for sp in [b.hot, b.press, b.wob]
             if (sp.v != sp.to || sp.s)
                 moving := StepSpring(sp, dt) || moving
-    for sp in [Ui.tools, Ui.tabs, Ui.panel, Ui.zones]
+    for sp in [Ui.tools, Ui.tabs, Ui.panel, Ui.zones, QTab.move]
         if (sp.v != sp.to || sp.s)
             moving := StepSpring(sp, dt) || moving
     if StepSpring(Ui.h, dt)

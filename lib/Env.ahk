@@ -32,11 +32,12 @@ EnvLook(scan0, stride, x, y) {
     ob := Buffer(Env.count * 20), p := Buffer(24)
     NumPut("int", stride // 4, "int", windowWidth, "int", windowHeight, p)
     DllCall(Env.code, "int", 1, "ptr", scan0, "int", Env.count, "ptr", ob, "ptr", Env.spots, "ptr", p, "ptr", 0, "ptr", 0, "ptr", 0)
-    return {ob: ob, x: x, y: y, c: Lens.c, s: Lens.s, f: Lens.f, up: GridUp, back: GridBack, moved: [Env.moved[1], Env.moved[2]], dir: 0, row: 0, best: [0, 0, 0, 0]}
+    flat := DllCall(Env.code, "int", 3, "ptr", 0, "int", Env.count, "ptr", ob, "ptr", 0, "ptr", 0, "ptr", 0, "ptr", 0, "ptr", 0, "int")
+    return {ob: ob, differ: flat, x: x, y: y, c: Lens.c, s: Lens.s, f: Lens.f, up: GridUp, back: GridBack, moved: [Env.moved[1], Env.moved[2]], dir: 0, row: 0, best: [0, 0, 0, 0]}
 }
 ; How well the map fits at nx x ny spots, in one of the four directions. Lower is better
 EnvFit(job, dir, x0, y0, step, nx, ny) {
-    static k := Buffer(136), p := Buffer(24), out := Buffer(4096)
+    static k := Buffer(136), p := Buffer(24), out := Buffer(8192)
     a := (FieldCam(Stat.field) + 2 * dir) * 0.785398163, m := ENV_MID[Stat.field]
     for i, v in [m[1], m[2], m[3], -Cos(a), -Sin(a), -Sin(a), Cos(a), job.c, job.s, job.f, windowWidth / 2, windowHeight / 2, x0, y0, step, job.up * 4 + 1.2, job.back * 4]
         NumPut("double", v, k, (i - 1) * 8)
@@ -45,7 +46,7 @@ EnvFit(job, dir, x0, y0, step, nx, ny) {
     best := 0
     loop nx * ny
         if (!best || NumGet(out, (A_Index - 1) * 4, "float") < best.cost)
-            best := {cost: NumGet(out, (A_Index - 1) * 4, "float"), x: x0 + Mod(A_Index - 1, nx) * step, y: y0 + (A_Index - 1) // nx * step, dir: dir}
+            best := {cost: NumGet(out, (A_Index - 1) * 4, "float"), x: x0 + Mod(A_Index - 1, nx) * step, y: y0 + (A_Index - 1) // nx * step, dir: dir, walls: NumGet(out, (nx * ny + A_Index - 1) * 4, "float")}
     return best
 }
 ; Works on it for so many milliseconds. True when it's done
@@ -83,7 +84,7 @@ EnvWatch(scan0, stride, &x, &y) {
     if !EnvWork(Env.job, EnvSure() ? 2 : 6)
         return
     job := Env.job, Env.job := 0, w := job.win, Env.next := A_TickCount + (A_TickCount - Env.at < 20000 ? 1200 : 0)
-    if (job.lead < 1.5 || w.cost > 56)
+    if (job.lead < 1.5 || w.cost > 56 || job.differ < 50)
         return
     Env.votes.Push({dir: w.dir, x: w.x - job.x + job.moved[1], y: w.y - job.y + job.moved[2], at: A_TickCount})
     while (Env.votes.Length > 12 || A_TickCount - Env.votes[1].at > 30000)
@@ -128,9 +129,10 @@ EnvNow() {
         UpdateWindow(), bmp := Grab(windowX "|" windowY "|" windowWidth "|" windowHeight)
         Gdip_LockBits(bmp, 0, 0, windowWidth, windowHeight, &stride, &scan0, &data), job := EnvLook(scan0, stride, PosX, PosY)
         Gdip_UnlockBits(bmp, &data), Gdip_DisposeImage(bmp), EnvWork(job), w := job.win
-        if (w.cost > 56 || job.lead < 1.5)
+        if (w.cost > 56 || job.lead < 1.5 || job.differ < 50)       ; fog, or nothing around that says anything
             continue
-        if (job.lead >= 5 || last && last.dir = w.dir && Abs(last.x - w.x) < 1.6 && Abs(last.y - w.y) < 1.6) {
+        ; turning the camera for nothing is the worst mistake, so for that it always has to see it twice
+        if (!w.dir && job.lead >= 5 || last && last.dir = w.dir && Abs(last.x - w.x) < 1.6 && Abs(last.y - w.y) < 1.6) {
             at := EnvTurned(w.dir, w.x, w.y)
             return {dir: w.dir, x: at[1], y: at[2], lead: job.lead, cost: w.cost}
         }
