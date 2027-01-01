@@ -1562,7 +1562,7 @@ RunSteps(list) {
                         return
                     continue
                 }
-                Move(part[1], Number(n), i = 1 && part[1] = "sa" ? "hop" : true)    ; hop only across the open plaza
+                Move(part[1], Number(n), i = 1 && part[1] = "sa" && list[list.Length] != "s 2.7" ? "hop" : true)    ; hop only across the open plaza
         }
         if (Tour.list.Length && !FlyDue && Dirs != "")
             Snapshot("step-" StrReplace(Stat.field, " ") "-" Format("{:02}", i) "-" StrReplace(step, " "))
