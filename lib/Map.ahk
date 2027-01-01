@@ -57,6 +57,12 @@ Join(a, b) {
     out.Push(b*)
     return out
 }
+; Faster ways home. Only used in test runs until they've proven themselves in the real game (WayHome in FunnyBeeMacro.ahk).
+; "cannonfly": fire the cannon you're standing at, open the glider and keep going straight for that many ms. Pine Tree is Natro's shortcut.
+global FASTHOMES := Map(
+    "Mountain Top", ["w 15", "down w", "jump 100", "go 1.5", "glide", "down wd", "wait 3600", "down w", "wait 3400", "drop", "up w", "s 1.5", "d 35", "s 2.7"],
+    "Pine Tree", ["w 30", "a 25", "w 2", "s 30", "sd 23", "s 7", "d 5", "s 12", "jump 100", "s 9.5", "d 4", "turn 4", "cannonfly 3800", "s 3.3", "d 3", "w 1", "d 32", "w 9", "s 1.5", "d 35", "s 2.7"]
+)
 ; Ways home, from the middle of each field to the ramp side of the hives. Resetting would be faster,
 ; but it empties your bag, so a bag with pollen always gets walked home. "portal" presses E and waits.
 ; "via Cactus x y": now standing in Cactus around x, y. It finds its exact spot there and goes on with that field's way home.
