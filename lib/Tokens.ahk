@@ -665,7 +665,7 @@ Relocate(see, seenX, seenY) {
     if (FixCount < 0)
         FixCount := 0, sure := [0, 0], far := [0, 0], anchor := [OdoX, OdoY, seenX, seenY], votes := [0, 0], heading := [0, 0]
     loop 2 {
-        real := spots[A_Index], half := A_Index = 1 ? Here.wide : Here.long
+        real := spots[A_Index], half := HalfSize(A_Index = 1 ? "wide" : "long")
         if (real = "" || Abs(real) > half + 2) {
             votes[A_Index] := 0, far[A_Index] := 0
             continue
@@ -784,7 +784,7 @@ Swapped(i, off) {
     return Quarter := true
 }
 Middle(okPlus, plus, okMinus, minus, side, guess) {
-    half := Here.%side%
+    half := HalfSize(side)
     if (okPlus && okMinus && Abs(plus + minus - 2 * half) < 5) {
         global CamFar                   ; both edges in sight: the field's known size gives the exact zoom
         off := 2 * half / (plus + minus)
@@ -796,6 +796,13 @@ Middle(okPlus, plus, okMinus, minus, side, guess) {
     if (a1 = "" || b1 = "")
         return a1 = "" ? b1 : a1
     return Abs(a1 - guess) < Abs(b1 - guess) ? a1 : b1
+}
+; From the middle to the edge, right where you are. Stump is round, so it gets narrower towards its ends.
+HalfSize(side) {
+    if !Here.HasProp("round")
+        return Here.%side%
+    off := side = "wide" ? PosY : PosX
+    return Sqrt(Max(16, Here.%side% ** 2 - off ** 2))
 }
 EdgeAhead(keys) => Grass.Has(keys) && Grass[keys] < 0.10
 

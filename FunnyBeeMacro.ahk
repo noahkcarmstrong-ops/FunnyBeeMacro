@@ -466,7 +466,7 @@ LookFromAbove() {
         LookAround()
     }
     if S["Debug"]
-        Snapshot("from-above")
+        Snapshot("from-above"), Tour.list.Length && Snapshot("above-" StrReplace(Stat.field, " "))
 }
 GrassTotal() {
     sum := 0
@@ -786,7 +786,7 @@ Snapshot(name) {
     if !UpdateWindow()
         return
     bmp := Grab(windowX "|" windowY "|" windowWidth "|" windowHeight)
-    if (name = "snapshot" && ChamLayer && ChamLayer.visible) {      ; F8 also shows the Chams, which the screen reader can't see
+    if (name ~= "^(snapshot|esp-)" && ChamLayer && ChamLayer.visible) {      ; F8 also shows the Chams, which the screen reader can't see
         g1 := Gdip_GraphicsFromImage(bmp), DllCall("gdiplus\GdipGetDC", "ptr", g1, "ptr*", &dc1 := 0)
         DllCall("msimg32\AlphaBlend", "ptr", dc1, "int", 0, "int", 0, "int", windowWidth, "int", windowHeight
             , "ptr", ChamLayer.dc, "int", 0, "int", 0, "int", ChamLayer.w, "int", ChamLayer.h, "uint", 0x01FF0000)
@@ -1110,8 +1110,8 @@ PlaceSprinklers(place) {                ; false only if this really isn't a fiel
     global SprinklersDue := false
     if !RegExMatch(S["Sprinkler"], "\((\d)\)", &m)
         return true
-    ; the game wants more than 8 flowers between two sprinklers, so they go 9.4 apart, along the longer side
-    a := 4.7, tall := place.long > place.wide
+    ; the game wants more than 8 flowers between two sprinklers, so they go 10 apart, along the longer side
+    a := 5, tall := place.long > place.wide
     if (m[1] = 1)
         spots := [[0, 0]]
     else if (m[1] = 2)
@@ -1521,11 +1521,52 @@ RunSteps(list) {
             default:
                 if (step = "s 2.7" && i = list.Length && AtHive() && OnPad())      ; already standing on our own pad
                     continue
+                if (i = list.Length - 1 && step = "d 35" && list[i + 1] = "s 2.7") {
+                    if AlongHives(35)
+                        return
+                    continue
+                }
                 Move(part[1], Number(n), i = 1 && part[1] = "sa" ? "hop" : true)    ; hop only across the open plaza
         }
         if (Tour.list.Length && !FlyDue && Dirs != "")
             Snapshot("step-" StrReplace(Stat.field, " ") "-" Format("{:02}", i) "-" StrReplace(step, " "))
     }
+}
+EndsAtRamp() => HOMES.Has(Stat.field) && (home := HOMES[Stat.field])[home.Length] = "s 2.7" && home[home.Length - 1] ~= "^d \d"
+; To the right along the hives until the ramp stops you. Walking up to the wall can end in the gap between two hives, and then
+; you run against the side of one. So look every few tiles: nothing moved means step back and go on. Returns true when it already stepped back.
+AlongHives(far) {
+    FinishTurn(), was := ViewPoints(), gone := 0, out := false
+    while (gone < far) {
+        Steer("d"), Walk(3), gone += 3, now := ViewPoints()
+        if (ViewChange(was, now) < 38) {
+            if out
+                break
+            Log("Stopped after " gone " tiles along the hives. Stepping back")
+            Move("s", 2.7), out := true, now := ViewPoints()
+        }
+        was := now
+    }
+    Steer("")
+    if Tour.list.Length
+        Snapshot("step-" StrReplace(Stat.field, " ") "-along")
+    return out
+}
+; The picture as 300 points, and how many percent of them are different in another one
+ViewPoints() {
+    UpdateWindow(), points := []
+    bmp := Grab(windowX + windowWidth // 5 "|" windowY + windowHeight // 6 "|" windowWidth * 7 // 10 "|" windowHeight // 2)
+    w := windowWidth * 7 // 10, h := windowHeight // 2
+    loop 300
+        points.Push(Gdip_GetPixel(bmp, Mod(A_Index * 97, w), Mod(A_Index * 61, h)) & 0xFFFFFF)
+    Gdip_DisposeImage(bmp)
+    return points
+}
+ViewChange(was, now) {
+    hits := 0
+    for i, c in was
+        a := Rgb(c), b := Rgb(now[i]), hits += Abs(a[1] - b[1]) + Abs(a[2] - b[2]) + Abs(a[3] - b[3]) > 42
+    return hits // 3
 }
 YellowCannon() {
     Steer(""), Wait(1200)
@@ -1935,12 +1976,13 @@ FindHive(fromRamp := true, first := "") {            ; fromRamp: the way home en
         return true
     ; Coming from the plaza we could stand at any hive. Yours is on the right with a low number, so look there first
     n := OwnsHive() ? IniRead(INI, "Hive", "slot", 0) : 0, right := !fromRamp && IsInteger(n) && n >= 1 && n <= 3
-    for way in right || first = "d" ? ["d", "a"] : ["a", "d"] {
+    first0 := right || first = "d" ? "d" : "a"
+    for way in first0 = "d" ? ["d", "a"] : ["a", "d"] {
         if (A_Index = 2)                ; at the end of the row, behind the last pillar. Back out of that corner and up to the wall again
             Move("s", 6), Move(way, 7), Move("w", 9), Move("s", 4.2)
         Steer(way), tiles := fromRamp && way = "a" && HOMES.Has(Stat.field) ? SkipHives(HOMES[Stat.field]) : 0
         ; We know which one is yours, so go over that spot slowly. The button needs a moment, and running past it was a miss sometimes
-        if (fromRamp && way = "a" && n) {
+        if (fromRamp && way = "a" && n && EndsAtRamp()) {
             ; Some hives are thicker, and then we stand too far from the wall. So back and forth over it, a bit closer every time
             for row in ["a", "d", "a"] {
                 if (A_Index > 1)
@@ -1959,7 +2001,10 @@ FindHive(fromRamp := true, first := "") {            ; fromRamp: the way home en
             Steer("a")
         }
         while (tiles < 62) {
-            Walk(0.5), tiles += 0.5
+            if (n && way != first0)         ; second time along the row, so give the button time at every step
+                Move(way, 1.2), Steer(""), Wait(260), tiles += 1.2
+            else
+                Walk(0.5), tiles += 0.5
             if ((PromptBlue() < 20 && !MakingHoney()) || !AtHive())
                 continue
             Steer("")
