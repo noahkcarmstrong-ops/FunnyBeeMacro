@@ -102,6 +102,8 @@ TestEyes() {
     finally
         Here := before, Stat.field := field, BlindTest := false
     Log("Zone check " (name = field ? sure ? "good" : "good, but not sure" : sure ? "BAD" : "wrong, but it knew it wasn't sure") ": this is " field " and it says " name)
+    if (name != field)
+        Mistake("thought this was " name)
     LookToward(view)
 }
 ; Where the way home came past, as spots on the map. Empty when it doesn't know how it got here.

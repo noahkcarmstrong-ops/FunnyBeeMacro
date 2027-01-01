@@ -1,4 +1,4 @@
-; For testing in the real game: goes through the zones, a small bag each, and writes down how every trip went. Only when
+﻿; For testing in the real game: goes through the zones, a small bag each, and writes down how every trip went. Only when
 ; settings.ini says so: [Test] tour=Sunflower,Rose (or * for all you can enter), sellat=6
 global JoinFirst := false               ; do=join: go to your own server first, then start
 global MissedAt := -1
@@ -31,6 +31,22 @@ TourStart() {
     if Tour.list.Length
         Log("Tour through " Tour.list.Length " zones, selling at " SELL_AT "%")
 }
+; Something went wrong. One line in logs\mistakes.txt, and a picture that no later mistake writes over, so nobody has to sit and watch
+Mistake(why) {
+    static last := "", at := 0
+    if (why = last && A_TickCount - at < 20000)
+        return
+    last := why, at := A_TickCount, name := "mistake-" FormatTime(, "MMdd-HHmmss")
+    try FileAppend(FormatTime(, "yyyy-MM-dd HH:mm:ss") "  " VERSION "  " Stat.field "  " Round(PollenPct()) "%  " why "  " name ".jpg`n", A_ScriptDir "\logs\mistakes.txt")
+    try {
+        old := []                       ; the newest 60 are enough
+        loop files A_ScriptDir "\logs\mistake-*.jpg"
+            old.Push(A_LoopFileFullPath)
+        loop old.Length - 60
+            FileDelete(old[A_Index])
+        Snapshot(name)
+    }
+}
 TourNext(ok, why := "") {
     if !Tour.list.Length
         return
@@ -43,6 +59,8 @@ TourNext(ok, why := "") {
     if (ok && Rescues.Length && Rescues[Rescues.Length] >= Tour.t0)
         ok := false, why := "needed a rescue"
     ok ? Tour.good++ : Tour.bad++
+    if !ok
+        Mistake("bad trip: " why)
     Log("Tour " Tour.list[Tour.at] ": " (ok ? "good" : "BAD " why) ", " Round((A_TickCount - Tour.t0) / 1000) " s. So far " Tour.good " good, " Tour.bad " bad")
     Log("Size of " Tour.list[Tour.at] " seen: " SizeSeen())
     Tour.at := Mod(Tour.at, Tour.list.Length) + 1, Tour.t0 := A_TickCount

@@ -61,7 +61,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\OldWays.ahk
 #Include lib\Scene.ahk
 
-global VERSION := "0.47.108"
+global VERSION := "0.47.109"
 global NEWS := "New menu with tabs: click your zone, see all your quests with progress bars, and settings for your account. Quests: it works on one at a time, pins only that one, and the box on the side says what it does now, what's next and which mob it waits for."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Most optimal", "Figure 8", "Sweep", "Snake", "X snake", "Corner snake", "Squares", "Diamonds", "Lines"]
@@ -1207,7 +1207,7 @@ NoteDeath(field) {
     if !Deaths.Has(field)
         Deaths[field] := []
     Deaths[field].Push(A_TickCount)
-    Log("Died in " field), Snapshot("died")
+    Mistake("died"), Log("Died in " field), Snapshot("died")
     n := Deaths[field].Length
     if (n >= 2 && A_TickCount - Deaths[field][n - 1] < 600000) {
         AvoidUntil[field] := A_TickCount + 600000
@@ -1416,7 +1416,7 @@ Arrive(way) {
         if !ok
             Wait(600), ok := SeesField()
     if !ok {                            ; landed next to it: walk over instead of starting again
-        Snapshot("landed-" StrReplace(Stat.field, " ", "-") "-" way)
+        Mistake("no flowers after " way), Snapshot("landed-" StrReplace(Stat.field, " ", "-") "-" way)
         ok := !LeaveShop() && WalkToGrass(), walked := ok
     }
     if ok {
@@ -2216,7 +2216,7 @@ GoHome(tries := 0, t0 := A_TickCount) {
 ; anywhere and keeps the bag, and walking around lost never got anybody home
 MissedHome(tries, t0, why) {
     global MissedAt := A_TickCount
-    Log("Missed the way home from " Stat.field), TellSteps(), Snapshot("missed-home")
+    Mistake("missed the way home"), Log("Missed the way home from " Stat.field), TellSteps(), Snapshot("missed-home")
     if (tries < 1 && A_TickCount - t0 < 90000 && FindMyself(true)) {
         Log("I know where I am again: " Stat.field ". Once more from here")
         return GoHome(tries + 1, t0)
@@ -2358,7 +2358,7 @@ WatchMenu(now := false) {
     if !(y := MenuOpen())
         return
     global MenuHits += 1
-    Log("The Roblox menu was open, closing it. " (A_TickCount - EscAt < 5000 ? "Someone pressed Esc " (A_TickCount - EscAt) " ms ago" : "Nobody pressed Esc") ", last key " A_PriorKey), Snapshot("menu-open")
+    Mistake("the Roblox menu was open"), Log("The Roblox menu was open, closing it. " (A_TickCount - EscAt < 5000 ? "Someone pressed Esc " (A_TickCount - EscAt) " ms ago" : "Nobody pressed Esc") ", last key " A_PriorKey), Snapshot("menu-open")
     global PausedMs, TrackTime, Dirs, StatusTime
     going := Dirs, keys := Held.Clone(), hold := WantHold, t0 := A_TickCount
     ReleaseAll()
@@ -2569,7 +2569,7 @@ FarmLoop(guessed) {
                     return false
                 }
                 if !StillFarming(place, "a button prompt") {
-                    Here := 0, Snapshot("left-field"), Log("Next to something you can use, so this isn't the field")
+                    Here := 0, Mistake("standing next to something that is not in the zone"), Snapshot("left-field"), Log("Next to something you can use, so this isn't the field")
                     Status("Left the field. Going back")
                     ReleaseAll()
                     return false
@@ -2587,7 +2587,7 @@ FarmLoop(guessed) {
                 if (guessed && said != "" && said != Stat.field && !Quest.on)     ; we weren't sure, and now the game says it
                     throw OtherZone(said)
                 if (wrongName >= 3) {
-                    Snapshot("wrong-field"), Log("The game says this is " said ", not " Stat.field)
+                    Mistake("farming in the wrong zone: " said), Snapshot("wrong-field"), Log("The game says this is " said ", not " Stat.field)
                     if (ZoneField != "" && !ZoneSure && !Quest.on)       ; only when F2 never knew for sure where you started
                         throw OtherZone(said)
                     NowIn(said)         ; now we know the way home from here
@@ -2597,7 +2597,7 @@ FarmLoop(guessed) {
                 }
             }
             if (WrongField() && !StillFarming(place, "no red flowers")) {
-                Snapshot("left-field"), Here := 0
+                Mistake("fell out of the zone"), Snapshot("left-field"), Here := 0
                 Status("Fell off the mountain. Going back")
                 ReleaseAll()
                 return false
@@ -2656,7 +2656,7 @@ FarmLoop(guessed) {
                     Missed(Stat.field, CameBy)
                 ForgetHive()            ; maybe you changed hives, so measure again
                 Status("Left the field. Going back")
-                Snapshot("not-filling")
+                Mistake("the bag stopped filling"), Snapshot("not-filling")
                 ReleaseAll()
                 return false
             }

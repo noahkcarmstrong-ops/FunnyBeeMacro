@@ -57,7 +57,7 @@ Rescue(why) {
     if (S["Night"] = "Off" || why ~= "i)^stopped$|time limit|cost items|needs you|choose" || early && why ~= "i)not in a zone|flowers here|stand in a field")
         return false
     ReleaseAll()
-    Log("Trouble: " why)
+    Log("Trouble: " why), Mistake(why)
     if Offline()
         return Rejoin(why)
     while (Rescues.Length && A_TickCount - Rescues[1] > 900000)
@@ -84,7 +84,7 @@ GiveUpBag(why) {
     GaveUp.Push(A_TickCount)
     if (GaveUp.Length > 3)              ; resetting again and again doesn't help either
         return LetBagGo := false
-    Snapshot("gave-up-bag"), Log("Gave up a bag at " Round(PollenPct()) "% so the run goes on: " why)
+    Mistake("gave up the bag"), Snapshot("gave-up-bag"), Log("Gave up a bag at " Round(PollenPct()) "% so the run goes on: " why)
     Tell("I got lost. Resetting now, then I keep farming.")
     try {
         ResetToHive()
