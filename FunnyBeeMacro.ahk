@@ -48,6 +48,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Flowers.ahk
 #Include lib\Patterns.ahk
 #Include lib\World.ahk
+#Include lib\Scene.ahk
 
 global VERSION := "0.47"
 global NEWS := "It hops so mobs can't hit you, has a new ESP with token timers, and finds the way home much better."    ; the popup after an update says this. Change it with every VERSION
@@ -1046,7 +1047,7 @@ Lost() {
     for way, share in Grass
         most := Max(most, share)
     now := A_TickCount
-    if (!Grass.Count || most >= 0.12 || OnMap() || MapSure() || FieldSpanMatches(Here)) {
+    if (!Grass.Count || most >= 0.12 || OnMap() || MapSure() || Covered() && A_TickCount - Flower.at < 30000 || FieldSpanMatches(Here)) {
         count := 0
         return false
     }

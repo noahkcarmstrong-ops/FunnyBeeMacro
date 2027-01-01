@@ -850,7 +850,7 @@ HalfSize(side) {
     return Min(Here.%side%, Max(4, Here.%side% * Sqrt(Max(0, 1.13 - far * far))))
 }
 ; Once the map of the field is complete, only the map says where it ends. A giant rose in front of the camera is no edge
-EdgeAhead(keys) => MapSure() ? MapEdge(keys) : Grass.Has(keys) && Grass[keys] < 0.10
+EdgeAhead(keys) => MapSure() || Covered() && A_TickCount - Flower.at < 30000 ? MapEdge(keys) : Grass.Has(keys) && Grass[keys] < 0.10
 
 /*
 #define SUM(x0,y0,x1,y1) (cum[(y1)*S+(x1)]-cum[(y0)*S+(x1)]-cum[(y1)*S+(x0)]+cum[(y0)*S+(x0)])

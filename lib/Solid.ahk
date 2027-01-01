@@ -11,6 +11,11 @@ SolidsOf(name) {
         if (p.Length = 3 && IsNumber(p[1]) && IsNumber(p[2]))
             list.Push({x: Number(p[1]), y: Number(p[2]), r: 0.9, hits: Integer(p[3]), at: 0})
     }
+    if SCENE.Has(name)                  ; and what the map says is solid
+        for r, row in rows := StrSplit(SCENE[name], "|")
+            loop parse row
+                if (A_LoopField = "x")
+                    list.Push({x: A_Index - 0.5 - StrLen(row) / 2, y: rows.Length / 2 - r + 0.5, r: 0.7, hits: 99, at: 0})
     return Solids[name] := list
 }
 ; Once could be another player or a mistake, so that is forgotten after 3 minutes. Twice is kept for good.
