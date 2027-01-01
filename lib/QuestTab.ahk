@@ -62,8 +62,9 @@ LoadQuests() {
     try {
         WinActivate(S["Target"]), WinWaitActive(S["Target"], , 2)
         FindOffset(), Sleep(150)
-        if !HasTasks(ReadQuests())
-            PointAt(84, offsetY + 120), Sleep(60), Click(), Sleep(900)
+        loop 2                          ; open it, and look whether it really opened
+            if !QuestsOpen()
+                PointAt(84, offsetY + 120), Sleep(60), Click(), Sleep(1000)
         PointAt(150, windowHeight // 2)
         loop 8
             Click("WheelUp 5"), Sleep(25)
@@ -101,6 +102,10 @@ LoadQuests() {
     finally
         busy := false
     Wake()
+}
+QuestsOpen() {                          ; the quest boxes are there or they aren't, no reading needed
+    bmp := Grab(windowX "|" windowY "|" windowWidth "|" windowHeight), n := ReadBoxes(bmp, false).Length, Gdip_DisposeImage(bmp)
+    return n > 0
 }
 ; Some quests don't say who they're from, but they have the same face in front as one that does
 KnowFaces(all) {
