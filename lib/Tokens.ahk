@@ -601,7 +601,7 @@ BestToken(place) {
             continue
         if (age > life * 2.5 + 5)       ; no token lies around this long, so it's something else
             continue
-        if InSolid(t1.x, t1.y, 0)       ; under something, can't get there
+        if (InSolid(t1.x, t1.y, 0) || NearDark(t1.x, t1.y))       ; under something, can't get there
             continue
         if (Abs(t1.x) > place.wide * part || Abs(t1.y) > place.long * part)
             continue

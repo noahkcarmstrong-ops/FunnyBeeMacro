@@ -6,7 +6,7 @@ global WORLD := Map(
     "Cactus", [48, -25, 17], "Pumpkin", [48.5, -45.5, 17], "Pine Tree", [79.5, -37.5, 17], "Rose", [80.5, 31, 5], "Mountain Top", [-19, -45, 44],
     "Coconut", [64, 115, 18], "Pepper", [121.5, 129, 31])
 global HIVE_Z := 82, HIVE_X := 46.5, GLIDE := 18, SINK := 6.7      ; gliding goes 18 tiles a second and drops 6.7
-global WX := 0, WZ := 0, WorldKnown := false
+global RecoverIn := "", WX := 0, WZ := 0, WorldKnown := false
 ; Standing in a field at x, y means standing there in the world
 SetWorld(field, x, y) {
     global WX, WZ, WorldKnown

@@ -13,6 +13,7 @@ gfx := Gdip_GraphicsFromHDC(mdc)
 B := Map()
 for n, c in Map("sky", 0xffa0d8f0, "rock", 0xff505058, "grass", 0xff3b9046, "bee", 0xffe8c040, "me", 0xff1030e0, "tok", 0xfff0f0f0, "tabby", 0xffc87818, "blk", 0xff101010, "red", 0xffd01818, "blue", 0xff3050e0, "sel", 0xff2a2a30, "gold", 0xffeebb35, "lime", 0xff20e050, "dkblk", 0xff080808, "fig", 0xff909498, "patch", 0xfff2f4f4, "num", 0xffe06050)
     B[n] := Gdip_BrushCreateSolid(c)
+Giants := Map("Rose", [[-3, 8]], "Mushroom", [[-9, -4], [7, 4]], "Spider", [[5, 3]])        ; giant roses and mushrooms that cover the whole view
 Snow := []
 loop 70
     Snow.Push([Random(-Round(pl.wide), Round(pl.wide)) + 0.5, pl.long + Random(0, 6) + 0.5])
@@ -227,6 +228,10 @@ Frame() {
             Gdip_FillRectangle(gfx, B["blk"], W - 137, 13, 124, 15), Gdip_FillRectangle(gfx, Bh, W - 137, 13, 124 * hpMe, 15)
         try FileOpen("mob.txt", "w").Write("hits " hits " health " Round(hpMe, 2) " mob dist " Round(dd, 1))
     }
+    if Giants.Has(field)
+        for g9 in Giants[field]
+            if ((z := Pt(g9[1], g9[2], &tx, &ty, 5)) && z > 1)
+                u := F / z, Gdip_FillEllipse(gfx, B["red"], tx - u * 3.4, ty - u * 2.6, u * 6.8, u * 5.2)
     Pt(X, Y, &mx, &my, 0.7), Gdip_FillEllipse(gfx, B["me"], mx - 34, my - 40, 68, 80)
     if true {
         DllCall("SetPixel", "ptr", mdc, "int", 0, "int", 0, "uint", 0xABC000 + Dots.Length)

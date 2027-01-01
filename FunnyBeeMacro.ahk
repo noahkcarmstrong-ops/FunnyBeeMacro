@@ -1020,6 +1020,7 @@ RecoverField(place) {
             Wait(200)
         }
         Here := 0, FieldLocked := false
+        global RecoverIn := want        ; we never left this field, so don't go guessing which one it is
         try {
             found := FindMyself()
             if (!found && AtHive())
@@ -1027,7 +1028,7 @@ RecoverField(place) {
             if (!found || Stat.field != want)
                 throw Here && Stat.field != want && !Quest.on ? OtherZone(Stat.field) : StopRun("Can't confirm " want ". Keeping your pollen. Press F2 in the field.")
         } finally {
-            FieldLocked := true
+            FieldLocked := true, RecoverIn := ""
         }
     }
     Steer(""), Tracks := [], Target := 0
@@ -1044,7 +1045,7 @@ Lost() {
     for way, share in Grass
         most := Max(most, share)
     now := A_TickCount
-    if (!Grass.Count || most >= 0.12 || OnMap() || FieldSpanMatches(Here)) {
+    if (!Grass.Count || most >= 0.12 || OnMap() || MapSure() || FieldSpanMatches(Here)) {
         count := 0
         return false
     }
@@ -2157,7 +2158,7 @@ FindMyself() {
         return false
     HoldMouse()
     ; A route went wrong: then this can be any field, so never assume it's the one we came from. Look at the flowers and the size
-    if (RouteMissed || A_TickCount - FarmedAt > 12000) {
+    if (RecoverIn = "" && (RouteMissed || A_TickCount - FarmedAt > 12000)) {
         global RouteMissed := false
         loop 3 {
             Wait(700)
@@ -2178,7 +2179,7 @@ FindMyself() {
             return false
         }
     }
-    was := Stat.field, recent := A_TickCount - FarmedAt < 90000 && PLACES.Has(was)
+    was := Stat.field, recent := (RecoverIn != "" || A_TickCount - FarmedAt < 90000) && PLACES.Has(was)
     loop 8 {
         Wait(recent ? 700 : 1200)
         name := FieldFromMessages()
@@ -2345,6 +2346,8 @@ StillFarming(place, why) {
     loop {
         if (A_TickCount - FedAt < 4000)
             sign := "the bag is filling up"
+        else if MapSure()
+            sign := "I know where I am on the map"
         else if OnGrass()
             sign := "flowers all around"
         else if FieldSpanMatches(place)
@@ -2403,6 +2406,7 @@ FarmLoop(guessed) {
             global FarmedAt := A_TickCount
             if Foes.Length
                 Brake(place, 0.4), NameFoes()
+            LeaveDark(place)
             if !evading && !Fleeing && !GetTokens(place) {
                 Status(Foes.Length && Foes[1].boss ? "Farming around the boss" : "Farming")
                 if (Foes.Length && Risky(spot[1], spot[2]))
