@@ -631,6 +631,25 @@ SaveSamples(bmp, list) {
     }
 }
 ; The edges of the field tell where you really are, however fast you run and whatever pushed you.
+global FieldSize := [Map(), Map()]
+SizeSeen() {                            ; the three sizes seen most, as text, and start over
+    global FieldSize
+    text := ""
+    for i, sizes in FieldSize {
+        text .= i = 1 ? "wide" : ", long"
+        loop 3 {
+            best := "", most := 0
+            for size, n in sizes
+                if (n > most)
+                    best := size, most := n
+            if (best = "")
+                break
+            text .= " " best " (" most ")", sizes.Delete(best)
+        }
+    }
+    FieldSize := [Map(), Map()]
+    return text
+}
 Relocate(see, seenX, seenY) {
     global Target, PosX, PosY, SpeedFix, FixCount, BearNew, CamFar, CamTime, BigOff
     static same := 0, lastRatio := 0, ratioTime := 0
@@ -651,6 +670,12 @@ Relocate(see, seenX, seenY) {
             text .= v " "
         Log("Hop data " text), HopLog.Length := 0
     }
+    if (Tour.list.Length && A_TickCount - GridAt < 250)
+        loop 2 {                        ; while testing: how big is this field really, edge to edge?
+            a := see[A_Index * 2 - 1], b := see[A_Index * 2]
+            if (a.lines >= 7 && b.lines >= (A_Index = 2 ? 5 : 7) && a.off <= 0.6 && b.off <= 0.6)
+                size := Format("{:.1f}", Round((a.far + b.far) * 2) / 2), FieldSize[A_Index][size] := FieldSize[A_Index].Get(size, 0) + 1
+        }
     static far := [0, 0], anchor := [0, 0, 0, 0], heading := [0, 0], votes := [0, 0], sure := [0, 0]     ; sure: when an edge last said we are right
     ok := []
     for e in see

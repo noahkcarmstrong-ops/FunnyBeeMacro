@@ -14,7 +14,7 @@ global PLACES := Map(
     "Dandelion", {bees: 0, long: 18, wide: 9, path: ["sa 39", "a 14", "turn -2"]},
     "Mushroom", {bees: 0, long: 11.5, wide: 16, blind: "aw", path: ["sa 36", "turn 4", "w 31.5"]},
     "Blue Flower", {bees: 0, long: 21.5, wide: 8.5, path: ["sa 86.875", "a 28", "turn -2"]},
-    "Clover", {bees: 0, long: 14.5, wide: 15, path: ["sa 44.75", "a 52.5", "sd 2.8", "s 7.7", "a 20.5", "w 5.5"]},
+    "Clover", {bees: 0, long: 14.5, wide: 13.5, path: ["sa 44.75", "a 52.5", "sd 2.8", "s 7.7", "a 20.5", "w 5.5"]},
     "Strawberry", {bees: 5, long: 11, wide: 13, path: ["sa 67.5", "turn 4", "w 31", "wa 7", "a 33.25", "wa 6.75", "turn -2"]},
     "Spider", {bees: 5, long: 12.5, wide: 14, shade: 3.6,    ; shade: rows at the far end that lie in the dark, so the edge shows up early
          path: ["sa 67.5", "turn 4", "w 31.5", "wa 13"]},

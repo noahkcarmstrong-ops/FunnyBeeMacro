@@ -37,6 +37,7 @@ TourNext(ok, why := "") {
         ok := false, why := "gave up the bag on the way"
     ok ? Tour.good++ : Tour.bad++
     Log("Tour " Tour.list[Tour.at] ": " (ok ? "good" : "BAD " why) ", " Round((A_TickCount - Tour.t0) / 1000) " s. So far " Tour.good " good, " Tour.bad " bad")
+    Log("Size of " Tour.list[Tour.at] " seen: " SizeSeen())
     Tour.at := Mod(Tour.at, Tour.list.Length) + 1, Tour.t0 := A_TickCount
 }
 ; A helper on this PC starts and stops the tests through settings.ini: [Test] do=start, here or stop. Nobody has to press anything.
