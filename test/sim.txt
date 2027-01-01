@@ -24,7 +24,7 @@ Truth() {
 Sim() {
     global T00 := A_TickCount // 1000, Running := true, Froze := 0, errs := [], sp := 0, Errors := ""
     Menu1.Hide()
-    S["Target"] := "FakeRoblox", S["Speed"] := 28.6, S["BarY"] := 27, S["Debug"] := 0, S["Chams"] := "Off", S["Field"] := EnvGet("ZONE"), S["Pattern"] := "Figure 8"
+    S["Target"] := "FakeRoblox", S["Speed"] := 28.6, S["BarY"] := 27, S["Debug"] := 0, S["Chams"] := "Off", S["Field"] := EnvGet("ZONE"), S["Pattern"] := "Most optimal"
     WinWait("FakeRoblox"), WinActivate("FakeRoblox"), Sleep(1500)
     SetSpeed(), FindOffset(), UpdateWindow(), Stat.start := A_TickCount, Stat.field := EnvGet("ZONE")
     global Tilt := 20, CameBy := "walk", LastSpeed := 28.6

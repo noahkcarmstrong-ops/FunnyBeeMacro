@@ -212,6 +212,7 @@ GridLock(scan0, stride, &x, &y) {
     weak := 0, GridAt := A_TickCount, GridFit := top
     if (!Hopping && Lens.hop = 0)
         CamFar += (far[best][1] - CamFar) * (far.Length > 20 ? 1 : 0.4)
+    global GridSide := s1 - Round(s1 - 0.5) - 0.5, GridAhead := a1 - Round(a1 - 0.5) - 0.5, GridUp := 0.9 + far[best][1] * Lens.s + far[best][2], GridBack := far[best][1] * Lens.c
     if !Here
         return
     dx := Here.wide - s1 - x, dy := Here.long - a1 - y
@@ -267,7 +268,12 @@ LookAround() {
     }
     Gdip_LockBits(bmp, 0, 0, windowWidth, windowHeight, &stride, &scan0, &data)
     if (Here && Cam = RouteCam || !Here && FieldLocked)
-        GridLock(scan0, stride, &seenX, &seenY), SetGeometry(taken - ScreenLag)
+    {
+        GridLock(scan0, stride, &seenX, &seenY)
+        if (Here && A_TickCount - GridAt < 15)
+            FlowerLook(scan0, stride, &seenX, &seenY)
+        SetGeometry(taken - ScreenLag)
+    }
     DllCall(EdgeCode, "ptr", scan0, "int", stride // 4, "int", windowWidth, "int", windowHeight, "ptr", work, "ptr", sides, "ptr", Geo)
     Grass := Map()
     row := windowWidth // 4 + 1
@@ -302,7 +308,7 @@ LookAround() {
             WatchBump(scan0, stride)
         Relocate(see, seenX, seenY)
         if FieldLocked
-            WatchView(), WatchEdges()
+            WatchSpin(scan0, stride), WatchView(), WatchEdges()
         LookForMobs(scan0, stride), HopTick()
         ; only look for tokens inside the field
         for v in [-Here.wide - PosX + 0.6, Here.wide - PosX - 0.6, -Here.long - PosY + 0.6, Here.long - PosY - 0.6, Lens.back]
@@ -696,7 +702,16 @@ Relocate(see, seenX, seenY) {
             continue
         }
         off := real - (A_Index = 1 ? seenX : seenY)
+        if (A_TickCount - KnowSpot < 5000 && Abs(off) > (A_TickCount - KnowSpot < 400 ? 0.1 : 7)) {     ; just turned back from a spin: we were never somewhere else
+            votes[A_Index] := 0, far[A_Index] := 0
+            continue
+        }
         both := ok[A_Index*2-1] && ok[A_Index*2] && Abs(see[A_Index*2-1].far + see[A_Index*2].far - 2*half) <= 2
+        ; on our own map we don't need edges. Only while the map isn't complete yet they may say how it lies in the field
+        if (OnMap() && (Garden().exact[A_Index] || Round(off) < Garden().room[A_Index][1] || Round(off) > Garden().room[A_Index][2])) {
+            votes[A_Index] := 0, far[A_Index] := 0, FixCount++
+            continue
+        }
         if (Abs(off) < 1.2)
             sure[A_Index] := A_TickCount
         ; A giant mushroom or its shadow ends the grass too. One end alone may not throw us far off when we just knew better,
@@ -734,17 +749,19 @@ Relocate(see, seenX, seenY) {
             whole := i = 1 ? Max(see[1].lines, see[2].lines) >= 9 : see[3].lines >= 8 || see[4].lines >= 6
             if (votes[i] < (FixCount < 6 && (paired || clear) ? 3 : big ? (Abs(off) > 6 && !paired ? (whole ? 12 : 30) : !paired && !whole ? 10 : 5) : paired ? 2 : 3))
                 continue
-            if (big && FixCount >= 6 && A_TickCount - CamChecked > 1500) {         ; or did the camera get turned? Look at that first
+            if (big && FixCount >= 6 && A_TickCount - CamChecked > 1500 && !OnMap()) {         ; or did the camera get turned? Look at that first
                 CamTime := 0, BigOff := Abs(off)
                 continue
             }
             votes[i] := 0
-            if big && Swapped(i, off)
+            if big && !OnMap() && Swapped(i, off)
                 continue
             if big
                 Log("Position was off by " Round(off, 1) (i = 1 ? " sideways" : " ahead") ", fixed"), Target := 0
             else
                 off := A_TickCount - GridAt < 500 ? off : Max(-1.5, Min(1.5, off * (paired ? 0.65 : 0.5)))
+            if (OnMap() && Round(off))
+                ShiftGarden(Garden(), i, Round(off))
             ; Keep prior sightings in the corrected coordinate system.
             if Sight.pose               ; the picture the AI is still looking at too
                 i = 1 ? Sight.pose.x += off : Sight.pose.y += off
@@ -795,6 +812,8 @@ global Quarter := false, BigOff := 0
 Swapped(i, off) {
     global Quarter, CamTime
     static last := [0, 0], at := [0, 0]
+    if DirSure()
+        return false
     jump := 2 * Abs(Here.long - Here.wide)
     ; both ends in sight, and together they are as far apart as the other side of the field: only that proves it
     a := LastSee[i * 2 - 1], b := LastSee[i * 2], other := 2 * (i = 1 ? Here.long : Here.wide)

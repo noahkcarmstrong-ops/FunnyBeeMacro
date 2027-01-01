@@ -69,11 +69,15 @@ DrawChams(spots, tween := false) {
         Lens.up += HopHeight(NowMs() - ScreenLag) - wasHop          ; a hop lifts the camera, so the marks have to follow it
         Gdip_GraphicsClear(gfx, 0)
         if Here {
-            left := -Here.wide + 0.45 - cx, right := Here.wide - 0.45 - cx      ; the sizes include half a tile around it
-            front := Here.long - 0.45 - cy, back := -Here.long + 0.45 - cy
+            left := -Here.wide - cx, right := Here.wide - cx, front := Here.long - cy, back := -Here.long - cy      ; exactly where the flowers end
             ; what lies behind the camera can't be drawn, that used to throw the outline all over the place. Stop at the bottom of the screen
-            back := Max(back, (Lens.up / (Lens.s + 0.72 * Lens.c) - Lens.up * Lens.s) / Lens.c - Lens.back)
-            corners := [ToScreen(left,front),ToScreen(right,front),ToScreen(right,back),ToScreen(left,back)]
+            back0 := back, back := Max(back, (Lens.up / (Lens.s + 0.72 * Lens.c) - Lens.up * Lens.s) / Lens.c - Lens.back)
+            if Here.HasProp("round") {          ; eight corners then
+                cut := Here.wide * 0.585, corners := []
+                for p in [[left + cut, front], [right - cut, front], [right, front - cut], [right, back0 + cut], [right - cut, back0], [left + cut, back0], [left, back0 + cut], [left, front - cut]]
+                    corners.Push(ToScreen(p[1], Max(back, p[2])))
+            } else
+                corners := [ToScreen(left,front),ToScreen(right,front),ToScreen(right,back),ToScreen(left,back)]
             ChamField(gfx, corners, Stat.field)
             for foe in Foes {
                 if (foe.ghost || !foe.HasProp("bar") || !foe.bar || (!foe.boss && foe.seen < 2))
@@ -147,8 +151,8 @@ ChamField(gfx, corners, name) {
     pts := []
     for c in corners
         pts.Push([c[1] * UiSize, c[2] * UiSize])
-    loop 4 {
-        a := pts[A_Index], b := pts[Mod(A_Index, 4) + 1], long1 := Sqrt((b[1]-a[1])**2 + (b[2]-a[2])**2)
+    loop pts.Length {
+        a := pts[A_Index], b := pts[Mod(A_Index, pts.Length) + 1], long1 := Sqrt((b[1]-a[1])**2 + (b[2]-a[2])**2)
         if (long1 < 4)
             continue
         Gdip_DrawLine(gfx, ChamPen(0x2467FF91, 7), a[1], a[2], b[1], b[2])

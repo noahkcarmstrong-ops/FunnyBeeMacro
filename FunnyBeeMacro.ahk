@@ -45,11 +45,12 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Update.ahk
 #Include lib\Sight.ahk
 #Include lib\Chams.ahk
+#Include lib\Flowers.ahk
 
 global VERSION := "0.47"
 global NEWS := "It hops so mobs can't hit you, has a new ESP with token timers, and finds the way home much better."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
-global PATTERNS := ["Figure 8", "Sweep"]
+global PATTERNS := ["Most optimal", "Figure 8", "Sweep"]
 global GOALS := ["Until I press Stop", "Honey", "Minutes", "Bags"]
 ; Scan codes, so it works on any keyboard layout
 global KEYMAP := Map("w", "sc011", "a", "sc01E", "s", "sc01F", "d", "sc020", "space", "sc039", "e", "sc012"
@@ -129,7 +130,7 @@ FileStamp() {
 
 ; ---------------------------------------------------------------- settings
 LoadSettings() {
-    defaults := Map("Field", "Strawberry", "Pattern", "Figure 8", "Speed", 28, "Goal", GOALS[1]
+    defaults := Map("Field", "Strawberry", "Pattern", "Most optimal", "Speed", 28, "Goal", GOALS[1]
         , "GoalAmount", 10, "Quest", "Off", "MaxHours", 8, "SprinklerKey", 1, "ResetWait", 8, "ConvertMinutes", 10
         , "Travel", "Smart", "Glider", "Glider", "Sprinkler", "Silver (2)", "StuckMinutes", 2, "Debug", 1, "BarLeft", "", "BarRight", "", "BarY", "", "HudCorner", "Bottom left", "Extras", "Off", "Chams", "Off", "Night", "On", "Server", "", "JoinTest", ""
         , "Target", "ahk_exe RobloxPlayerBeta.exe")
@@ -1041,7 +1042,7 @@ Lost() {
     for way, share in Grass
         most := Max(most, share)
     now := A_TickCount
-    if (!Grass.Count || most >= 0.12 || FieldSpanMatches(Here)) {
+    if (!Grass.Count || most >= 0.12 || OnMap() || FieldSpanMatches(Here)) {
         count := 0
         return false
     }
@@ -1390,6 +1391,7 @@ Arrive(way) {
         loop 25                         ; no edge in sight, like in fog: don't walk off on a guess
             if (FixCount < 1)
                 LookAround(), Wait(60)
+        global DirAt := -99999
         Log("Landed at x=" Round(PosX, 1) " y=" Round(PosY, 1) ", " FixCount " edge readings" (walked ? ", after walking over" : ""))
         Dodge(Here)
         loop 3
@@ -2295,6 +2297,8 @@ FarmLoop(guessed) {
     }
     loop {
         for spot in path {
+            if (S["Pattern"] = "Most optimal")
+                spot := SmartSpot(place)
             if (Foes.Length && Risky(spot[1], spot[2]))     ; a mob is standing there, so farm the other side
                 spot := [-spot[1], -spot[2]]
             global FarmedAt := A_TickCount

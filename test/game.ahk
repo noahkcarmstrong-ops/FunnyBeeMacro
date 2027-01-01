@@ -6,13 +6,16 @@
 OnError((e, m) => (FileAppend(e.Message " " e.Extra " line " e.Line "`n", "gameerr.txt"), 1))
 token := Gdip_Startup()
 field := A_Args[1], factor := Number(A_Args[2]), pl := PLACES[field], X := Number(A_Args[3]), Y := Number(A_Args[4])
-pitch := 23.0, lostT := 0, got := 0, out := 0, worst := 0, W := 1920, H := 1009, F := H * 0.71407
+L0 := pl.long, W0 := pl.wide, pitch := 23.0, lostT := 0, got := 0, out := 0, worst := 0, W := 1920, H := 1009, F := H * 0.71407
 g := Gui("-Caption -DPIScale", "FakeRoblox"), g.BackColor := "8090A0", g.Show("x0 y0 w" W " h" H)
 hdc := DllCall("GetDC", "ptr", g.Hwnd, "ptr"), mdc := CreateCompatibleDC(hdc), hbm := CreateDIBSection(W, H, hdc), SelectObject(mdc, hbm)
 gfx := Gdip_GraphicsFromHDC(mdc)
 B := Map()
 for n, c in Map("sky", 0xffa0d8f0, "rock", 0xff505058, "grass", 0xff3b9046, "bee", 0xffe8c040, "me", 0xff1030e0, "tok", 0xfff0f0f0, "tabby", 0xffc87818, "blk", 0xff101010, "red", 0xffd01818, "blue", 0xff3050e0, "sel", 0xff2a2a30, "gold", 0xffeebb35, "lime", 0xff20e050, "dkblk", 0xff080808, "fig", 0xff909498, "patch", 0xfff2f4f4, "num", 0xffe06050)
     B[n] := Gdip_BrushCreateSolid(c)
+Eaten := Map(), Kinds := []                       ; like in the real game: random on every server, but it stays that way
+loop 50 * 50
+    n9 := Random(1, 100), Kinds.Push(n9 <= 30 ? "tok" : n9 <= 65 || EnvGet("REDF") ? "red" : "blue")
 fakes := []
 mobX := -4, mobY := 9, hits := 0, hitT := 0, hpMe := 1, HX := EnvGet("MOB"), Bg := Gdip_BrushCreateSolid(0xff1fe846), Bd := Gdip_BrushCreateSolid(0xff6a131b), Bh := Gdip_BrushCreateSolid(0xff19fd6c), WhiteB := Gdip_BrushCreateSolid(0xffffffff)
 loop 6
@@ -124,6 +127,11 @@ Frame() {
     if (now > shove)
         shove := now + 9000, an := Random(0, 628) / 100, shv := Number(EnvGet("SHOVE") || 3), X := Max(-pl.wide+1,Min(pl.wide-1,X + shv * Cos(an))), Y := Max(-pl.long+1,Min(pl.long-1,Y + shv * Sin(an)))
     ; the character is about a flower wide: standing on the last row isn't outside, and half a flower over is only a warning
+    loop 9 {                            ; the bear eats what's around it
+        i9 := Floor(Y + L0 + Mod(A_Index - 1, 3)), a9 := Floor(X + W0 + (A_Index - 1) // 3)
+        if (Random(1, 60) = 1 && i9 >= 1 && a9 >= 1 && a9 <= 50)
+            Eaten[(i9 - 1) * 50 + a9] := now
+    }
     over := Max(Abs(X) - pl.wide, Abs(Y) - pl.long), off := over > 1.5 ? 100 : over > 0.5 ? 1 : 0
     out += off, worst := Max(worst, Abs(X) / pl.wide, Abs(Y) / pl.long)
     Gdip_FillRectangle(gfx, B["rock"], 0, 0, W, H)
@@ -144,8 +152,12 @@ Frame() {
         loop Round(W9 * 2) {
             if (!(z := Pt(-W9 + A_Index - 0.5, fy, &qx, &qy)) || qx < -30 || qx > W + 30 || qy < -20 || qy > H + 20)
                 continue
-            r := F / z * 0.27
-            Gdip_FillEllipse(gfx, B[fy > L9 - (pl.HasProp("shade") ? pl.shade : 0) ? "dkblk" : EnvGet("REDF") || Mod(A_Index // 3 + i9 // 2, 2) ? "red" : "blue"], qx - r, qy - r * sq, r * 2, r * 2 * sq)
+            r := F / z * 0.27, at9 := (i9 - 1) * 50 + A_Index
+            if (Eaten.Has(at9) && now - Eaten[at9] < 25000) {
+                h9 := F / z * 0.5, Gdip_FillRectangle(gfx, B["patch"], qx - h9, qy - h9 * sq, h9 * 2, h9 * 2 * sq)
+                continue
+            }
+            Gdip_FillEllipse(gfx, B[fy > L9 - (pl.HasProp("shade") ? pl.shade : 0) ? "dkblk" : Kinds[(i9 - 1) * 50 + A_Index]], qx - r, qy - r * sq, r * 2, r * 2 * sq)
         }
     }
     for fk in fakes
