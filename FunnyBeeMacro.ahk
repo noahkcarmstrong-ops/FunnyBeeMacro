@@ -1559,6 +1559,13 @@ RunSteps(list) {
                 KeyDown("e"), FlyDue := Clock() + 100
                 Steer(n ? n : ""), WaitUntil(FlyDue), KeyUp("e")
             case "wall", "row": continue
+            case "slide": Steer(part[2]), Walk(Number(part[3])), Steer("")       ; pushing along a wall on purpose
+            case "hopto": Steer(part[2]), Tap("space", 60), Walk(Number(part[3])), Steer("")
+            case "blue":
+                if !BlueCannon() {
+                    global RouteMissed := true
+                    return
+                }
             case "floor":               ; two looks, a snowman or a bee can hide a lot of it
                 FinishTurn(), Wait(250), floor1 := RedFloor(), Wait(400), floor1 := Max(floor1, RedFloor())
                 Log("Red floor " floor1 "%" (floor1 >= 18 ? ", so through the arch" : ""))
@@ -2167,7 +2174,7 @@ GoHome(tries := 0, t0 := A_TickCount) {
     SetWorld(field, PosX, PosY)
     global HopAll := false, InAir := false
     ; the planned flight with the Glider. The Parachute is too slow for those, so with that one, or without, it walks
-    flies := !UsesOld(field) && S["GoHome"] != "Walk only" && S["Glider"] = "Glider" && GLIDES.Has(field) && IniRead(INI, "Test", "glide", "1") != "0"
+    flies := !UsesOld(field) && !UsesBlue(field) && S["GoHome"] != "Walk only" && S["Glider"] = "Glider" && GLIDES.Has(field) && IniRead(INI, "Test", "glide", "1") != "0"
     try RunSteps(flies ? GLIDES[field] : HomeWay(field))
     finally HopAll := false
     if InAir

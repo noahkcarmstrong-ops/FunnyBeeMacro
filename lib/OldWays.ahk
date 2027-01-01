@@ -22,7 +22,9 @@ global OLDHOMES := Map(
 )
 global OLDWAY := ["Pine Tree"]          ; these still use the old one
 UsesOld(field) {
-    want := IniRead(INI, "Test", "ways", "")
+    want := TestWays()
+    if (want = "blue" && BLUEWAYS.Has(field))
+        return false
     if (want = "old" || want = "new")
         return want = "old"
     for f in OLDWAY
@@ -30,7 +32,58 @@ UsesOld(field) {
             return true
     return false
 }
-HomeWay(field) => UsesOld(field) ? OLDHOMES[field] : HOMES[field]
+TestWays() => IniRead(INI, "Test", "ways", "")
+HomeWay(field) => UsesBlue(field) ? BLUEWAYS[field] : UsesOld(field) ? OLDHOMES[field] : HOMES[field]
+; With the blue cannon, for the zones on its level. Into the corridor, along its left wall into the corner at the cannon's platform (that
+; takes out every mistake made before), up, and on until the button shows. Then it flies to the hives, and those are 50 tiles wide
+global BLUEWAY := []                    ; only the zones where it's proven in the real game
+global BLUEWAYS := Map(
+    "Pine Tree", ["turn -4", "wa 6.5", "w 32", "slide wa 20", "hopto w 4", "blue", "s 1.5", "d 35", "s 2.7"]
+)
+UsesBlue(field) {
+    if (!BLUEWAYS.Has(field) || S["Glider"] != "Glider")
+        return false
+    if ((want := TestWays()) != "")
+        return want = "blue"
+    for f in BLUEWAY
+        if (f = field)
+            return true
+    return false
+}
+; On the cannon's platform: on to the button, fire, open the glider right away and hold forward until it lands by the hives
+BlueCannon() {
+    Steer("wa"), found := false
+    for way in ["", "wa 1.2", "wa 1.2", "wa 1.2", "wa 1.2", "wa 1.2", "w 1.5", "s 3", "d 1.5", "s 1.5", "d 1.5", "w 3", "w 1.5"] {
+        if (way != "")
+            part := StrSplit(way, " "), Steer(part[1]), Walk(Number(part[2])), Steer("")
+        else
+            Steer("")
+        Wait(120)
+        if (PromptBlue() >= 20 && (found := true))
+            break
+    }
+    if !found
+        return (Log("Didn't find the blue cannon's button"), Snapshot("no-blue-cannon"), false)
+    Wait(150)                           ; a moment further onto it, so it's still there when E goes down
+    if Tour.list.Length
+        Log("Blue cannon, the button says: " SubStr(PromptText(), 1, 60)), Snapshot("blue-cannon")
+    wait1 := Integer(IniRead(INI, "Test", "blue", "350")), air := Integer(IniRead(INI, "Test", "air", "5200"))
+    Steer("w"), KeyDown("e"), t0 := Clock()
+    while (Clock() - t0 < 100)
+        Guard(), Sleep(1)
+    KeyUp("e")
+    while (Clock() - t0 < wait1)
+        Guard(), Sleep(1)
+    KeyDown("space"), Sleep(1), KeyUp("space"), Sleep(1), KeyDown("space"), Sleep(1), KeyUp("space")
+    shots := 0
+    while (Clock() - t0 < air) {
+        Guard(), Sleep(5)
+        if (Tour.list.Length && Clock() - t0 > 900 * (shots + 1))
+            shots++, Snapshot("blue-air-" shots)
+    }
+    Steer("")
+    return true
+}
 ; The last steps it took, so after a miss the log shows exactly where it went wrong
 global Steps := []
 NoteStep(step) {
