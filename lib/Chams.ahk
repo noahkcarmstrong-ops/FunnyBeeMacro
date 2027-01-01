@@ -73,7 +73,7 @@ DrawChams(spots, tween := false) {
             ; what lies behind the camera can't be drawn, that used to throw the outline all over the place. Stop at the bottom of the screen
             back0 := back, back := Max(back, (Lens.up / (Lens.s + 0.72 * Lens.c) - Lens.up * Lens.s) / Lens.c - Lens.back)
             if Here.HasProp("round") {          ; eight corners then
-                cut := Here.wide * 0.585, corners := []
+                cut := Here.wide * 0.415, corners := []
                 for p in [[left + cut, front], [right - cut, front], [right, front - cut], [right, back0 + cut], [right - cut, back0], [left + cut, back0], [left, back0 + cut], [left, front - cut]]
                     corners.Push(ToScreen(p[1], Max(back, p[2])))
             } else

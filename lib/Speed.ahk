@@ -175,6 +175,31 @@ SystemPage() {
         hits += InStr(text, word) > 0
     return hits >= 3
 }
+; Your inventory covers a sixth of the screen. Left open by accident it hides flowers, tokens and quests, so close it.
+InventoryOpen() {
+    UpdateWindow(), cells := 0, bar := 0, tall := Min(windowHeight - offsetY - 130, 760)
+    bmp := Grab(windowX "|" windowY + offsetY + 130 "|330|" tall)
+    loop 8 {                            ; light squares with darker gaps between them
+        y := 110 + A_Index * 75
+        if (y >= tall)
+            break
+        a := Rgb(Gdip_GetPixel(bmp, 87, y) & 0xFFFFFF), b := Rgb(Gdip_GetPixel(bmp, 78, y) & 0xFFFFFF), c := Rgb(Gdip_GetPixel(bmp, 11, y) & 0xFFFFFF)
+        cells += Min(a[1], a[2], a[3]) > 212 && Min(c[1], c[2], c[3]) > 205 && a[1] - b[1] > 35
+    }
+    loop 30 {                           ; and the gray bar with the search box above it
+        v := Rgb(Gdip_GetPixel(bmp, 4 + A_Index * 4, 32) & 0xFFFFFF)
+        bar += Min(v[1], v[2], v[3]) > 150 && Max(v[1], v[2], v[3]) < 225 && Max(v[1], v[2], v[3]) - Min(v[1], v[2], v[3]) < 24
+    }
+    Gdip_DisposeImage(bmp)
+    return cells >= 5 && bar >= 24
+}
+CloseInventory() {
+    loop 3 {
+        if (!InventoryOpen() || (Wait(250), !InventoryOpen()))
+            return
+        Log("Your inventory is open, closing it"), MenuTab(28, 0, 500)
+    }
+}
 SpeedBoosted() {
     now := DetectMovespeed(&a, &b)
     return now > base_movespeed * (hasty_guard ? 1.1 : 1) * (gifted_hasty ? 1.15 : 1) * 1.01

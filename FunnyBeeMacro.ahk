@@ -1390,6 +1390,7 @@ Arrive(way) {
         global Tracks := [], Target := 0
         if PageOpen
             ClosePage()
+        CloseInventory()
         LookFromAbove()
         PosX := PosY := 0, Here := PLACES[Stat.field]
         loop 4
@@ -1536,6 +1537,7 @@ RunSteps(list) {
                 loop 2
                     KeyDown("space"), Sleep(190), KeyUp("space"), Sleep(190)
                 Wait(Integer(n)), Tap("space", 90), Wait(500), Steer("")
+            case "run": Move(part[2], Number(part[3]))      ; on foot. Gliding would go too far or up on a ledge
             case "portal":
                 if !UsePortal() {
                     global RouteMissed := true
@@ -1570,7 +1572,7 @@ UsePortal() {
             if (PromptBlue() >= 20)
                 continue
             text := PromptText() PromptText(100)
-            if (text ~= "i)shop|leave|hive|honey|talk|claim|donate|collect|buy")
+            if !(text ~= "i)port|enter|rta|ter the")       ; in a blue room everything looks like a button
                 break
             Tap("e", 60), Wait(1500)
             return true
@@ -1799,6 +1801,7 @@ StartRun(here1) {
     global StatusTime := A_TickCount
     Resume(), TourStart()
     HideMenu()
+    try CloseInventory()
     try ClosePage()                     ; an open page covers a part of the field
     catch Error as e
         LogError(e)

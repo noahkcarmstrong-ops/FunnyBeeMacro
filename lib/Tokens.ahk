@@ -846,7 +846,8 @@ HalfSize(side) {
     if !Here.HasProp("round")
         return Here.%side%
     off := side = "wide" ? PosY : PosX
-    return Sqrt(Max(16, Here.%side% ** 2 - off ** 2))
+    cut := Here.%side% * 0.415         ; eight corners
+    return Abs(off) <= Here.%side% - cut ? Here.%side% : Max(4, 2 * Here.%side% - cut - Abs(off))
 }
 EdgeAhead(keys) => Grass.Has(keys) && Grass[keys] < 0.10
 

@@ -410,6 +410,8 @@ WatchSpin(scan0, stride) {
     now := A_TickCount
     if (Checking || Hopping || Spun || Cam != RouteCam || was && now - at < 110)
         return                          ; the picture from before stays. We always turn back to where we were ourselves
+    if OnMap()                          ; the flowers still fit, so nobody spun it. A mob in front of the camera looks like that too
+        return (was := Band(scan0, stride), at := now, cam0 := Cam, odd := 0)
     view := Band(scan0, stride)
     if (was && cam0 = Cam && now - at < 6000) {
         same := SameBand(was, view)
@@ -495,7 +497,7 @@ WatchEdges() {
     global BigOff, CamTime, Quarter
     static swaps := 0, swapTime := 0
     static n := 0, events := [], rest := 0, pause := 12000
-    if (Here.HasProp("blind") || Checking || !CamTime || A_TickCount < rest)
+    if (Here.HasProp("blind") || Checking || !CamTime || OnMap() || A_TickCount < rest)
         return n := 0
     ; Both ends in sight, and together they make the width where the length should be (or the other way around): a quarter turn
     ends := LastSee[1].lines >= 6 && LastSee[2].lines >= 6 && Max(LastSee[1].off, LastSee[2].off) <= 0.5 ? LastSee[1].far + LastSee[2].far : 0

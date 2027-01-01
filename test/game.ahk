@@ -146,7 +146,8 @@ Frame() {
     Shape(B["w2"], [[W9 + 7, -L9 - 9, 0], [W9 + 7, L9 + 2, 0], [W9 + 7, L9 + 2, 5], [W9 + 7, -L9 - 9, 5]])
     Shape(B["w3"], [[-W9 - 9, -L9 - 7, 0], [W9 + 2, -L9 - 7, 0], [W9 + 2, -L9 - 7, 4], [-W9 - 9, -L9 - 7, 4]])
     Shape(B["w4"], [[-W9 - 7, -L9 + 4, 0], [-W9 - 7, L9 + 9, 0], [-W9 - 7, L9 + 9, 6], [-W9 - 7, -L9 + 4, 6]])
-    Shape(B["grass"], [[-W9, -L9, 0], [W9, -L9, 0], [W9, L9, 0], [-W9, L9, 0]])
+    cut9 := pl.HasProp("round") ? W9 * 0.415 : 0
+    Shape(B["grass"], [[-W9 + cut9, -L9, 0], [W9 - cut9, -L9, 0], [W9, -L9 + cut9, 0], [W9, L9 - cut9, 0], [W9 - cut9, L9, 0], [-W9 + cut9, L9, 0], [-W9, L9 - cut9, 0], [-W9, -L9 + cut9, 0]])
     if pl.HasProp("shade")
         Shape(B["blk"], [[-W9, L9 - pl.shade, 0], [W9, L9 - pl.shade, 0], [W9, L9, 0], [-W9, L9, 0]])
     sq := Sin(a)
@@ -159,6 +160,8 @@ Frame() {
     loop Round(L9 * 2) {
         fy := -L9 + A_Index - 0.5, i9 := A_Index
         loop Round(W9 * 2) {
+            if (cut9 && Abs(-W9 + A_Index - 0.5) + Abs(fy) > W9 * 2 - cut9)
+                continue
             if (!(z := Pt(-W9 + A_Index - 0.5, fy, &qx, &qy)) || qx < -30 || qx > W + 30 || qy < -20 || qy > H + 20)
                 continue
             r := F / z * 0.27, at9 := (i9 - 1) * 50 + A_Index
