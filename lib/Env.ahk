@@ -143,7 +143,16 @@ EnvNow() {
 ; Make it right: camera and spot. True when the map could tell
 EnvPlace(why) {
     global PosX, PosY, CamTime, CamChecked, Tracks, Target, Bump
-    if !(e := EnvNow())
+    e := EnvNow()
+    if !e                               ; under a giant mushroom or with a boss in the way: step aside and look again
+        for keys in ["s", "d", "w", "a"] {
+            if EdgeAhead(keys)
+                continue
+            Move(keys, 4), Steer(""), Wait(60)
+            if (e := EnvNow())
+                break
+        }
+    if !e
         return (Log(why ": the map can't tell where this is"), false)
     Log(Format("{}: the map says {:.1f}, {:.1f} in {}{} (sure by {:.1f})", why, e.x, e.y, Stat.field, e.dir ? ", camera turned " e.dir * 90 " degrees" : "", e.lead))
     if e.dir {

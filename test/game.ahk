@@ -54,7 +54,7 @@ loop Round(2 * pl.long) {                       ; the real solid things of this 
 for n, c in Map("w1", 0xff7a4fb0, "w2", 0xffb07a30, "w3", 0xff2f6f8f, "w4", 0xff8f3030, "big", 0xff2038d8, "eye", 0xffb09030)
     B[n] := Gdip_BrushCreateSolid(c)
 ; what stands around this zone in the real game, from the map
-EnvCode := LoadEnvCode(), Things := ZoneThings(field), EnvParts := Buffer(Things.n * 88), EW := 192, EH := 101, EnvPx := Buffer(EW * EH * 4), EnvCam := 16
+EnvCode := LoadEnvCode(), Things := ZoneThings(field), EnvParts := Buffer(Things.n * 88), EW := 96, EH := 51, EnvPx := Buffer(EW * EH * 4), EnvCam := 16
 DllCall(EnvCode, "int", 0, "ptr", Things.data, "int", Things.n, "ptr", EnvParts, "ptr", 0, "ptr", 0, "ptr", 0, "ptr", 0, "ptr", 0)
 for step9 in HOMES[field]
     if RegExMatch(step9, "^turn (-?\d+)$", &m9)

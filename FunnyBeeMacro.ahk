@@ -2280,6 +2280,7 @@ NowIn(name) {
     global PosX := 0, PosY := 0, FixCount := -1, SpeedFix := SpeedFixes[OnBear], Here := PLACES[name], Tracks := [], Target := 0
     loop 4
         LookAround(), Wait(40)
+    EnvPlace("Back in the flowers")
 }
 ; Is Roblox's own menu open by accident? With it open no key walks anymore, they jump between Leave and Add Friend instead.
 ; Its blue Resume button gives it away. Press that and go on.
