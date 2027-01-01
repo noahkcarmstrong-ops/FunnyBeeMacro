@@ -38,7 +38,7 @@ HomeWay(field) => UsesBlue(field) ? BLUEWAYS[field] : UsesOld(field) ? OLDHOMES[
 ; takes out every mistake made before), up, and on until the button shows. Then it flies to the hives, and those are 50 tiles wide
 global BLUEWAY := []                    ; only the zones where it's proven in the real game
 global BLUEWAYS := Map(
-    "Pine Tree", ["turn -4", "wa 6.5", "w 32", "slide wa 20", "hopto w 4", "blue", "s 1.5", "d 35", "s 2.7"]
+    "Pine Tree", ["turn -4", "wa 6.5", "w 32", "slide wa 20", "hopto w 4", "blue", "hive 2"]
 )
 UsesBlue(field) {
     if (!BLUEWAYS.Has(field) || S["Glider"] != "Glider")
@@ -49,6 +49,26 @@ UsesBlue(field) {
         if (f = field)
             return true
     return false
+}
+; Just landed in front of the hives, at about this one. Up to the wall, back onto the pad, and there's the button. Another hive is yours? All
+; of them are 9 tiles apart, so straight over to that one
+HiveFrom(at) {
+    if !UpToWall()
+        return false
+    Move("s", 4.2), Steer(""), Wait(200)
+    if AtHive()
+        return true
+    n := HiveSlot()
+    if (IsInteger(n) && n >= 1 && n <= 6 && n != at)
+        Move(n > at ? "a" : "d", Abs(n - at) * HIVE_GAP), Steer(""), Wait(250)
+    for way in ["", "a 1.5", "a 1.5", "d 4.5", "d 1.5", "a 3", "w 1.5", "a 1.5", "d 3", "s 3", "a 1.5"] {
+        if (way != "")
+            part := StrSplit(way, " "), Move(part[1], Number(part[2])), Steer(""), Wait(250)
+        if AtHive()
+            return true
+    }
+    Log("Landed by the hives, but no button yet"), Snapshot("no-pad")
+    return true                         ; the search along the whole row comes next
 }
 ; On the cannon's platform: on to the button, fire, open the glider right away and hold forward until it lands by the hives
 BlueCannon() {

@@ -1544,7 +1544,7 @@ RunSteps(list) {
         switch part[1] {
             case "turn":
                 RouteCam := Mod(RouteCam + Integer(n) + 8, 8)
-                if (list[list.Length] = "s 2.7")        ; the way home: look at the hives the whole way. Turning while running costs ground every time
+                if (list[list.Length] ~= "^(s 2\.7|hive \d)$")        ; the way home: look at the hives the whole way. Turning while running costs ground every time
                     LookToward(RouteCam)
             case "down": Steer(Dirs n)
             case "up": Steer(RegExReplace(Dirs, "[" n "]"))
@@ -1561,6 +1561,11 @@ RunSteps(list) {
             case "wall", "row": continue
             case "slide": Steer(part[2]), Walk(Number(part[3])), Steer("")       ; pushing along a wall on purpose
             case "hopto": Steer(part[2]), Tap("space", 60), Walk(Number(part[3])), Steer("")
+            case "hive":
+                if !HiveFrom(Integer(n)) {
+                    global RouteMissed := true
+                    return
+                }
             case "blue":
                 if !BlueCannon() {
                     global RouteMissed := true
@@ -1612,7 +1617,7 @@ RunSteps(list) {
                         return
                     continue
                 }
-                Move(part[1], Number(n), list[list.Length] = "s 2.7" && !HopAll ? false : i = 1 && part[1] = "sa" && list[list.Length] != "s 2.7" ? "hop" : true)    ; hop only across the open plaza
+                Move(part[1], Number(n), list[list.Length] ~= "^(s 2\.7|hive \d)$" && !HopAll ? false : i = 1 && part[1] = "sa" && list[list.Length] != "s 2.7" ? "hop" : true)    ; hop only across the open plaza
         }
         if (Tour.list.Length && !FlyDue && Dirs != "")
             Snapshot("step-" StrReplace(Stat.field, " ") "-" Format("{:02}", i) "-" StrReplace(step, " "))
@@ -2184,7 +2189,7 @@ GoHome(tries := 0, t0 := A_TickCount) {
         return MissedHome(tries, t0, LOSTBAG)
     LookToward(RouteCam)
     last := HomeWay(field)[HomeWay(field).Length]
-    if (last = "wall" ? HomeByWall(true) : last = "row" ? FindHive(false, "d") : FindHive())
+    if (last = "wall" ? HomeByWall(true) : last = "row" ? FindHive(false, "d") : last ~= "^hive" ? FindHive(false) : FindHive())
         return AtHome := ViewKnown := true
     Snapshot("no-hive-walking")
     if HomeByWall(last != "wall")
