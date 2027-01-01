@@ -24,6 +24,10 @@ DoubtSpeed(why := "") {
 CheckSpeed() {
     static row := Integer(IniRead(INI, "Speed", "row", 0)), tried := 0
     global SpeedDoubt, DoubtAt, SpeedTries, SpeedTime
+    ; The last number the game itself confirmed wins from whatever ended up in the settings
+    sure1 := IniRead(INI, "Speed", "was", "")
+    if (S["SpeedMode"] = "Auto" && IsNumber(sure1) && sure1 != S["Speed"] && IniRead(INI, "Speed", "game", "") = GameId())
+        Log("Movespeed back to " sure1 ", the last one the game confirmed"), S["Speed"] := sure1, SaveSettings(), SetSpeed(), ForgetFixes()
     ; Read not long ago, like before an update? Then that still counts. If it changed, the field edges notice
     if (!SpeedTime && IniRead(INI, "Speed", "game", "") = GameId() && IniRead(INI, "Speed", "was", "") = S["Speed"])
         try if (DateDiff(A_NowUTC, IniRead(INI, "Speed", "at"), "Hours") < 6)
