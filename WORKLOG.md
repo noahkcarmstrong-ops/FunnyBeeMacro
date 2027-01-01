@@ -36,3 +36,6 @@
   after a start with pollen in the bag. On 30 real pictures of 15 zones it had the direction right in 29. Direction and spot need their own proof, Mountain Top's walls look the same along its length.
   The pretend game (test/game.ahk) draws the real surroundings now, with the same code.
 - Next: the zones above in the real game, the ESP outline turning with the camera, the way to Coconut and Pepper.
+- 0.48 (NOT RELEASED, only on the branch `noah-0.48`, where it calls itself 0.47.90 so the real 0.48 still updates it): the full test/zones.py passed 14 of 20. Clover, Bamboo, Pineapple, Pumpkin and Rose lose their spot (2 to 5 flowers off), Mushroom gets stuck. test/night.py passed.
+  New: one quest at a time, only that one pinned (PinOnly), leaves for a mob when its timer is up, and the box says Now, Next and Looking out for. Quests are remembered and only read again after an hour or a hand-in. The pinning was only tried on a pretend menu and on pictures, not in the real game.
+- Next: fix those six zones, all of test/zones.py and test/night.py, then VERSION 0.48 and publish.sh from main.
