@@ -54,6 +54,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Options.ahk
 #Include lib\QuestRead.ahk
 #Include lib\QuestMenu.ahk
+#Include lib\QuestBook.ahk
 #Include lib\QuestTab.ahk
 #Include lib\ZoneTab.ahk
 #Include lib\World.ahk
@@ -1850,10 +1851,11 @@ FocusRoblox() {
 }
 Speed_OK() => IsNumber(S["Speed"]) && S["Speed"] >= 10 && S["Speed"] <= 150
 StartMacro(here1 := false) {             ; here1: start in the zone you're standing in
+    global Starting, BusySince
     static busy := false                ; a second press while it's still starting would make two runs on top of each other
     if busy
         return
-    busy := true
+    busy := true, Starting := true, BusySince := A_TickCount
     try StartRun(here1)
     catch Error as e {                  ; outside of the farming loop, so nothing caught it there
         LogError(e)
@@ -1863,7 +1865,7 @@ StartMacro(here1 := false) {             ; here1: start in the zone you're stand
         else if Running
             StopMacro("Something went wrong. " e.Message)
     } finally
-        busy := false
+        busy := Starting := false
 }
 ; An error in a timer or a key. It gets written down, that one timer ends, and the run goes on. No window, nothing to click.
 NoPopup(e, mode) {
@@ -1888,7 +1890,7 @@ MayRestart() {
     return recent < 5
 }
 StartRun(here1) {
-    global Running
+    global Running, Starting
     if Running
         return
     StopEdit()
@@ -1903,12 +1905,17 @@ StartRun(here1) {
     Sleep 300
     if (problem := StartHoney())
         return (ShowMenu(), Tell(problem))
-    if (problem := SetupQuest(here1))
+    try problem := SetupQuest(here1)
+    catch StopRun
+        return ShowMenu()
+    if (problem)
         return (ShowMenu(), Tell(problem))
+    if (StopAt >= BusySince)
+        return ShowMenu()
     global SellNow := false, BoostText := "", SpeedNow := 0, SpeedTries := 0
     if (SpeedTime && A_TickCount - SpeedTime > 120000)
         DoubtSpeed("new start, maybe new gear")
-    Running := true
+    Running := true, Starting := false
     Stat.start := A_TickCount, Stat.bags := 0, Stat.tokens := 0, Stat.field := here1 ? "Finding your zone" : S["Field"], Stat.pct := PollenPct()
     global ZoneField := "", ZoneSure := true
     global StatusTime := A_TickCount
@@ -1969,9 +1976,12 @@ StartRun(here1) {
     DllCall("SetThreadExecutionState", "uint", 0x80000000)
 }
 StopMacro(why) {
-    global Running
-    if !Running
+    global Running, StopAt := A_TickCount      ; also stops what's still getting ready or reading your quests
+    if !Running {
+        if (Starting || QTab.busy)
+            ReleaseAll(), ShowMenu(), Log("Stopped while getting ready")
         return
+    }
     Running := false
     if (TypeEar && TypeEar.InProgress)
         TypeEar.Stop()

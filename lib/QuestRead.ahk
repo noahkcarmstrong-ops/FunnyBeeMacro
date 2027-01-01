@@ -79,8 +79,8 @@ ReadName(bmp, bottom) {
 ; Reads a task a few times and keeps the one whose numbers fit the green bar
 ReadBar(bmp, r, menu := false) {
     best := 0, off := 999
-    for mode in [85, 100, 0, 120] {
-        t := {text: menu ? CutText(bmp, 16, r.a, 288, r.b - r.a + 1, mode) : CutText(bmp, 6, r.a - 1, 250, r.b - r.a + 3, mode)}
+    for mode in menu ? [0, 120, 90, 150] : [85, 100, 0, 120] {
+        t := {text: menu ? CleanText(bmp, 11, r.a + 1, 285, r.b - r.a - 1, mode) : CutText(bmp, 6, r.a - 1, 250, r.b - r.a + 3, mode)}
         if (StrLen(t.text) < 5)
             continue
         ReadTask(t), miss := Abs(t.pct - r.pct) + (t.kind = "" ? 25 : 0) + (t.need ? 0 : 20)
@@ -182,7 +182,7 @@ ReadQuests(mode := "", bmp := 0) {
     return list
 }
 ; ---------------------------------------------------------------- nice and clean again
-global GAME_WORDS := ["Pollen", "Token", "Tokens", "Honey", "Collect", "Defeat", "Catch", "Ladybug", "Ladybugs", "Rhino", "Beetle", "Beetles", "Spider", "Scorpion", "Werewolf", "Werewolves", "Mantis", "Mantises", "Strawberry", "Blueberry"
+global GAME_WORDS := ["Pollen", "Token", "Tokens", "Honey", "Collect", "Defeat", "Catch", "Stacks", "Beams", "Lobs", "Anomalies", "Hastate", "Cordate", "Lanceolate", "Gift", "Shining", "Pulsar", "Types", "Seeds", "Drive", "Glitched", "Hours", "Ladybug", "Ladybugs", "Rhino", "Beetle", "Beetles", "Spider", "Scorpion", "Werewolf", "Werewolves", "Mantis", "Mantises", "Strawberry", "Blueberry"
     , "Sunflower", "Pineapple", "Dandelion", "Mushroom", "Flower", "Clover", "Bamboo", "Stump", "Cactus", "Pumpkin", "Mountain", "Coconut", "Pepper", "Forest", "Patch", "Field", "Rose", "White", "Blue"
     , "Planter", "Window", "Sticker", "Science", "Petal", "Bloom", "Booster", "Dispenser", "Treat", "Nectar", "Minute", "Haste", "Focus", "Bomb", "Sprout", "Leaves", "Bubbles", "Vicious", "Obtain"
     , "Complete", "Activate", "Combo", "Challenge", "Round", "Higher", "Then", "Retro", "Swarm", "Hive", "Give", "Mutation", "Times", "Boost", "Talk", "Bear", "Black", "Brown", "Polar", "Mother", "Panda"
@@ -194,33 +194,32 @@ TaskText(t) {
     if t.HasProp("show")
         return t.show
     text := CleanWords(t.text)
-    if (t.kind = "pollen" && t.need > 0 && RegExMatch(text, "i)^\W*c[o0][l1I|]{2}ect\b") && Near(text, "Pollen") <= 1 && !t.HasProp("petals")) {
-        f := NamedField(text), f := f = "" && t.fields.Length = 1 ? t.fields[1] : f
-        return t.show := "Collect " Commas(t.need) " " (t.HasProp("color") ? t.color " " : "") "Pollen" (f = "" ? "" : " from the " f " " (f = "Pineapple" || f = "Pumpkin" || f = "Pepper" ? "Patch" : f = "Pine Tree" ? "Forest" : "Field"))
-    }
-    text := Trim(RegExReplace(text, "[\s.:]*[\d.,oOlI|]*\s*/\s*[\d.,\soOlI|]*\D{0,2}$"), " ."), out := ""
+    text := Trim(RegExReplace(text, "i)[\s.:]*(complete\W*|\(?\d+\s*%\W*|[\d.,oOlIVv|]*\s*/\s*[\d.,\soOlI|]*\D{0,2}|[VvlI]\d+)$"), " ."), out := ""
     loop parse text, " " {
         word := A_LoopField
         if (RegExMatch(word, "^\d[\d.,]*$") && Digits(word) > 999)
             word := Commas(Digits(word))
         out .= (out = "" ? "" : " ") word
     }
-    return t.show := out
+    return t.show := RealSentence(RegExReplace(out, "\.\s(?=\w)", ", "))
 }
 ; The name the way the game writes it
 CleanTitle(title) {
-    title := Trim(RegExReplace(title, "^[^A-Za-z]+"))
+    title := Trim(RegExReplace(title, "^[^A-Za-z]+")), title := RegExReplace(title, "^(\w+ (?:Bear|Bee))\s?[.;,]\s", "$1: ")
     title := RegExReplace(RegExReplace(title, "(?<=[a-z])1(?![0-9])", "l"), "(?<=[A-Za-z])0(?=[a-z])", "o")
-    for b in BEARS                      ; "Po1ar Bear: Mashed B1ooms"
-        if (A_Index < BEARS.Length && !InStr(title, b.name) && Near(SubStr(title, 1, StrLen(b.name)), b.name) <= 2)
-            return b.name SubStr(title, StrLen(b.name) + 1)
-    num := RegExMatch(title, "\s\d+$", &m) ? m[0] : "", bare := RegExReplace(title, "\s\d+$")
-    for known in BLACK_QUESTS
-        if (Abs(StrLen(bare) - StrLen(known)) <= 1 && Near(bare, known) <= (StrLen(known) > 9 ? 2 : 1))
-            return known num
-    at := InStr(title, ":"), name := Trim(SubStr(title, at + 1)), best := "", title := RegExReplace(title, "^((?:\w+ (?:Bear|Bee)))[.;,]", "$1:"), at := InStr(title, ":"), name := Trim(SubStr(title, at + 1)), off := Max(1, StrLen(name) // 4) + 0.5
-    for known in QUEST_NAMES
-        if (Abs(StrLen(known) - StrLen(name)) <= 2 && (n := Letters(StrLower(name), StrLower(known))) < off)
-            best := known, off := n
-    return best != "" && at ? SubStr(title, 1, at) " " best : FixTypos(title)
+    for b in BEARS                      ; "Po1ar Bear: ..."
+        if (A_Index < BEARS.Length && !InStr(title, b.name) && Near(SubStr(title, 1, StrLen(b.name)), b.name) <= 2 && InStr(title, ":"))
+            title := b.name SubStr(title, InStr(title, ":"))
+    if RegExMatch(title, "^Brown Bear: (.+)$", &m) && !InStr(title, "'s") {      ; "Brown Bear: Sun-Rose-Spide-Pump"
+        out := ""
+        loop parse RegExReplace(m[1], "\s*[-\x{2013}_~]\s*|\s+", "-"), "-" {
+            best := A_LoopField, off := 2.5
+            for p in BROWN_PARTS
+                if ((n := Letters(StrLower(A_LoopField), StrLower(p))) < off)
+                    best := p, off := n
+            out .= (out = "" ? "" : "-") best
+        }
+        return "Brown Bear: " out
+    }
+    return (q := BookQuest(title)) ? q.name : FixTypos(title)
 }

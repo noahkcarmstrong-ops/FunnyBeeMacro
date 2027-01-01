@@ -187,6 +187,10 @@ SortTask(t, text) {
     t.why := RegExMatch(text, "i)^\W*\w+ \d+ \w{0,3}\W*$") ? "I couldn't read all of it" : "I don't know this kind of task"
     mine := (why) => (t.why := why, true)               ; the player has to
     farm := (where*) => (t.kind := "pollen", t.fields := where, true)
+    if RegExMatch(text, "i)stacks? of")     ; they come by themselves while farming
+        return farm()
+    if RegExMatch(text, "i)anomal|lobs?\b|beams")
+        return mine("do this yourself")
     if RegExMatch(text, "i)retro|hive combo|\bround \d|robo.{0,6}challenge")
         return mine("only in a challenge you play yourself")
     verb := RegExReplace(StrSplit(Trim(text), " ")[1], "[^A-Za-z]")

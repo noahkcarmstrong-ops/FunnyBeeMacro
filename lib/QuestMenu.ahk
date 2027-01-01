@@ -1,89 +1,121 @@
-﻿; The game's own quest menu (the ? button): all your quests, also the ones that aren't pinned on the screen. Every part has one solid color:
-; a title is light, what's left is red, what's done is green. Sizes and colors are from Natro Macro (GPL-3.0).
+﻿; The game's own quest menu (the ? button): all your quests, also the ones that aren't pinned on the screen. Measured on a real picture of it:
+; the menu is 306 wide. A light bar, 30 high, is a quest's name, with the face of who gave it on the left. Every red and green bar under it,
+; 40 high with 10 in between, is one of its tasks, until the next name. Inside a bar the text is dark on one solid color. Event quests have a
+; green name bar with white letters ("h"), and tasks that are finished slowly change their shade of green.
 MenuPart(c) {
-    static parts := Map("t", 0xE5F0F7, "r", 0xF46C55, "g", 0x6EFF60, " ", 0x96C3DE)
-    for k, want in parts
-        if (Abs((c >> 16 & 255) - (want >> 16)) < 26 && Abs((c >> 8 & 255) - (want >> 8 & 255)) < 26 && Abs((c & 255) - (want & 255)) < 26)
-            return k
-    return "."
+    r := c >> 16 & 255, g := c >> 8 & 255, b := c & 255
+    return Min(r, g, b) > 205 && Max(r, g, b) - Min(r, g, b) < 42 ? "t" : Abs(r - 0xF4) < 32 && Abs(g - 0x6C) < 34 && Abs(b - 0x55) < 34 ? "r" : g > 205 && g - r > 55 && g - b > 70 ? "g" : g > 145 && g < 200 && r < 95 && b < 125 && g - r > 75 && g - b > 50 ? "h" : "."
 }
-; The same as ReadBoxes, but for the open menu. An empty list means it isn't open
+; Every quest in sight: [{title, tasks, complete, a, face}]. Empty means the menu isn't open. Without words it only takes a few milliseconds
 ReadMenu(bmp, words := true) {
     Gdip_LockBits(bmp, 0, 0, Min(windowWidth, 420), windowHeight, &stride, &scan0, &data)
     Px := (x, y) => MenuPart(NumGet(scan0 + y * stride + x * 4, "uint"))
-    runs := [], cur := "", from := 0, top := offsetY + 140, low := windowHeight - 30
-    loop low - top {
-        y := top + A_Index - 1, n := Map("t", 0, "r", 0, "g", 0, " ", 0, ".", 0), k := "."
-        for x in [18, 20, 22, 24, 26]
-            n[Px(x, y)]++
-        for part, much in n
-            if (much >= 3)
-                k := part
-        k := k = "r" || k = "g" ? "b" : k
+    runs := [], cur := "", from := 0, top := offsetY + 150, low := windowHeight - 20
+    loop low - top + 1 {
+        y := top + A_Index - 1, k := "."
+        if (y < low) {
+            light := (Px(43, y) = "t") + (Px(46, y) = "t") + (Px(270, y) = "t") + (Px(278, y) = "t")
+            bar := 0
+            for x in [12, 14, 16, 291, 293, 295]
+                bar += (p := Px(x, y)) = "r" || p = "g"
+            event := (Px(43, y) = "h") + (Px(46, y) = "h") + (Px(270, y) = "h") + (Px(278, y) = "h")
+            k := light >= 3 ? "t" : event >= 3 ? "h" : bar >= 5 ? "b" : "."
+        }
         if (k != cur) {
-            if (cur = "t" && y - from >= 18 || cur = "b" && y - from >= 26 || cur = "." && y - from >= 34 && y - from <= 46)
+            if ((cur = "t" || cur = "h") && y - from >= 24 || cur = "b" && y - from >= 35)      ; whole ones only. Cut off at the edge? The next page has it
                 runs.Push({k: cur, a: from, b: y - 1})
             cur := k, from := y
         }
     }
     for r in runs
         if (r.k = "b") {
-            most := 0
-            for y in [r.a + 3, r.b - 3] {
-                green := red := 0
-                loop 300
-                    (k := Px(13 + A_Index, y)) = "g" ? green++ : k = "r" ? red++ : 0
-                if (green + red > 120)
-                    most := Max(most, 100 * green / (green + red))
-            }
-            r.pct := most > 99.3 ? 100 : most
+            green := 0                  ; along the very top of the bar, where no letters are
+            loop 284
+                green += Px(10 + A_Index, r.a + 3) = "g"
+            r.pct := green >= 280 ? 100 : green / 2.84
         }
     Gdip_UnlockBits(bmp, &data)
-    out := [], last := -99
+    out := [], last := -99, mine := false
     for r in runs {
-        if (r.k = "t")
-            out.Push({title: words ? MenuText(bmp, r, true) : "", y: r.b - 10, tasks: [], complete: false, face: 0, a: r.a}), last := r.b
-        else if (out.Length && r.a - last <= 14) {
-            last := r.b, q := out[out.Length]
-            if (r.k = ".")              ; neither red nor green: that one is finished
-                r.pct := 100
-            q.tasks.Push(words ? ReadBar(bmp, r, true) : {text: "", pct: r.pct, a: r.a, b: r.b})
+        if (r.k != "b")
+            out.Push({title: words ? MenuTitle(bmp, r.a, r.b, r.k = "h") : "", event: r.k = "h", y: r.b - 10, tasks: [], complete: false, face: words ? Gdip_CloneBitmapArea(bmp, 5, Max(0, r.a), 36, 36) : 0, a: r.a}), last := r.b, mine := true
+        else {
+            if (r.a - last > 16 && !mine)        ; its name is off the top of the screen. AddPage knows whose tasks these are
+                out.Push({title: "", y: r.a, tasks: [], complete: false, face: 0, a: r.a}), mine := true
+            last := r.b
+            if mine
+                out[out.Length].tasks.Push(words ? ReadBar(bmp, r, true) : {text: "", pct: r.pct, a: r.a, b: r.b})
         }
     }
-    while (out.Length && !out[out.Length].tasks.Length)      ; only its title is in sight, the next page has all of it
-        out.Pop()
     return FinishedOnes(out)
 }
-MenuText(bmp, r, title := false) {
+MenuTitle(bmp, a, b, event := false) {
     best := ""
-    for mode in [0, 120, 85] {
-        text := CutText(bmp, 14, r.a, 292, r.b - r.a + 1, mode)
+    for mode in [0, 120, 90] {
+        text := Trim(CleanText(bmp, 42, a, 236, b - a + 1, mode, event), " .,:;|_")
         if (StrLen(RegExReplace(text, "[^A-Za-z]")) > StrLen(RegExReplace(best, "[^A-Za-z]")))
             best := text
     }
-    return CleanTitle(best)
+    return best = "" ? "A name I couldn't read" : CleanTitle(best)
+}
+; Reads a piece of the menu like a printed page: everything dark becomes black, the red, green or light behind it white, and then 4 times bigger
+CleanText(bmp, x, y, w, h, mode, light := false) {
+    small := Gdip_CreateBitmap(w, h), ink := [], ink.Length := w * h
+    Gdip_LockBits(bmp, x, y, w, h, &st1, &p1, &d1), Gdip_LockBits(small, 0, 0, w, h, &st2, &p2, &d2)
+    loop w {
+        i := A_Index - 1, least := 255
+        loop h {
+            c := NumGet(p1 + (A_Index - 1) * st1 + i * 4, "uint"), hi := Max(c >> 16 & 255, c >> 8 & 255, c & 255), lo := Min(c >> 16 & 255, c >> 8 & 255, c & 255)
+            v := Max(0, Min(255, light ? (lo - 110) * 255 // 130 : (200 - hi) * 255 // 140))      ; light: white letters
+            ink[(A_Index - 1) * w + i + 1] := v, least := Min(least, v)
+        }
+        loop h                          ; dark from top to bottom is where the green ends, not a letter
+            v := 255 - (ink[(A_Index - 1) * w + i + 1] - least), NumPut("uint", 0xFF000000 | v << 16 | v << 8 | v, p2 + (A_Index - 1) * st2 + i * 4)
+    }
+    Gdip_UnlockBits(bmp, &d1), Gdip_UnlockBits(small, &d2)
+    big := Gdip_CreateBitmap(w * 4 + 80, h * 4 + 80), gfx := Gdip_GraphicsFromImage(big), Gdip_SetInterpolationMode(gfx, 7), Gdip_GraphicsClear(gfx, 0xFFFFFFFF)
+    Gdip_DrawImage(gfx, small, 40, 40, w * 4, h * 4, 0, 0, w, h), Gdip_DeleteGraphics(gfx), text := ""
+    try for line in OcrLines(big, mode)
+        text .= (text = "" ? "" : " ") line.text
+    Gdip_DisposeImage(big), Gdip_DisposeImage(small)
+    return Trim(text)
 }
 MenuShows() {
-    UpdateWindow(), bmp := Grab(windowX "|" windowY "|" windowWidth "|" windowHeight), n := ReadMenu(bmp, false).Length, Gdip_DisposeImage(bmp)
-    return n > 0
+    UpdateWindow(), bmp := Grab(windowX "|" windowY "|" windowWidth "|" windowHeight), list := ReadMenu(bmp, false), Gdip_DisposeImage(bmp)
+    for q in list
+        if q.tasks.Length
+            return true
+    return false
+}
+; Like Sleep, but Stop gets through at any moment
+global StopAt := -1, BusySince := 0, Starting := false
+Nap(ms) {
+    end := A_TickCount + ms
+    loop {
+        if (StopAt >= BusySince)
+            throw StopRun("stopped")
+        if ((left := end - A_TickCount) <= 0)
+            return
+        Sleep Min(left, 15)
+    }
 }
 ; Opens the quest menu. False when it doesn't come up
 OpenQuests() {
     loop 3 {
         if MenuShows()
             return true
-        PointAt(84, offsetY + 120), Sleep(70), Click(), Sleep(150), PointAt(350, offsetY + 100)
+        PointAt(84, offsetY + 120), Nap(70), Click(), Nap(150), PointAt(350, offsetY + 100)
         loop 8 {
-            Sleep 150
+            Nap(150)
             if MenuShows()
-                return (Sleep(250), true)
+                return (Nap(250), true)
         }
     }
     return false
 }
 CloseQuests() {
     if MenuShows()
-        PointAt(84, offsetY + 120), Sleep(70), Click(), Sleep(150), PointAt(350, offsetY + 100), Sleep(350)
+        PointAt(84, offsetY + 120), Nap(70), Click(), Nap(150), PointAt(350, offsetY + 100), Nap(350)
 }
 ; ---------------------------------------------------------------- typos
 ; How many letters two words differ
@@ -123,12 +155,10 @@ FixTypos(text) {
 }
 ; Everything that can be fixed in a task, in one go
 CleanWords(text) {
+    text := RegExReplace(RegExReplace(text, "(?<=\s)[|](?=\s)", "1"), "\bI[O0]\b", "10")
     text := FixTypos(FixWords(RegExReplace(text, "\b[oO]{3}\b", "000")))
     while (new := RegExReplace(text, "(\d)[ .,](\d{3})(?=\D|$)", "$1$2")) != text     ; 20.000 000 -> 20000000
         text := new
     ; millions of one color and then a word nobody can read: that's pollen
     return RegExReplace(text, "i)^(\W*collect \d{4,} (?:red|blue|white)) (?!tok|pet|boo|goo)[A-Za-z]{4,8}(?=\W*\d|\W*$)", "$1 Pollen")
 }
-global QUEST_NAMES := ["Aromatic Pie", "Beetle Brew", "Candied Beetles", "Exotic Salad", "Extreme Stir-Fry", "High Protein", "Ladybug Poppers", "Mantis Meatballs", "Prickly Pears", "Pumpkin Pie"
-    , "Scorpion Salad", "Spiced Kebab", "Spider Pot-Pie", "Spooky Stew", "Strawberry Skewers", "Teriyaki Jerky", "Thick Smoothie", "Trail Mix", "Petal Tabbouleh", "Mashed Blooms", "Abilities"
-    , "Bombard", "Booster", "Clean-Up", "Extraction", "Flowers", "Medley", "Picnic", "Pine Trees", "Pollen", "Scavenge", "Skirmish", "Tango", "Petals", "Mushrooms", "Rampage", "Roses", "Strawberries"]
