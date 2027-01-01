@@ -40,7 +40,10 @@ global BLUEWAY := []                    ; only the zones where it's proven in th
 global BLUEWAYS := Map(
     "Pine Tree", ["turn -4", "w 10", "wa 7", "w 21", "slide wa 22", "hopto w 4", "blue", "hive 2"],
     "Cactus", ["turn 0", "d 31", "w 14", "slide wa 24", "hopto w 4", "blue", "hive 2"],
-    "Pumpkin", ["turn -4", "d 31", "w 34", "slide wa 24", "hopto w 4", "blue", "hive 2"]
+    "Pumpkin", ["turn -4", "d 31", "w 34", "slide wa 24", "hopto w 4", "blue", "hive 2"],
+    ; the yellow one: up the ramp, along its left wall into the corner, back along that wall, against the roof with the cannon and up
+    "Pineapple", ["turn -4", "wa 22", "w 25", "slide wa 26", "s 5.5", "slide d 14", "hopto d 4.5", "yellow", "hive 4"],
+    "Stump", ["turn 2", "d 26.5", "w 31", "slide wa 26", "s 5.5", "slide d 14", "hopto d 4.5", "yellow", "hive 4"]
 )
 UsesBlue(field) {
     if (!BLUEWAYS.Has(field) || S["Glider"] != "Glider")
@@ -73,9 +76,10 @@ HiveFrom(at) {
     return true                         ; the search along the whole row comes next
 }
 ; On the cannon's platform: on to the button, fire, open the glider right away and hold forward until it lands by the hives
-BlueCannon() {
-    Steer("wa"), found := false
-    for way in ["", "wa 1.2", "wa 1.2", "wa 1.2", "wa 1.2", "wa 1.2", "w 1.5", "s 3", "d 1.5", "s 1.5", "d 1.5", "w 3", "w 1.5"] {
+ShotHome(color) {
+    found := false
+    for way in color = "blue" ? ["", "wa 1.2", "wa 1.2", "wa 1.2", "wa 1.2", "wa 1.2", "w 1.5", "s 3", "d 1.5", "s 1.5", "d 1.5", "w 3", "w 1.5"]
+        : ["", "d 1.2", "d 1.2", "s 1.2", "a 1.2", "a 1.2", "a 1.2", "w 2.4", "d 1.2", "d 1.2", "d 1.2"] {
         if (way != "")
             part := StrSplit(way, " "), Steer(part[1]), Walk(Number(part[2])), Steer("")
         else
@@ -85,12 +89,12 @@ BlueCannon() {
             break
     }
     if !found
-        return (Log("Didn't find the blue cannon's button"), Snapshot("no-blue-cannon"), false)
+        return (Log("Didn't find the " color " cannon's button"), Snapshot("no-" color "-cannon"), false)
     Wait(150)                           ; a moment further onto it, so it's still there when E goes down
     if Tour.list.Length
-        Log("Blue cannon, the button says: " SubStr(PromptText(), 1, 60)), Snapshot("blue-cannon")
-    wait1 := Integer(IniRead(INI, "Test", "blue", "350")), air := Integer(IniRead(INI, "Test", "air", "5200"))
-    Steer("w"), KeyDown("e"), t0 := Clock()
+        Log("Cannon, the button says: " SubStr(PromptText(), 1, 60)), Snapshot(color "-cannon")
+    wait1 := Integer(IniRead(INI, "Test", color, "350")), air := Integer(IniRead(INI, "Test", "air", "5200"))
+    Steer(color = "blue" ? "w" : "wd"), KeyDown("e"), t0 := Clock()       ; the yellow one stands further to the left
     while (Clock() - t0 < 100)
         Guard(), Sleep(1)
     KeyUp("e")
@@ -101,7 +105,7 @@ BlueCannon() {
     while (Clock() - t0 < air) {
         Guard(), Sleep(5)
         if (Tour.list.Length && Clock() - t0 > 900 * (shots + 1))
-            shots++, Snapshot("blue-air-" shots)
+            shots++, Snapshot(color "-air-" shots)
     }
     Steer("")
     return true

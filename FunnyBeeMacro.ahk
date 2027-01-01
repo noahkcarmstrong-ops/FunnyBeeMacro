@@ -1566,8 +1566,8 @@ RunSteps(list) {
                     global RouteMissed := true
                     return
                 }
-            case "blue":
-                if !BlueCannon() {
+            case "blue", "yellow":
+                if !ShotHome(part[1]) {
                     global RouteMissed := true
                     return
                 }
