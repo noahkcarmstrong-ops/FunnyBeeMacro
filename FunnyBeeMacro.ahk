@@ -1527,6 +1527,15 @@ RunSteps(list) {
                     global RouteMissed := true
                     return
                 }
+            case "cannonfly":
+                if !YellowCannon(true) {
+                    global RouteMissed := true
+                    return
+                }
+                Steer("w")
+                loop 2
+                    KeyDown("space"), Sleep(190), KeyUp("space"), Sleep(190)
+                Wait(Integer(n)), Tap("space", 90), Wait(500), Steer("")
             case "portal":
                 if !UsePortal() {
                     global RouteMissed := true
@@ -1619,7 +1628,7 @@ ViewChange(was, now) {
         a := Rgb(c), b := Rgb(now[i]), hits += Abs(a[1] - b[1]) + Abs(a[2] - b[2]) + Abs(a[3] - b[3]) > 42
     return hits // 3
 }
-YellowCannon() {
+YellowCannon(quick := false) {
     Steer(""), Wait(1200)
     for way in ["", "a 0.8", "a 0.8", "d 2.4", "d 0.8", "a 1.6", "w 0.8", "w 0.8", "s 2.4", "s 0.8"] {
         if (way != "")
@@ -1632,7 +1641,9 @@ YellowCannon() {
         Log("The button here says: " SubStr(text, 1, 60) " (try " A_Index ")")
         if (text ~= "i)shop|enter|leave|open|hive|honey|talk|claim|donate|collect")
             continue
-        Tap("e", 100), Wait(3000)
+        Tap("e", quick ? 15 : 100)
+        if !quick
+            Wait(3000)
         return true
     }
     Log("Didn't find the yellow cannon's button"), Snapshot("no-yellow-cannon")
@@ -2009,7 +2020,10 @@ GoHome() {
     field := Stat.field
     global Here := 0
     global RouteMissed := false
-    RunSteps(HOMES[field])
+    ; The long legs go gliding, that's about twice as fast as running
+    global HopAll := Tour.list.Length && S["Glider"] != "None"
+    try RunSteps(Tour.list.Length && FASTHOMES.Has(field) && Integer("0" IniRead(INI, "App", "bees", "0")) >= 25 ? FASTHOMES[field] : HOMES[field])
+    finally HopAll := false
     FinishTurn(), Steer("")
     static again := 0
     if (RouteMissed && ++again <= 3 && FindMyself())    ; that way didn't work, but there's another field close by to go home from
