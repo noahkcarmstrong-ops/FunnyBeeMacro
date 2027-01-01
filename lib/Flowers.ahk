@@ -2,13 +2,13 @@
 ; but on one server it stays the same, so the macro learns that while it farms. After that one picture is enough to know the exact tile
 ; and the direction, also when giant mushrooms hide the edges, when half of the field is eaten, after a push, or when the camera gets spun.
 ; It also knows what's eaten and what's full. That's what the pattern "Most optimal" walks by.
-global Flower := {at: -99999, miss: 0, turn: 0, tries: 0}, Gardens := Map(), GridSide := 0, GridAhead := 0, GridUp := 0, GridBack := 0
+global Flower := {at: -99999, miss: 0, turn: 0, tries: 0, x: 0, y: 0}, Gardens := Map(), GridSide := 0, GridAhead := 0, GridUp := 0, GridBack := 0
 global FM := 71, FR := 17, FPAD := 16          ; the map is 71 x 71 tiles, and we look 17 tiles around us. The field starts at tile 16
 
 Garden() {
     key := Stat.field "|" GameId()
     if !Gardens.Has(key)
-        Gardens[key] := {data: Buffer(FM * FM * 9 + 2, 0), kinds: [0, 0, 0], tiles: 0, exact: [false, false], room: [[-9, 9], [-9, 9]], dir: false, fitAt: 0, want: [0, 0], same: [0, 0], full: [0, 0], field: Stat.field}
+        Gardens[key] := {data: Buffer(FM * FM * 9 + 2, 0), kinds: [0, 0, 0], tiles: 0, exact: [false, false], room: [[-9, 9], [-9, 9]], dir: false, dark: [], fitAt: 0, want: [0, 0], same: [0, 0], full: [0, 0], field: Stat.field}
     return Gardens[key]
 }
 ForgetGarden() {
@@ -18,6 +18,40 @@ ForgetGarden() {
     Flower.at := -99999, Flower.miss := 0, Flower.turn := 0
 }
 OnMap() => A_TickCount - Flower.at < 1500       ; the flowers say where we are
+; The map is complete and we were on it a moment ago. Then we know our spot by our own steps, also when nothing is in sight
+MapSure() {
+    if (!Here || A_TickCount - Flower.at > 20000)
+        return false
+    g := Garden()
+    return g.exact[1] && g.exact[2]
+}
+MapEdge(keys) {
+    x := PosX + (InStr(keys, "d") ? 1.5 : InStr(keys, "a") ? -1.5 : 0), y := PosY + (InStr(keys, "w") ? 1.5 : InStr(keys, "s") ? -1.5 : 0)
+    return Abs(x) > Here.wide && Abs(x) > Abs(PosX) || Abs(y) > Here.long && Abs(y) > Abs(PosY)
+        || Here.HasProp("round") && Abs(x) + Abs(y) > Here.wide * 1.585 && Abs(x) + Abs(y) > Abs(PosX) + Abs(PosY)
+}
+; Places where something big blocks the view. It remembers them and stays away
+NearDark(x, y) {
+    for spot in Garden().dark
+        if (Abs(x - spot[1]) < 2.2 && Abs(y - spot[2]) < 2.2)
+            return true
+    return false
+}
+; Nothing to see here: remember that, and step back to where we last saw the flowers
+LeaveDark(place) {
+    if (!MapSure() || OnMap() || Hopping)
+        return false
+    dark := Garden().dark
+    if !NearDark(PosX, PosY)
+        dark.Push([PosX, PosY]), Log("Something blocks the view at " Round(PosX, 1) ", " Round(PosY, 1) " in " Stat.field ". I'll stay away from there")
+    if (dark.Length > 25)
+        dark.RemoveAt(1)
+    Status("Can't see here, stepping back"), at := Flower.at
+    GoToSpot(Flower.x, Flower.y, place), Steer(""), Wait(80), LookAround()
+    if (Flower.at = at)
+        GoToSpot(0, 0, place), Steer(""), Wait(80), LookAround()
+    return true
+}
 FieldTool(op, g, lab := 0, full := 0, a := 0, b := 0, c := 0, e := 0, t := 0, out := 0) => DllCall(FieldCode, "int", op, "ptr", g.data, "ptr", lab, "ptr", full, "int", FR, "int", a, "int", b, "int", c, "int", e, "ptr", t, "ptr", out, "int")
 
 ; With every picture: read the flowers, find them on the map, and add what's new.
@@ -59,7 +93,7 @@ FlowerLook(scan0, stride, &x, &y) {
     if hit.y
         ShiftMe(2, hit.y), y += hit.y
     FieldTool(0, g, lab, full, a + hit.x, b + hit.y, A_TickCount // 1000)
-    Flower.at := A_TickCount, Flower.miss := 0, Flower.turn := 0
+    Flower.at := A_TickCount, Flower.miss := 0, Flower.turn := 0, Flower.x := PosX, Flower.y := PosY
     if g.dir
         global DirAt := A_TickCount
     if (A_TickCount - g.fitAt > 500)
@@ -197,7 +231,7 @@ SmartSpot(place) {
     loop 6 {
         FieldTool(4, g, 0, skip, A_TickCount // 1000, , , , t, out)
         a := NumGet(out, 0, "int"), b := NumGet(out, 4, "int"), best := [a - FPAD + 0.5 - place.wide, b - FPAD + 0.5 - place.long]
-        if (!(Foes.Length && Risky(best[1], best[2])) && !InSolid(best[1], best[2]) && Abs(best[1] - PosX) + Abs(best[2] - PosY) > 1)
+        if (!(Foes.Length && Risky(best[1], best[2])) && !InSolid(best[1], best[2]) && !NearDark(best[1], best[2]) && Abs(best[1] - PosX) + Abs(best[2] - PosY) > 1)
             return best
         loop 5 {                        ; not there. Somewhere else then
             j := A_Index - 3

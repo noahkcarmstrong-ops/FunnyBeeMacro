@@ -849,7 +849,8 @@ HalfSize(side) {
     cut := Here.%side% * 0.415         ; eight corners
     return Abs(off) <= Here.%side% - cut ? Here.%side% : Max(4, 2 * Here.%side% - cut - Abs(off))
 }
-EdgeAhead(keys) => Grass.Has(keys) && Grass[keys] < 0.10
+; Once the map of the field is complete, only the map says where it ends. A giant rose in front of the camera is no edge
+EdgeAhead(keys) => MapSure() ? MapEdge(keys) : Grass.Has(keys) && Grass[keys] < 0.10
 
 /*
 #define SUM(x0,y0,x1,y1) (cum[(y1)*S+(x1)]-cum[(y0)*S+(x1)]-cum[(y1)*S+(x0)]+cum[(y0)*S+(x0)])
