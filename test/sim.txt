@@ -78,7 +78,8 @@ Done() {
     late := n ? StrSplit(Sort(text, "N"), "`n")[(n + 1) // 2] : 99
     walls := ""
     for s1 in SolidsOf(Stat.field)
-        walls .= (walls = "" ? "" : ";") Round(s1.x, 1) "," Round(s1.y, 1)
+        if (s1.r != 0.7)                ; not the ones from the map, those are in the pretend game too
+            walls .= (walls = "" ? "" : ";") Round(s1.x, 1) "," Round(s1.y, 1)
     try yaw := StrSplit(FileRead("extra.txt"), " ")
     FileAppend "tokens=" p[3] " missed=" p[7] " outside=" p[4] " late=" Round(Number(late), 2) " max=" Round(sp, 1) " yaw=" yaw[3] " bumps=" yaw[4] " fps=" yaw[1] " still=" Round(Froze / 1000, 1) " live=" (A_Args[1] = "/start") " walls=" walls "`n", "r.txt"
     ReleaseAll(), ExitApp()

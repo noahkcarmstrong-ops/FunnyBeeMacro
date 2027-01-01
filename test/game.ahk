@@ -13,6 +13,8 @@ gfx := Gdip_GraphicsFromHDC(mdc)
 B := Map()
 for n, c in Map("sky", 0xffa0d8f0, "rock", 0xff505058, "grass", 0xff3b9046, "bee", 0xffe8c040, "me", 0xff1030e0, "tok", 0xfff0f0f0, "tabby", 0xffc87818, "blk", 0xff101010, "red", 0xffd01818, "blue", 0xff3050e0, "sel", 0xff2a2a30, "gold", 0xffeebb35, "lime", 0xff20e050, "dkblk", 0xff080808, "fig", 0xff909498, "patch", 0xfff2f4f4, "num", 0xffe06050)
     B[n] := Gdip_BrushCreateSolid(c)
+Here := pl, PosX := PosY := 0, Stat := {field: field}
+#Include lib\Scene.ahk
 Giants := Map("Rose", [[-3, 8]], "Mushroom", [[-9, -4], [7, 4]], "Spider", [[5, 3]])        ; giant roses and mushrooms that cover the whole view
 Snow := []
 loop 70
@@ -37,6 +39,12 @@ loop parse EnvGet("YAWAT"), ";"
     InStr(A_LoopField, ",") && turns.Push([Number(StrSplit(A_LoopField, ",")[1]), Number(StrSplit(A_LoopField, ",")[2])])
 loop parse EnvGet("SOLID"), ";"
     InStr(A_LoopField, ",") && solids.Push(StrSplit(A_LoopField, ","))
+loop Round(2 * pl.long) {                       ; the real solid things of this zone
+    y9 := A_Index - 0.5 - pl.long
+    loop Round(2 * pl.wide)
+        if (SceneAt(x9 := A_Index - 0.5 - pl.wide, y9) = "x")
+            solids.Push([x9, y9, 0.5])
+}
 for n, c in Map("w1", 0xff7a4fb0, "w2", 0xffb07a30, "w3", 0xff2f6f8f, "w4", 0xff8f3030, "big", 0xff2038d8, "eye", 0xffb09030)
     B[n] := Gdip_BrushCreateSolid(c)
 SetTimer Frame, 25
@@ -76,7 +84,13 @@ Disc(t) {
     else if (t.k = 4)
         Gdip_FillEllipse(gfx, B["fig"], tx - rx * 0.5, ty - ry * 0.7, rx, ry * 1.4)
 }
-NewTok() => {seed: Random(0, 5000), k: Random(1, 4), x: Random(-pl.wide * 600, pl.wide * 600) / 1000, y: Random(-pl.long * 600, pl.long * 600) / 1000, tab: Random(1, 6) = 1, until: A_TickCount + Random(7000, 12000)}
+NewTok() {
+    loop                                        ; never inside something solid
+        t8 := NewTok1()
+    until SceneAt(t8.x, t8.y) != "x"
+    return t8
+}
+NewTok1() => {seed: Random(0, 5000), k: Random(1, 4), x: Random(-pl.wide * 600, pl.wide * 600) / 1000, y: Random(-pl.long * 600, pl.long * 600) / 1000, tab: Random(1, 6) = 1, until: A_TickCount + Random(7000, 12000)}
 Pt(wx, wy, &px, &py, up := 0) {
     th := yaw * 0.0174533, rx := (wx - X) * Cos(th) - (wy - Y) * Sin(th), ry := (wx - X) * Sin(th) + (wy - Y) * Cos(th)
     a := pitch * 0.0174533, c := Cos(a), s := Sin(a), hh := 0.9 + 14.6 * s - up, d := 14.6 * c + ry, z := d * c + hh * s
