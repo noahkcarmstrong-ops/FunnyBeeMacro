@@ -4,12 +4,12 @@ Only trips in the real game. A new way starts again at 0. "Lost" counts every ti
 
 | Zone | Way | Home | Lost | Seconds home | Who |
 | --- | --- | --- | --- | --- | --- |
-| Pine Tree | blue cannon, straight to the pad | 4 | 0 | 20 to 22 | Noah |
-| Rose | off the ledge, through the gap in the fence | 2 | 0 | 14 to 15 | Noah |
-| Cactus | jump and glide through the gate | 1 | 0 | 19 | Noah (1 more miss with the wrong speed, not counted) |
-| Pumpkin | jump and glide through the gate | 1 | 0 | 24 | Noah (1 more miss with the wrong speed, not counted) |
-| Pineapple | yellow cannon | 2 | 0 | 27 to 30 | Noah (1 more miss with the wrong speed, not counted) |
-| Stump | yellow cannon, around the small pineapple egg | 0 | 0 | | Noah (the way before this one: 0 home, 2 lost) |
+| Pine Tree | blue cannon, straight to the pad | 6 | 0 | 14 to 22 | Noah |
+| Rose | off the ledge, through the gap in the fence | 4 | 1 | 9 to 15 | Noah (the miss: the Roblox menu swallowed the camera turn) |
+| Cactus | jump and glide through the gate | 2 | 1 | 12 to 19 | Noah (the miss: the Roblox menu again. 1 more with the wrong speed, not counted) |
+| Pumpkin | jump and glide through the gate | 3 | 0 | 17 to 24 | Noah (1 more miss with the wrong speed, not counted) |
+| Pineapple | yellow cannon | 4 | 0 | 23 to 30 | Noah (1 more miss with the wrong speed, not counted) |
+| Stump | yellow cannon, around the small pineapple egg | 2 | 0 | 18 to 33 | Noah (the way before this one: 0 home, 2 lost) |
 
 ## Pepper trips (Codex, Jan 1)
 - 15:42:44 v0.47.102 BAD outbound, 56 s. Passed the coconut tree and finished below Pepper. No return attempted.
@@ -60,3 +60,8 @@ Only trips in the real game. A new way starts again at 0. "Lost" counts every ti
 - After a miss the macro kept the zone it guessed as the zone to farm. Fixed (FindZone, lib/Zone.ahk).
 - Reset safety (Codex, code review only): with LostReset off, ResetToHive still accepts readings below 1%, including unknown (-1) on its second check. Needs confirmed zero before reset. No trip counted. **Fixed by Claude in 0.47.101**: an unreadable bar never counts as empty anymore.
 - Joining again could end in a public server instead of the private one. Fixed in 0.47.100: it uses your link, or the same server. Without a link it resets when lost.
+
+## Jan 1, 16:12 (0.47.108)
+- Pineapple was taken for Pumpkin after a missed way home. Now it holds the screen against the map of the 8 likeliest zones, and a zone far from the way it walked can't win. Blind check without the game's messages: 6 of 6 zones right (`[Test] know=1` logs "Zone check").
+- The Roblox menu sometimes opens by itself right when it starts for home, and swallows the camera turn. It now notices and checks its direction. Still unknown what opens it: the log says "Someone pressed Esc" or "Nobody pressed Esc".
+- No hopping in Stump anymore.
