@@ -1,0 +1,16 @@
+# Real trips home, newest way only
+
+Only trips in the real game. A new way starts again at 0. "Lost" counts every time it didn't get home by itself on the way it was meant to.
+
+| Zone | Way | Home | Lost | Seconds home | Who |
+| --- | --- | --- | --- | --- | --- |
+| Pine Tree | blue cannon, straight to the pad | 3 | 0 | 21 to 22 | Noah |
+| Rose | off the ledge, through the gap in the fence | 1 | 0 | 15 | Noah |
+| Cactus | jump and glide through the gate | 0 | 0 | | Noah |
+| Pumpkin | jump and glide through the gate | 0 | 0 | | Noah |
+| Pineapple | yellow cannon | 0 | 0 | | Noah |
+| Stump | yellow cannon | 0 | 0 | | Noah |
+
+## Bugs (not about one zone)
+- Movespeed: the game's page keeps the Haste number for a while after Haste is gone, so the base speed was read 30% too high. Fixed in lib/Speed.ahk.
+- After a miss the macro kept the zone it guessed as the zone to farm. Fixed (FindZone, lib/Zone.ahk).

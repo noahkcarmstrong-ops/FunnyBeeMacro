@@ -1,9 +1,10 @@
 ; For testing in the real game: goes through the zones, a small bag each, and writes down how every trip went. Only when
 ; settings.ini says so: [Test] tour=Sunflower,Rose (or * for all you can enter), sellat=6
+global FirstStamp := FileStamp()        ; the files this copy was started with
 global Tour := {list: [], at: 1, t0: 0, good: 0, bad: 0}
 ; New files while testing: go on with those after selling, nobody has to press anything.
 TourFresh() {
-    static first := FileStamp()
+    static first := FirstStamp
     if (!Tour.list.Length || (now := FileStamp()) = first || PollenPct() != 0)
         return
     Sleep 3000
@@ -33,8 +34,10 @@ TourNext(ok, why := "") {
         return
     if (why ~= "^4 failed")             ; already counted
         return
-    if (ok && GaveUp.Length && GaveUp[GaveUp.Length] > Tour.t0)
+    if (ok && GaveUp.Length && GaveUp[GaveUp.Length] >= Tour.t0 - 5)
         ok := false, why := "gave up the bag on the way"
+    if (ok && Rescues.Length && Rescues[Rescues.Length] >= Tour.t0)
+        ok := false, why := "needed a rescue"
     ok ? Tour.good++ : Tour.bad++
     Log("Tour " Tour.list[Tour.at] ": " (ok ? "good" : "BAD " why) ", " Round((A_TickCount - Tour.t0) / 1000) " s. So far " Tour.good " good, " Tour.bad " bad")
     Log("Size of " Tour.list[Tour.at] " seen: " SizeSeen())
