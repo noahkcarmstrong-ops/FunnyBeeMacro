@@ -712,6 +712,11 @@ Relocate(see, seenX, seenY) {
             votes[A_Index] := 0, far[A_Index] := 0, FixCount++
             continue
         }
+        ; Saw the flowers a moment ago and know them well? Then no edge tells us we're somewhere else: the flowers find the spot back themselves
+        if (Abs(off) > 2.5 && A_TickCount - Flower.at < 20000 && FlowersRule()) {
+            votes[A_Index] := 0, far[A_Index] := 0
+            continue
+        }
         if (Abs(off) < 1.2)
             sure[A_Index] := A_TickCount
         ; A giant mushroom or its shadow ends the grass too. One end alone may not throw us far off when we just knew better,

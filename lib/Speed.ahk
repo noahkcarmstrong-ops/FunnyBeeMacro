@@ -4,13 +4,15 @@
 ; The field edges measure how far you really got. Only when that doesn't fit the math any more it reads the page again.
 global TabOff := 0, SpeedTime := 0, SpeedTries := 0  ; when it was last read, and how often that failed
 
-global SpeedDoubt := "", DoubtAt := 1, SpeedNow := 0, SpeedWhy := ""
+global SpeedSame := false, SpeedDoubt := "", DoubtAt := 1, SpeedNow := 0, SpeedWhy := ""
 LiveSpeed(v, why) {
     global SpeedNow := v, SpeedWhy := why
 }
 ; Does what we measure in the field still fit the math? New boots or a new Hasty Bee show up here.
 DoubtSpeed(why := "") {
     global SpeedDoubt
+    if SpeedSame                        ; read it again once already, and it was still the same number. Opening that page every time only costs 10 seconds
+        return
     if (why = "" && !OnBear && FixCount >= 12 && Abs(SpeedFix - DoubtAt) > 0.07)
         why := "you move " Round(SpeedFix * 100) "% of what the math says"
     if (why != "")
@@ -34,6 +36,7 @@ CheckSpeed() {
     loop 3 {
         if ReadSpeed(&row, A_Index = 1) {
             IniWrite row, INI, "Speed", "row"
+            global SpeedSame := SpeedDoubt != "" && Abs(S["Speed"] - was) < 1
             SpeedDoubt := "", DoubtAt := OnBear || S["Speed"] != was ? 1 : SpeedFix     ; a new speed: the old correction is gone
             return
         }
@@ -41,7 +44,7 @@ CheckSpeed() {
             return
         row := 0, Wait(300)
     }
-    SpeedTries++, tried := A_TickCount   ; it never gives up, but after two misses it waits 5 minutes between tries
+    SpeedDoubt := "", SpeedTries++, tried := A_TickCount   ; it never gives up, but after two misses it waits 5 minutes between tries
 }
 ReadSpeed(&row, quick) {
     global SpeedTime, SpeedTries
