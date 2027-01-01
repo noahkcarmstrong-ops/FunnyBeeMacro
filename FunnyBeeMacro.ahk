@@ -1502,8 +1502,10 @@ RunSteps(list) {
     FlyDue := 0
     for i, step in list {
         part := StrSplit(step, " "), n := part.Length > 1 ? part[2] : 0
-        if (!FlyDue && part[1] ~= "^(down|jump|wait|fire|glide)$")
+        if (!FlyDue && part[1] ~= "^(down|jump|wait|fire|glide|fly)$")
             FinishTurn()
+        if (InAir && !(part[1] ~= "^(fly|steer)$"))     ; close the glider. Landed already? Then it's only a little hop
+            Tap("space", 30), InAir := false
         switch part[1] {
             case "turn":
                 RouteCam := Mod(RouteCam + Integer(n) + 8, 8)
@@ -1552,7 +1554,8 @@ RunSteps(list) {
                     return
                 }
             case "glide": KeyDown("space"), Sleep(1), KeyUp("space"), Sleep(1), KeyDown("space"), Sleep(1), KeyUp("space")
-            case "flyhome": FlyHome(WORLD[Stat.field][3])
+            case "fly": TakeOff(part[2], Integer(part[3]))      ; jump off, open the glider and hold that way, in ms
+            case "steer": Airborne(part[2], Integer(part[3]))
             case "drop": KeyDown("space"), Sleep(1), KeyUp("space")
             default:
                 if (step = "s 2.7" && i = list.Length && AtHive() && OnPad())      ; already standing on our own pad
@@ -1571,6 +1574,33 @@ RunSteps(list) {
         if (Tour.list.Length && !FlyDue && Dirs != "")
             Snapshot("step-" StrReplace(Stat.field, " ") "-" Format("{:02}", i) "-" StrReplace(step, " "))
     }
+}
+; Gliding home. The map says where to jump off, which way to fly and for how long, so this runs on the exact clock.
+TakeOff(keys, ms) {
+    global InAir := true
+    Steer(keys), t0 := Clock(), KeyDown("space"), run := LastSpeed ? LastSpeed : 30
+    for due in [60, 360, 400] {
+        while (Clock() - t0 < due)
+            Guard(), Track(run), Sleep(1)
+        if (due = 360)
+            KeyDown("space")
+        else
+            KeyUp("space")
+    }
+    Airborne(keys, ms, t0), LastSpeed1(run)
+}
+Airborne(keys, ms, t0 := 0) {
+    if !t0
+        t0 := Clock()
+    if (keys != Dirs)
+        Steer(keys)
+    run := LastSpeed
+    while (Clock() - t0 < ms)
+        Guard(), Track(GLIDESPEED), Sleep(1)
+    Track(GLIDESPEED)
+}
+LastSpeed1(speed) {
+    global LastSpeed := speed
 }
 ; The portal shows a blue button when you're at it. No button means we aren't there, and walking on blind would only get us lost
 UsePortal() {
@@ -2068,12 +2098,13 @@ GoHome() {
     global Here := 0
     global RouteMissed := false
     SetWorld(field, PosX, PosY)
-    ; The long legs go gliding, that's about twice as fast as running
-    ; Off until each one has proven itself: [Test] glide=1
-    fast := Tour.list.Length && IniRead(INI, "Test", "glide", "0") = "1" && S["Glider"] != "None"
-    global HopAll := fast
-    try RunSteps(fast && FASTHOMES.Has(field) && Integer("0" IniRead(INI, "App", "bees", "0")) >= 25 ? FASTHOMES[field] : HOMES[field])
+    global HopAll := false, InAir := false
+    ; the planned flight with the Glider. The Parachute is too slow for those, so with that one, or without, it walks
+    flies := S["Glider"] = "Glider" && GLIDES.Has(field) && IniRead(INI, "Test", "glide", "1") != "0"
+    try RunSteps(flies ? GLIDES[field] : HOMES[field])
     finally HopAll := false
+    if InAir
+        Tap("space", 30), InAir := false
     FinishTurn(), Steer("")
     static again := 0
     if RouteMissed {                    ; that way didn't work, but there's another field close by to go home from

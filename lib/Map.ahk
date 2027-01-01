@@ -57,10 +57,12 @@ Join(a, b) {
     out.Push(b*)
     return out
 }
-; Faster ways home. Only used in test runs until they've proven themselves in the real game (WayHome in FunnyBeeMacro.ahk).
-; (Natro's cannon shortcut from Pine Tree is blocked by a Christmas tree during Beesmas. "cannonfly" is there for when that's gone.)
-global FASTHOMES := Map(
-    "Mountain Top", ["w 15", "down w", "jump 100", "go 1.5", "glide", "up w", "flyhome", "s 1.5", "d 35", "s 2.7"]
+; The same ways home with the Glider. "fly w 4180": jump, open it and hold w for 4.18 s. "steer wd 1640": keep flying, but that way. The next
+; step on foot closes it.
+global GLIDES := Map(
+    "Blue Flower", ["turn 2", "d 17.2", "wd 19.4", "w 8", "fly w 2065", "wd 5.8", "s 1.5", "d 35", "s 2.7"],
+    "Bamboo", ["turn 2", "d 16.4", "wd 24.4", "fly wd 880", "steer w 496", "wa 3.7", "w 49.1", "wa 3.7", "d 2", "wa 7.9", "s 1.5", "d 35", "s 2.7"],
+    "Mountain Top", ["turn 0", "wa 4.7", "w 18.2", "fly w 4103", "steer wd 1841", "s 1.5", "d 35", "s 2.7"]
 )
 ; The ways home were worked out on a full size copy of the island: the shortest way around every wall, picked so that it still gets there
 ; when the walking is a bit off. Falling off an edge doesn't hurt. Every one ends at the wall of hives, where "s 1.5" goes up to it.
@@ -74,21 +76,21 @@ global FASTHOMES := Map(
 ; Stump: "d 10" is the middle of the ramp up to the yellow cannon, 13 was its far edge.
 ; Pine Tree: all the way to the wall, then over Polar Bear's platform. 75 tiles stopped short of it at normal speed, and then it ended up by the red base.
 global HOMES := Map(
-    "Sunflower", ["turn -2", "w 33.3", "wa 6.4", "s 1.5", "d 35", "s 2.7"],
-    "Dandelion", ["turn 2", "wa 0.7", "s 1.5", "d 35", "s 2.7"],
-    "Mushroom", ["turn -4", "d 4.8", "w 11.1", "s 1.5", "d 35", "s 2.7"],
-    "Blue Flower", ["turn 2", "d 16.6", "wd 77.9", "s 1.5", "d 35", "s 2.7"],
-    "Clover", ["w 4", "d 32.6", "wd 30.2", "wa 5.7", "s 1.5", "d 35", "s 2.7"],
-    "Strawberry", ["turn -2", "wa 7.9", "a 11", "w 35.3", "s 1.5", "d 35", "s 2.7"],
-    "Spider", ["turn -4", "wd 24.1", "w 27.4", "s 1.5", "d 35", "s 2.7"],
-    "Bamboo", ["turn 2", "d 12.9", "wd 26.5", "w 23.9", "d 6.9", "wd 35.3", "s 1.5", "d 35", "s 2.7"],
-    "Pineapple", ["turn -4", "wd 5.4", "w 17", "wd 61.3", "d 13.9", "wd 15.2", "w 50.8", "a 3", "wd 10.9", "a 6.7", "w 15", "s 1.5", "d 35", "s 2.7"],
-    "Stump", ["turn 2", "a 1.1", "d 38.4", "wd 70.5", "d 13.8", "wd 22", "a 3", "w 54.9", "wd 14.1", "a 3.4", "s 1.5", "d 35", "s 2.7"],
-    "Cactus", ["d 11.2", "w 42.5", "wa 4.8", "w 55.4", "wa 12.1", "s 1.5", "d 35", "s 2.7"],
-    "Pumpkin", ["turn -4", "wd 16", "w 61.9", "wa 5.3", "w 42", "wa 17.8", "s 1.5", "d 35", "s 2.7"],
-    "Pine Tree", ["turn -4", "w 6.4", "wa 33.9", "w 45.4", "wa 6.3", "w 29", "wd 6.1", "sd 2.6", "wa 20.5", "s 1.5", "d 35", "s 2.7"],
-    "Rose", ["turn -2", "s 56.8", "sd 1.4", "a 22.8", "w 41.4", "wa 9.3", "w 45.1", "a 0.4", "wa 17.3", "s 1.5", "d 35", "s 2.7"],
-    "Mountain Top", ["wa 3", "w 20.9", "wd 30.7", "w 41.7", "d 8.1", "wd 31.7", "s 1.5", "d 35", "s 2.7"],
-    "Coconut", ["wd 1.6", "s 27.5", "a 11.2", "sa 12.7", "s 1.5", "d 35", "s 2.7"],
-    "Pepper", ["turn -2", "s 3.9", "sa 78.4", "a 28.8", "s 1.5", "d 35", "s 2.7"]
+    "Sunflower", ["turn -2", "w 24.8", "wa 6.8", "s 1.5", "d 35", "s 2.7"],
+    "Dandelion", ["turn 2", "s 2.9", "a 1.7", "s 1.5", "d 35", "s 2.7"],
+    "Mushroom", ["turn -4", "w 6.1", "wd 6.5", "s 1.5", "d 35", "s 2.7"],
+    "Blue Flower", ["turn 2", "d 17.5", "wd 75.3", "s 1.5", "d 35", "s 2.7"],
+    "Clover", ["turn 0", "d 32.2", "w 6.6", "wd 38.1", "wa 6.2", "s 1.5", "d 35", "s 2.7"],
+    "Strawberry", ["turn -2", "wa 10.5", "a 10", "w 33.9", "s 1.5", "d 35", "s 2.7"],
+    "Spider", ["turn -4", "wd 25", "w 26.2", "s 1.5", "d 35", "s 2.7"],
+    "Bamboo", ["turn 2", "d 15.5", "wd 26.1", "w 19.9", "wd 46.5", "s 1.5", "d 35", "s 2.7"],
+    "Pineapple", ["turn -4", "w 17.3", "wd 63.4", "d 16.3", "wd 20.1", "w 59", "wd 10.8", "wa 9.4", "sa 1.9", "w 7.4", "s 1.5", "d 35", "s 2.7"],
+    "Stump", ["turn 2", "d 39.2", "wd 71.4", "d 12.9", "wd 20.6", "a 4.8", "w 57.1", "sa 4.9", "s 3.8", "wd 30.1", "wa 2.6", "s 1.5", "d 35", "s 2.7"],
+    "Cactus", ["turn 0", "d 11.5", "w 57.4", "wa 4.9", "w 41.3", "wa 18.7", "s 1.5", "d 35", "s 2.7"],
+    "Pumpkin", ["turn -4", "wd 17.1", "w 69.6", "s 9.4", "wa 7.6", "w 42.9", "d 3.2", "wa 19.2", "s 1.5", "d 35", "s 2.7"],
+    "Pine Tree", ["turn -4", "w 5.3", "wa 33", "w 44", "wa 8.6", "w 40.1", "wd 5.3", "wa 19.5", "s 1.5", "d 35", "s 2.7"],
+    "Rose", ["turn -2", "s 58.3", "a 22.8", "w 47.1", "wa 7.9", "w 48.4", "wa 14.8", "s 1.5", "d 35", "s 2.7"],
+    "Mountain Top", ["turn 0", "a 2.5", "w 24.8", "wd 29.8", "w 26.8", "wd 48.4", "s 1.5", "d 35", "s 2.7"],
+    "Coconut", ["turn 0", "wd 1.6", "s 27.5", "a 11.2", "sa 12.7", "s 1.5", "d 35", "s 2.7"],
+    "Pepper", ["turn -2", "d 0.5", "s 15.7", "sa 78.9", "a 29.3", "s 1.5", "d 35", "s 2.7"]
 )
