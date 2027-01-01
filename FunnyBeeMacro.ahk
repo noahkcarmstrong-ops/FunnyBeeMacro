@@ -1498,7 +1498,7 @@ WaitUntil(due) {
 }
 RunSteps(list) {
     static floor1 := 0
-    global RouteCam, FlyDue
+    global RouteCam, FlyDue, InAir
     FlyDue := 0
     for i, step in list {
         part := StrSplit(step, " "), n := part.Length > 1 ? part[2] : 0
