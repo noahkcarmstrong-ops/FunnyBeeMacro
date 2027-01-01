@@ -80,7 +80,7 @@ GiveUpBag(why) {
     Snapshot("gave-up-bag"), Log("Gave up a bag at " Round(PollenPct()) "% so the run goes on: " why)
     Tell("I got lost. Resetting now, then I keep farming.")
     try {
-        ResetToHive(), Tour.t0 := A_TickCount + 1
+        ResetToHive()
         return AtHome := true
     } catch StopRun as e {
         if (!Running || e.Message ~= "^stopped$|Time limit")

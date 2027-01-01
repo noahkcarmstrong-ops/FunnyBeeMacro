@@ -61,7 +61,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\OldWays.ahk
 #Include lib\Scene.ahk
 
-global VERSION := "0.47.103"
+global VERSION := "0.47.104"
 global NEWS := "New menu with tabs: click your zone, see all your quests with progress bars, and settings for your account. Quests: it works on one at a time, pins only that one, and the box on the side says what it does now, what's next and which mob it waits for."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Most optimal", "Figure 8", "Sweep", "Snake", "X snake", "Corner snake", "Squares", "Diamonds", "Lines"]
@@ -2204,6 +2204,7 @@ GoHome(tries := 0, t0 := A_TickCount) {
 ; The way home missed. One more try, only when it's sure which zone this is. After that, or after a minute and a half: join again. That works from
 ; anywhere and keeps the bag, and walking around lost never got anybody home
 MissedHome(tries, t0, why) {
+    global MissedAt := A_TickCount
     Log("Missed the way home from " Stat.field), TellSteps(), Snapshot("missed-home")
     if (tries < 1 && A_TickCount - t0 < 90000 && FindMyself(true)) {
         Log("I know where I am again: " Stat.field ". Once more from here")

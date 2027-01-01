@@ -1,6 +1,7 @@
 ; For testing in the real game: goes through the zones, a small bag each, and writes down how every trip went. Only when
 ; settings.ini says so: [Test] tour=Sunflower,Rose (or * for all you can enter), sellat=6
 global JoinFirst := false               ; do=join: go to your own server first, then start
+global MissedAt := -1
 global FirstStamp := FileStamp()        ; the files this copy was started with
 global Tour := {list: [], at: 1, t0: 0, good: 0, bad: 0}
 ; New files while testing: go on with those after selling, nobody has to press anything.
@@ -37,6 +38,8 @@ TourNext(ok, why := "") {
         return
     if (ok && GaveUp.Length && GaveUp[GaveUp.Length] >= Tour.t0 - 5)
         ok := false, why := "gave up the bag on the way"
+    if (ok && MissedAt > Tour.t0)       ; it got home, but not on the way it was meant to
+        ok := false, why := "missed, then found its way"
     if (ok && Rescues.Length && Rescues[Rescues.Length] >= Tour.t0)
         ok := false, why := "needed a rescue"
     ok ? Tour.good++ : Tour.bad++
