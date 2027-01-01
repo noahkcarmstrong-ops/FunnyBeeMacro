@@ -156,10 +156,10 @@ EnvNow() {
 ; Make it right: camera and spot. True when the map could tell
 ; In some zones both ends look alike to the map. Found out once, then it's never asked for the direction there again, only for the spot
 TwoFaced() {
-    static field := "", is := false, at := 0
+    static field := "", both := false, at := 0
     if (field != Stat.field || A_TickCount - at > 20000)
-        field := Stat.field, at := A_TickCount, is := IniRead(INI, "TwoFaced", field, "") != ""
-    return is
+        field := Stat.field, at := A_TickCount, both := IniRead(INI, "TwoFaced", field, "") != ""
+    return both
 }
 EnvPlace(why) {
     global PosX, PosY, CamTime, CamChecked, Tracks, Target, Bump
