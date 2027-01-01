@@ -1521,6 +1521,8 @@ RunSteps(list) {
             default:
                 if (step = "s 2.7" && i = list.Length && AtHive() && OnPad())      ; already standing on our own pad
                     continue
+                if (i = list.Length - 2 && step = "s 1.5")
+                    UpToWall()
                 if (i = list.Length - 1 && step = "d 35" && list[i + 1] = "s 2.7") {
                     if AlongHives(35)
                         return
@@ -1533,6 +1535,19 @@ RunSteps(list) {
     }
 }
 EndsAtRamp() => HOMES.Has(Stat.field) && (home := HOMES[Stat.field])[home.Length] = "s 2.7" && home[home.Length - 1] ~= "^d \d"
+; The way home ends up against the wall of hives. A bump on the way can leave you short of it, so go on until nothing moves anymore
+UpToWall() {
+    FinishTurn(), was := ViewPoints(), more := 0
+    while (more < 30) {
+        Steer("w"), Walk(3), more += 3, now := ViewPoints()
+        if (ViewChange(was, now) < 38)
+            break
+        was := now
+    }
+    Steer("")
+    if (more > 3)
+        Log("The hives were " more - 3 " tiles further")
+}
 ; To the right along the hives until the ramp stops you. Walking up to the wall can end in the gap between two hives, and then
 ; you run against the side of one. So look every few tiles: nothing moved means step back and go on. Returns true when it already stepped back.
 AlongHives(far) {
