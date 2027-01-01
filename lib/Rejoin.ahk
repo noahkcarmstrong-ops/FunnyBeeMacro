@@ -60,6 +60,8 @@ Rescue(why) {
 ; Still lost after two tries: reset. That empties the bag, but one bag is worth less than the rest of the night (Noah decided this).
 ; Only with "Never stop" on, and never as the first answer. True: standing at the hive again.
 GiveUpBag(why) {
+    if (S["LostReset"] = "Off")
+        return false
     global LetBagGo := true, GaveUp, AtHome
     while (GaveUp.Length && A_TickCount - GaveUp[1] > 1200000)
         GaveUp.RemoveAt(1)

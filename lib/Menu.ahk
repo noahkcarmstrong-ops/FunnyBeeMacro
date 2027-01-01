@@ -1,7 +1,7 @@
 ; The menu. Everything is drawn by hand so it can move: buttons are little springs, values slide in
 ; from the side you clicked, rows drop in when it opens, and a bee flies loops in the corner.
 global Ui := {rows: [], btns: [], fonts: Map(), brushes: Map(), hover: 0, down: 0, edit: 0, t: 0, shown: 0
-    , h: 0, bee: {x: 60, y: 22, trail: []}, drops: [], sparks: [], tip: "", hook: 0, w: 360, busy: 0, anim: false, home: 0, icon: 0, mdc: 0, gfx: 0, now: 0, drew: 0, pump: 0, painting: false}
+    , h: 0, tab: "", lastTab: "You", bee: {x: 60, y: 22, trail: []}, drops: [], sparks: [], tip: "", hook: 0, w: 360, busy: 0, anim: false, home: 0, icon: 0, mdc: 0, gfx: 0, now: 0, drew: 0, pump: 0, painting: false}
 global MENU_ROWS := []
 
 ; ---- small helpers
@@ -92,27 +92,21 @@ BuildMenu() {
         {key: "Quest", label: "Quest", list: 0},      ; on a quest it picks the fields itself, so the rows about that fold away
         {key: "Field", label: "Field", list: FIELDS, show: NoQuest},
         {key: "Pattern", label: "Pattern", list: PATTERNS, show: NoQuest},
-        {key: "Travel", label: "Travel", list: ["Smart", "Walk only"], show: NoQuest},
-        {key: "Glider", label: "Glider", list: ["Glider", "Parachute", "None"]},
         {key: "Goal", label: "Goal", list: GOALS, show: NoQuest},
         {key: "GoalAmount", label: "Goal number", hint: "", show: (*) => NoQuest() && S["Goal"] != GOALS[1]},
-        {key: "Sprinkler", label: "Sprinkler", list: ["Basic (1)", "Silver (2)", "Golden (3)", "Diamond (4)", "Supreme (1)", "None"]},
-        {key: "SprinklerKey", label: "Sprinkler key", hint: "hotbar slot"},
-        {key: "MaxHours", label: "Stop after", hint: "hours"},
-        {key: "Extras", label: "New stuff", list: ["Off", "On"], show: (*) => !NoQuest()},     ; experimental quest helpers
-        {key: "Night", label: "Never stop", list: ["On", "Off"]},      ; joins again and gets itself out of trouble
-        {key: "Chams", label: "Chams  F6", list: ["Off", "On"]},
-        {key: "HudCorner", label: "Info box", list: ["Bottom left", "Bottom right", "Top left", "Top right"]}]
+        {key: "Extras", label: "New stuff", list: ["Off", "On"], show: (*) => !NoQuest()}]     ; experimental quest helpers
+    for d in OptionRows()               ; everything behind the bee, see Options.ahk
+        MENU_ROWS.Push(d)
     Ui.btns := [], Ui.rows := []
     for i, d in MENU_ROWS {
-        on := !d.HasProp("show") || d.show()
-        row := {d: d, i: i, open: Spring(on ? 1 : 0, 300, 24), enter: Spring(0, 170, 17), old: "", slide: Spring(1, 260, 24), dir: 1, focus: Spring(0), list: d.HasProp("list")}
+        on := RowOn(d)
+        row := {d: d, i: Mod(i - 1, 9) + 1, open: Spring(on ? 1 : 0, 300, 24), enter: Spring(0, 170, 17), old: "", slide: Spring(1, 260, 24), dir: 1, focus: Spring(0), list: d.HasProp("list")}
         row.enter.to := 0
         Ui.rows.Push(row)
         if row.list
             row.left := AddBtn("<", 34, row, StepRow.Bind(row, -1)), row.right := AddBtn(">", 34, row, StepRow.Bind(row, 1)), row.pill := AddBtn("", 0, row, StepRow.Bind(row, 1), "pill")
         else
-            row.pill := AddBtn("", 0, row, EditRow.Bind(row), "pill")
+            row.pill := AddBtn("", 0, row, d.HasProp("act") ? d.act : EditRow.Bind(row), "pill")
         C[d.key] := row
     }
     Ui.start := AddBtn("Start  F1", 0, 0, () => StartMacro(), "big", 0x7BDD25, 0x4E9414, 0x0F3300)
@@ -122,6 +116,11 @@ BuildMenu() {
     Ui.min := AddBtn("–", 0, 0, () => ToggleMenu())
     Ui.close := AddBtn("×", 0, 0, () => ExitApp(), "", 0xFC4B3C, 0xA92E24)
     Ui.go.tool := Ui.here.tool := true
+    Ui.beeBtn := AddBtn("", 0, 0, ToggleSettings, "bee")       ; the bee itself: click it for all the settings
+    Ui.tabBtns := []
+    for name in SETTING_TABS
+        b := AddBtn(name, 0, 0, OpenTab.Bind(name), "tab"), b.tab := name, Ui.tabBtns.Push(b)
+    Ui.tabs := Spring(0, 300, 26)
     Ui.tools := Spring(NoQuest() ? 1 : 0, 300, 26)
     Ui.h := Spring(TargetHeight(), 300, 26)
     Menu1.OnEvent("Close", (*) => ExitApp())
@@ -140,11 +139,28 @@ AddBtn(text, size, row, act, kind := "", face := 0xFF9D14, lip := 0xB07515, ink 
     return b
 }
 RowGap() => 36
+RowOn(d) => (d.HasProp("tab") ? d.tab : "") = Ui.tab && (!d.HasProp("show") || d.show())
+ToggleSettings() => OpenTab(Ui.tab = "" ? Ui.lastTab : "")
+OpenTab(name) {
+    StopEdit()
+    if (name != "")
+        Ui.lastTab := name
+    Ui.tab := name, Ui.tabs.to := name = "" ? 0 : 1
+    for b in Ui.tabBtns
+        b.face := b.tab = name ? 0xFF9D14 : 0xF7E98A, b.lip := b.tab = name ? 0xB07515 : 0xC9B43A
+    ShowRows()
+}
+ShowRows() {
+    for r in Ui.rows
+        r.open.to := RowOn(r.d) ? 1 : 0
+    Ui.tools.to := Ui.tab = "" && NoQuest() ? 1 : 0
+    Ui.h.to := TargetHeight(), Wake()
+}
 TargetHeight() {
     n := 0
     for row in Ui.rows
         n += row.open.to
-    return 64 + n * RowGap() + 8 + 54 + 42 * Ui.tools.to + 82
+    return 64 + 42 * Ui.tabs.to + n * RowGap() + 8 + 54 + 42 * Ui.tools.to + 82
 }
 ShapeMenu() {
     w := P(Ui.w), h := P(Ui.h.v)
@@ -159,6 +175,8 @@ ShapeMenu() {
 StepRow(row, step) {
     if (row.d.key = "Quest")
         return CycleQuest(step)
+    if (row.d.key ~= "^Field")
+        return Cycle(row.d.key, ZoneList(row.d.key), step)
     Cycle(row.d.key, row.d.list, step)
 }
 Cycle(key, list, step) {
@@ -176,17 +194,17 @@ SlideTo(key, value, step := 1) {
     if (key = "Quest") {
         if (!NoQuest() && S["Goal"] != GOALS[1])
             S["Goal"] := GOALS[1], GoalSwitched()       ; a quest ends when it's done, a hidden goal shouldn't end it sooner
-        Ui.tools.to := NoQuest() ? 1 : 0
     }
-    if (key = "Goal" || key = "Quest")
-        for r in Ui.rows
-            if r.d.HasProp("show")
-                r.open.to := r.d.show() ? 1 : 0
-    Ui.h.to := TargetHeight()
-    Wake()
+    if (key ~= "^Field")
+        Turns.i := 1, Turns.at := 0
+    ShowRows()
 }
 RowText(row) {
     text := String(S[row.d.key])
+    if (row.d.key = "Server")
+        return text = "" ? "Paste link" : "Saved"
+    if (row.d.key = "Bees" && text = "" && Ui.edit != row)
+        return "?"
     if (row.d.key = "GoalAmount" && S["Goal"] = HoneyGoal && Ui.edit != row && IsNumber(text))
         return text >= 1000000000 ? ShortHoney(Integer(text)) : Commas(Integer(text))
     return Short(text)
@@ -234,6 +252,7 @@ StopEdit() {
     row := Ui.edit, Ui.edit := 0, row.focus.to := 0
     if (row.d.key = "GoalAmount" && S["Goal"] = HoneyGoal && (n := Amount(S["GoalAmount"])))
         S["GoalAmount"] := n, SetTimer(SaveSettings, -700)     ; "150m" turns into 150,000,000
+    FixNumber(row.d.key)
     if Ui.hook
         Ui.hook.Stop(), Ui.hook := 0
     Wake()
@@ -320,7 +339,7 @@ MenuCommand(w, l, msg, hwnd) {
 At(l) => [(l << 48 >> 48) * 96 / A_ScreenDPI, (l << 32 >> 48) * 96 / A_ScreenDPI]
 BtnAt(x, y) {
     for b in Ui.btns
-        if (b.w && x >= b.x && x < b.x + b.w && y >= b.y - 2 && y < b.y + b.h + 5 && (!b.row || b.row.open.v > 0.7) && (!b.HasProp("tool") || Ui.tools.v > 0.7))
+        if (b.w && x >= b.x && x < b.x + b.w && y >= b.y - 2 && y < b.y + b.h + 5 && (!b.row || b.row.open.v > 0.7) && (!b.HasProp("tool") || Ui.tools.v > 0.7) && (!b.HasProp("tab") || Ui.tabs.v > 0.7))
             return b
     return 0
 }
@@ -435,8 +454,9 @@ OneFrame(lazy := false) {
         for sp in [b.hot, b.press, b.wob]
             if (sp.v != sp.to || sp.s)
                 moving := StepSpring(sp, dt) || moving
-    if (Ui.tools.v != Ui.tools.to || Ui.tools.s)
-        moving := StepSpring(Ui.tools, dt) || moving
+    for sp in [Ui.tools, Ui.tabs]
+        if (sp.v != sp.to || sp.s)
+            moving := StepSpring(sp, dt) || moving
     if StepSpring(Ui.h, dt)
         ShapeMenu(), moving := true
     i := Ui.sparks.Length
@@ -493,7 +513,10 @@ Looks(b) => b.hot.v " " b.press.v " " b.wob.v " " (Ui.now - b.rip < 460 ? Ui.now
 PaintMenu(gfx, all := false) {
     static seen := Map(), sparked := 0
     t := Ui.t, H1 := Ui.h.v, Ui.now := Tick(), parts := []
-    y := 64.0
+    tabs := Max(0, Min(1, Ui.tabs.v)), y := 64.0 + 42 * Ui.tabs.v, looks1 := tabs " " Ui.tab " "
+    for b in Ui.tabBtns
+        looks1 .= Looks(b)
+    parts.Push({id: "tabs", a: 58, b: 104, sig: looks1, draw: PaintTabs.Bind(gfx, tabs)})
     for row in Ui.rows {
         o := Max(0, Min(1, row.open.v))
         sig := y " " o " " row.enter.v " " row.slide.v " " row.focus.v " " Looks(row.pill) RowText(row)
@@ -516,7 +539,7 @@ PaintMenu(gfx, all := false) {
         parts.Push({id: "mid", a: y + 47, b: y + 94, sig: base Looks(Ui.go) Looks(Ui.here), draw: PaintMid.Bind(gfx, y - 20 * (1 - open), fade)})
     }
     y -= 84 - 42 * open
-    parts.Push({id: "foot", a: y + 134, b: H1 + 4, sig: base H1 S["Field"] S["BarY"] SpeedText() Upd.state Sight.state, draw: PaintFoot.Bind(gfx, y, alpha)})
+    parts.Push({id: "foot", a: y + 134, b: H1 + 4, sig: base H1 Ui.tab S["Field"] S["BarY"] SpeedText() Upd.state Sight.state, draw: PaintFoot.Bind(gfx, y, alpha)})
     parts.Push({id: "top", a: 0, b: 61, sig: t, draw: Honey.Bind(gfx, t)})     ; last, the honey hangs over the rows
     redo := []
     for part in parts {
@@ -552,6 +575,11 @@ PaintMenu(gfx, all := false) {
     }
     Gdip_ResetClip(gfx)
 }
+PaintTabs(gfx, open) {
+    for b in Ui.tabBtns
+        if (open > 0.03)
+            PaintBtn(gfx, b, 15 + (A_Index - 1) * 67, 66 - 14 * (1 - open), 62, 26, 11, 255 * open ** 2)
+}
 PaintBig(gfx, y, alpha, glow) {
     RoundBox(gfx, 0xCFFF6A, 12 - glow * 2, y - 4 - glow * 2, 166 + glow * 4, 50 + glow * 4, 18, 70 * glow * alpha / 255)
     PaintBtn(gfx, Ui.start, 16, y, 158, 38, 16, alpha), PaintBtn(gfx, Ui.stop, 186, y, 158, 38, 16, alpha)
@@ -567,7 +595,7 @@ SpeedText() {                           ; "Speed 46 = 29.7 + Haste x4 + Bear"
 }
 PaintFoot(gfx, y, alpha) {
     need := PLACES[S["Field"]].bees
-    Write_(gfx, !NoQuest() ? "It picks the best fields for your quests" : S["Field"] (need ? " needs " need " bees" : " is open to everyone"), 16, y + 136, 328, 18, 12, 0x6B5E10, alpha)
+    Write_(gfx, Ui.tab != "" ? TabHint() : !NoQuest() ? "It picks the best fields for your quests" : S["Field"] (need ? " needs " need " bees" : " is open to everyone") " - click the bee for more", 16, y + 136, 328, 18, 12, 0x6B5E10, alpha)
     Write_(gfx, S["BarY"] != "" ? SpeedText() (Running && SpeedWhy != "" ? "" : "   -   version " VERSION) : "Ready   -   version " VERSION, 16, y + 154, 328, 18, 12, 0x8A7A1C, alpha)
     if ((state := Sight.state != "" ? Sight.state : Upd.state) != "")
         Write_(gfx, state, 16, y + 170, 328, 18, 11, InStr(state, "up to") ? 0x8A7A1C : 0xB05A00, alpha)
@@ -593,7 +621,10 @@ Honey(gfx, t) {
     Write_(gfx, "Funny Bee Macro", 54 - 16 * (1 - pop), 3, 216, 46, 21, 0x1F2A30, 255 * pop, 0)
     PaintBtn(gfx, Ui.min, 274, 9, 34, 28, 11, 255), PaintBtn(gfx, Ui.close, 314, 9, 34, 28, 11, 255)
     ; the left corner bee flies loops and looks where it's going
-    Bee(gfx, 25 + 9 * Sin(t * 1.5), 27 + 5 * Sin(t * 3), t, 0.85 * Cos(t * 1.5), 8, Running)
+    b := Ui.beeBtn, b.x := 4, b.y := 4, b.w := 48, b.h := 44, near := b.hot.v
+    if (near > 0.01)
+        Gdip_FillEllipse(gfx, Brush(0xFFFFFF, 130 * near), 4, 5, 46, 42)
+    Bee(gfx, 27 + 7 * Sin(t * 1.5), 27 + 4 * Sin(t * 3), t, 0.85 * Cos(t * 1.5), 8 + 1.6 * near + 1.5 * b.wob.v - 1.5 * b.press.v, Running || near > 0.5)
     Unclip(gfx, keep)
 }
 ; Our own blocky bee: a real little cube that turns the way it flies. turn: 0 faces you, + faces right.
@@ -690,5 +721,5 @@ PaintBtn(gfx, b, x, y, w, h, r, a, arrow := 0) {
         cx := fx + fw / 2 + arrow * (2.5 * hot + 3 * wob), cy := fy + h / 2, z := 5 + hot
         Gdip_FillPolygon(gfx, Brush(b.ink, a), [[cx - arrow * z * 0.7, cy - z], [cx + arrow * z * 0.9, cy], [cx - arrow * z * 0.7, cy + z]])
     } else
-        Write_(gfx, b.text, fx, fy, fw, h, b.kind = "big" ? 19 : b.text = "×" || b.text = "–" ? 20 : 15, b.ink, a)
+        Write_(gfx, b.text, fx, fy, fw, h, b.kind = "big" ? 19 : b.text = "×" || b.text = "–" ? 20 : b.kind = "tab" ? 13 : 15, b.ink, a)
 }

@@ -47,6 +47,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Chams.ahk
 #Include lib\Flowers.ahk
 #Include lib\Patterns.ahk
+#Include lib\Options.ahk
 #Include lib\World.ahk
 #Include lib\Scene.ahk
 
@@ -137,8 +138,13 @@ LoadSettings() {
         , "GoalAmount", 10, "Quest", "Off", "MaxHours", 8, "SprinklerKey", 1, "ResetWait", 8, "ConvertMinutes", 10
         , "Travel", "Smart", "Glider", "Glider", "Sprinkler", "Silver (2)", "StuckMinutes", 2, "Debug", 1, "BarLeft", "", "BarRight", "", "BarY", "", "HudCorner", "Bottom left", "Extras", "Off", "Chams", "Off", "Night", "On", "Server", "", "JoinTest", ""
         , "Target", "ahk_exe RobloxPlayerBeta.exe")
-    for key, def in defaults
-        S[key] := IniRead(INI, "Settings", key, def)
+    for group in [defaults, OPTION_DEFAULTS]
+        for key, def in group
+            S[key] := IniRead(INI, "Settings", key, def)
+    if (S["Bees"] = "" && Integer("0" IniRead(INI, "App", "bees", "0")) > 0)       ; it farmed in a zone that needs this many, so you have at least these
+        S["Bees"] := Integer(IniRead(INI, "App", "bees", "0"))
+    if !Tour.list.Length
+        global SELL_AT := SellAt()
 }
 SaveSettings() {
     static saved := Map()               ; only touch the disk for what changed
@@ -1171,7 +1177,7 @@ FieldNow() {
         return SAFE_FIELD
     return field
 }
-MyField() => Tour.list.Length ? Tour.list[Tour.at] : ZoneField != "" ? ZoneField : S["Field"]
+MyField() => Tour.list.Length ? Tour.list[Tour.at] : ZoneField != "" ? ZoneField : TurnField()
 class Died extends Error {              ; woke up at the hive: just go again
 }
 NoteDeath(field) {
@@ -2124,7 +2130,7 @@ GoHome() {
     SetWorld(field, PosX, PosY)
     global HopAll := false, InAir := false
     ; the planned flight with the Glider. The Parachute is too slow for those, so with that one, or without, it walks
-    flies := S["Glider"] = "Glider" && GLIDES.Has(field) && IniRead(INI, "Test", "glide", "1") != "0"
+    flies := S["GoHome"] != "Walk only" && S["Glider"] = "Glider" && GLIDES.Has(field) && IniRead(INI, "Test", "glide", "1") != "0"
     try RunSteps(flies ? GLIDES[field] : HOMES[field])
     finally HopAll := false
     if InAir
@@ -2533,7 +2539,7 @@ FarmLoop(guessed) {
                 return true
             }
             if (FieldNow() != Stat.field) {
-                Status(Stat.field = SAFE_FIELD ? "Going back to " FieldNow() : "Danger coming. Leaving")
+                Status(Stat.field = SAFE_FIELD ? "Going back to " FieldNow() : !Fleeing ? "Time for " FieldNow() : "Danger coming. Leaving")
                 ReleaseAll()
                 return true
             }
@@ -2618,7 +2624,7 @@ Convert(again := false) {
         if (empty >= 2) {               ; empty, and the prompt is back to normal
             if counts
                 Stat.bags++
-            Log("Converted. Bags: " Stat.bags)
+            Log("Converted. Bags: " Stat.bags), NextTurn()
             return true
         }
         if (p < low)

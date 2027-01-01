@@ -16,13 +16,13 @@ TourStart() {
     TourFresh()
     Tour.list := [], Tour.at := 1, Tour.good := Tour.bad := 0, Tour.t0 := A_TickCount
     want := IniRead(INI, "Test", "tour", ""), bees := Integer(IniRead(INI, "App", "bees", "0") || 0)
-    global SELL_AT := want = "" ? 95 : Number(IniRead(INI, "Test", "sellat", "6"))
+    global SELL_AT := want = "" ? SellAt() : Number(IniRead(INI, "Test", "sellat", "6"))
     if (want = "*") {
         for name, place in PLACES
             (place.bees <= bees) && Tour.list.Push(name)
     } else
         for name in StrSplit(want, ",", " ")
-            (PLACES.Has(name)) && Tour.list.Push(name)
+            (PLACES.Has(name) && CanEnter(name)) && Tour.list.Push(name)
     if (Tour.list.Length && A_Args.Length)
         Tour.at := Max(1, Min(Tour.list.Length, Integer("0" IniRead(INI, "Test", "at", 1))))
     if Tour.list.Length

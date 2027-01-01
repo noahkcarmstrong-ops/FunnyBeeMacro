@@ -102,15 +102,19 @@ DrawChams(spots, tween := false) {
                     corners.Push(ToScreen(left + p[1], Max(back, back0 + p[2])))
             } else
                 corners := [ToScreen(left,front),ToScreen(right,front),ToScreen(right,back),ToScreen(left,back)]
-            ChamField(gfx, corners, Stat.field)
+            if (S["ChamZone"] != "Off")
+                ChamField(gfx, corners, Stat.field)
             for foe in Foes {
+                if (S["ChamMobs"] = "Off")
+                    break
                 if (foe.ghost || !foe.HasProp("bar") || !foe.bar || (!foe.boss && foe.seen < 2))
                     continue
                 b := foe.bar
                 ChamMob(gfx, (b[1]+b[3])/2, b[2], b[3]-b[1], foe.boss ? "BOSS" : "MOB", Sqrt((foe.x-cx)**2 + (foe.y-cy)**2))
             }
         }
-        if layer.tokens.Length {
+        if (S["ChamTokens"] = "Off") {
+        } else if layer.tokens.Length {
             ; Invert ToField(x,y,0.7) so the box stays at token height.
             up := Lens.up - 0.7
             for t in layer.tokens {

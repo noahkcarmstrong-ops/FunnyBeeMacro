@@ -27,6 +27,8 @@ CheckSpeed() {
     if (!SpeedTime && IniRead(INI, "Speed", "game", "") = GameId() && IniRead(INI, "Speed", "was", "") = S["Speed"])
         try if (DateDiff(A_NowUTC, IniRead(INI, "Speed", "at"), "Hours") < 6)
             SpeedTime := A_TickCount
+    if (S["SpeedMode"] != "Auto")
+        return
     DoubtSpeed()
     if (SpeedTime && SpeedDoubt = "" && A_TickCount - SpeedTime < 1800000 || SpeedTries >= 2 && A_TickCount - tried < 300000 || SpeedBoosted())    ; Haste would be in the number too
         return
@@ -253,7 +255,7 @@ SpeedNumber(text) {
 ; If the page can't be read, learn it from how fast the field really goes by.
 LearnSpeed() {
     global SpeedFix
-    if (SpeedTime || FixCount < 8 || Abs(SpeedFix - 1) < 0.04 || SpeedBoosted())
+    if (S["SpeedMode"] != "Auto" || SpeedTime || FixCount < 8 || Abs(SpeedFix - 1) < 0.04 || SpeedBoosted())
         return
     S["Speed"] := Format("{:.1f}", S["Speed"] * (1 + (SpeedFix - 1) / 2)), SpeedFix := 1 + (SpeedFix - 1) / 2
     Log("Learned movespeed: " S["Speed"])

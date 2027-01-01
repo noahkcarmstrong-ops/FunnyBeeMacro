@@ -356,6 +356,8 @@ BestQuestField() {
 ; The most bees we can be sure you have: enough for the field you picked, a field you farmed before, or one a
 ; quest sends you to. Quests that want millions only come to people who are far past the 15 bee gate.
 MaxBees() {
+    if MyBees()                         ; you told it
+        return MyBees()
     most := Max(PLACES[S["Field"]].bees, Integer(IniRead(INI, "App", "bees", 0)), 5)
     for t in Quest.tasks {
         if (t.kind = "pollen" && t.fields.Length = 1 && !t.HasProp("petals"))
@@ -368,6 +370,8 @@ MaxBees() {
 ProvenField(field) {                    ; we really farmed here, so you have the bees for it
     if (PLACES[field].bees > Integer(IniRead(INI, "App", "bees", 0)))
         IniWrite PLACES[field].bees, INI, "App", "bees"
+    if (MyBees() && PLACES[field].bees > MyBees())
+        S["Bees"] := PLACES[field].bees, SetTimer(SaveSettings, -700)
 }
 ; The fields for each color task, best one first, out of the ones you can get into.
 SortFields() {

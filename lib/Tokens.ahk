@@ -610,7 +610,9 @@ BestToken(place) {
         dist := Sqrt((t1.x - PosX) ** 2 + (t1.y - PosY) ** 2), time := dist / speed + 0.1
         if (age < life && age + time > life + 0.5)
             continue
-        gain := WORTH[t1.kind]
+        if !WantsToken(t1.kind, dist)
+            continue
+        gain := TokenWorth(t1.kind)
         if (t1.kind = "Haste" && LastSpeed > S["Speed"] * 1.85)
             gain := 0.8                ; Haste is nearly maxed out already
         for t2 in Tracks

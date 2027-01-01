@@ -54,7 +54,7 @@ ReadNames() {
         if (foe.name != "")
             Log("That's a " foe.name " (" Trim(text) ")")
         for name in DEADLY
-            if (foe.name = name)
+            if (foe.name = name && S["Deadly"] = "Leave")
                 Flee(name, 300000)
         return
     }
@@ -85,6 +85,8 @@ HopTick() {
         HopOff(), near := 0
         return
     }
+    if (S["Mobs"] = "Ignore")
+        return (HopOff(), near := 0)
     close := now - HurtTime < 2500
     for foe in Foes
         if (!foe.ghost && (foe.seen >= 2 || Hopping) && Sqrt((foe.x - PosX) ** 2 + (foe.y - PosY) ** 2) < (Hopping ? 17 : 9))
@@ -179,7 +181,7 @@ LookForMobs(scan0, stride) {
         ; one spike takes 40 of 100 (the wiki), normal mobs here took 7 to 8. Two of those hits and it's over, so don't wait for the second
         if (Health - hp >= 0.28)
             Flee("Something hits really hard", 240000)
-        else if (hp < 0.45 || hp < 0.7 && A_TickCount - GridAt > 3000)      ; sooner when we can't see well
+        else if (hp < S["LeaveAt"] / 100 || hp < 0.7 && A_TickCount - GridAt > 3000)      ; sooner when we can't see well
             Flee("Health is getting low", 120000)
     }
     Health := hp, Foes := seen
@@ -218,6 +220,8 @@ Dodge(place) {
     global DangerShots
     dodged := false
     static shot := 0
+    if (S["Mobs"] = "Ignore")
+        return false
     loop 12 {
         HopTick()
         near := Threats()
