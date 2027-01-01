@@ -408,6 +408,8 @@ WatchSpin(scan0, stride) {
     global Spun, CamTime
     static was := 0, at := 0, cam0 := -1, odd := 0
     now := A_TickCount
+    if FlowersRule()
+        return was := 0
     if (Checking || Hopping || Spun || Cam != RouteCam || was && now - at < 110)
         return                          ; the picture from before stays. We always turn back to where we were ourselves
     if OnMap()                          ; the flowers still fit, so nobody spun it. A mob in front of the camera looks like that too
@@ -475,7 +477,7 @@ WatchView() {
     global OddView, CamTime
     static strange := 0, looked := 0, oddTime := 0, field := "", want := ""
     out := Max(Abs(PosX), Abs(PosY))
-    if (Here.HasProp("blind") || Checking || !CamTime || out > 3 || A_TickCount - looked < 300 || A_TickCount < ViewRest)
+    if (FlowersRule() || Here.HasProp("blind") || Checking || !CamTime || out > 3 || A_TickCount - looked < 300 || A_TickCount < ViewRest)
         return
     looked := A_TickCount
     if (field != Stat.field)
@@ -497,7 +499,7 @@ WatchEdges() {
     global BigOff, CamTime, Quarter
     static swaps := 0, swapTime := 0
     static n := 0, events := [], rest := 0, pause := 12000
-    if (Here.HasProp("blind") || Checking || !CamTime || OnMap() || A_TickCount < rest)
+    if (FlowersRule() || Here.HasProp("blind") || Checking || !CamTime || OnMap() || A_TickCount < rest)
         return n := 0
     ; Both ends in sight, and together they make the width where the length should be (or the other way around): a quarter turn
     ends := LastSee[1].lines >= 6 && LastSee[2].lines >= 6 && Max(LastSee[1].off, LastSee[2].off) <= 0.5 ? LastSee[1].far + LastSee[2].far : 0
@@ -537,6 +539,24 @@ CheckCam(place) {
     if (OnMap() && (Garden().dir || !OddView)) {      ; the flowers fit, so the camera can't be turned
         global Spun := 0, OddView := false
         CamTime := CamChecked := A_TickCount, BigOff := 0, Quarter := false
+        return
+    }
+    if FlowersRule() {
+        global Spun := 0, OddView := false
+        Quarter := false, BigOff := 0
+        if (A_TickCount - CamTime < 2500)
+            return
+        CamTime := CamChecked := A_TickCount
+        if (A_TickCount - Flower.at < 4000 || A_TickCount - GridAt < 400 && GridFit > 45)     ; rows still straight: then it could only be turned by a quarter, and the flowers see that themselves
+            return
+        loop 2 {                        ; really crooked, like when the mouse got dragged? Straighten it, then the flowers say which way it is
+            y2 := ReadYaw()
+            if (y2.sure < 3.4 || Abs(y2.angle) < 4 || A_Index = 2 && Abs(y2.angle - first2) > 3)
+                return
+            first2 := y2.angle, Steer(""), Wait(120)
+        }
+        Log("The camera got turned (" first2 " degrees). Straightening it")
+        AlignCamera(), FlowerFace(), HoldMouse()
         return
     }
     if (Spun && Unspin())

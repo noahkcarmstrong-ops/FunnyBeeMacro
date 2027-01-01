@@ -18,6 +18,14 @@ ForgetGarden() {
     Flower.at := -99999, Flower.miss := 0, Flower.turn := 0
 }
 OnMap() => A_TickCount - Flower.at < 1500       ; the flowers say where we are
+; We know this zone's flowers well enough to tell all four ways apart. Then only they decide which way the camera looks. The older checks
+; go by the look of things, and bamboo popping into view made them turn a camera that was fine.
+FlowersRule() {
+    if !Here
+        return false
+    g := Garden(), all := g.kinds[1] + g.kinds[2] + g.kinds[3]
+    return g.tiles >= 220 && all && Max(g.kinds*) < all * 0.9
+}
 ; The map is complete and we were on it a moment ago. Then we know our spot by our own steps, also when nothing is in sight
 MapSure() {
     if (!Here || A_TickCount - Flower.at > 20000)
