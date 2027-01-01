@@ -39,6 +39,8 @@ HomeWay(field) => UsesBlue(field) ? BLUEWAYS[field] : UsesOld(field) ? OLDHOMES[
 global BLUEWAY := []                    ; only the zones where it's proven in the real game
 global BLUEWAYS := Map(
     "Pine Tree", ["turn -4", "w 10", "wa 7", "w 21", "slide wa 22", "hopto w 4", "blue", "hive 2"],
+    ; off the ledge into Sunflower, through the gap in the fence
+    "Rose", ["turn -2", "w 7.5", "a 27", "w 29", "wa 15", "hive 1"],
     "Cactus", ["turn 0", "d 31", "w 14", "slide wa 24", "hopto w 4", "blue", "hive 2"],
     "Pumpkin", ["turn -4", "d 31", "w 34", "slide wa 24", "hopto w 4", "blue", "hive 2"],
     ; the yellow one: up the ramp, along its left wall into the corner, back along that wall, against the roof with the cannon and up
