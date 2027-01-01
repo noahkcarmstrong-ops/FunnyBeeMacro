@@ -312,12 +312,13 @@ NoteHive(slot := 0) {
     IniWrite id, INI, "Hive", "mine"
     last := id
 }
-; Your hive's number, 1 is next to the ramp, 0 when we don't know. The measured way to the ramp is the best clue.
+; Your hive's number, 1 is next to the ramp, 0 when we don't know. Counted while standing at it is best, the measured way to the ramp
+; comes up short when something bumped us on the way.
 HiveSlot() {
-    if (HiveTiles > 0)
-        return SlotAt(HiveTiles + 4 - HIVE_GAP)
     n := OwnsHive() ? IniRead(INI, "Hive", "slot", 0) : 0
-    return IsInteger(n) && n >= 1 && n <= 6 ? Integer(n) : 0
+    if (IsInteger(n) && n >= 1 && n <= 6)
+        return Integer(n)
+    return HiveTiles > 0 ? SlotAt(HiveTiles + 4 - HIVE_GAP) : 0
 }
 ; Walking left from the ramp, already heading that way: go straight past the hives that aren't yours.
 ; Returns how many tiles that was. It stops a whole hive early, in case the number is one off.

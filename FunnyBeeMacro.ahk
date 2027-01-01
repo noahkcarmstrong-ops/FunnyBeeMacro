@@ -2036,10 +2036,13 @@ FindHive(fromRamp := true, first := "") {            ; fromRamp: the way home en
             for row in ["a", "d", "a"] {
                 if (A_Index > 1)
                     Move("w", 2)
-                loop 8 {
+                loop 14 {                   ; wide enough for the hive before and after it too
                     Steer(""), Wait(280)
-                    if AtHive()
+                    if AtHive() {
+                        if (row = "a" && SlotAt(tiles) != n)
+                            Log("Your hive is number " SlotAt(tiles) ", not " n), NoteHive(SlotAt(tiles))
                         return true
+                    }
                     if (Tour.list.Length && A_Index <= 6)
                         Snapshot("step-hive-" A_Index)
                     Move(row, 1.2), tiles += row = "a" ? 1.2 : -1.2
