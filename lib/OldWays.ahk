@@ -74,7 +74,7 @@ UsesBlue(field) {
 HiveFrom(at) {
     if !UpToWall()
         return false
-    Move("s", 4.2), Steer(""), Wait(200)
+    Move("s", 5), Steer(""), Wait(200)
     if AtHive()
         return true
     ; The flight can land half a hive further left or right. So don't count on the distance: run that way until the button shows, and when it
@@ -86,15 +86,16 @@ HiveFrom(at) {
     skip := known ? Max(0, far - 7) : 0
     if skip
         Move(way, skip)
-    if SeekPad(way, far - skip + 14, 0.5)
+    ; Short steps from here. With Haste and a bear it ran past the button before the game even showed it
+    if SeekPad(way, far - skip + 14, 2)
         return true
     ; Nothing. Maybe it stood behind the sign in front of the hives, or in a gap. So up to the wall again from here, and back over the whole stretch
     if !UpToWall()
         return false
-    Move("s", 4.2), Steer("")
-    if SeekPad(back, known ? 32 : 55, 0.5)
+    Move("s", 5), Steer("")
+    if SeekPad(back, known ? 32 : 55, 2)
         return true
-    Move("w", 2), Steer("")             ; some hives are thicker, so a bit closer to the wall, and slowly
+    Move("w", 1), Steer("")             ; some hives are thicker, so a bit closer to the wall, and slowly
     if SeekPad(way, known ? 34 : 55, 1.5)
         return true
     Log("Landed by the hives, but no button"), Snapshot("no-pad")
@@ -107,7 +108,7 @@ SeekPad(way, far, step) {
         if (step < 1)
             Steer(way), Walk(step)
         else
-            Move(way, step), Steer(""), Wait(230)
+            Move(way, step), Steer(""), Wait(step < 2 ? 260 : 190)
         gone += step
         blue := PromptBlue() >= 20, red := MakingHoney()
         if (!blue && !red)
@@ -116,8 +117,8 @@ SeekPad(way, far, step) {
         if AtHive()
             return true
         if (blue && PromptBlue() < 20) {        ; a button that's gone again: ran a little past it
-            loop 3 {
-                Move(way = "a" ? "d" : "a", 1.2), Steer(""), Wait(220)
+            loop 5 {
+                Move(way = "a" ? "d" : "a", 1.3), Steer(""), Wait(220)
                 if AtHive()
                     return true
             }
