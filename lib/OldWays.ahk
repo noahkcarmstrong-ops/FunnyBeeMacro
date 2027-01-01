@@ -82,12 +82,16 @@ HiveFrom(at) {
     n := HiveSlot(), known := IsInteger(n) && n >= 1 && n <= 6, way := known && n > at ? "a" : "d", far := known ? Abs(n - at) * HIVE_GAP : 20, back := way = "a" ? "d" : "a"
     if (known && n = at)
         far := 4
-    if SeekPad(way, far + 5, 0.5)
+    ; We know which one is yours, so straight past everybody else's without a look, and only search where yours has to be
+    skip := Max(0, far - 7)
+    if skip
+        Move(way, skip)
+    if SeekPad(way, far - skip + 6, 0.5)
         return true
-    if SeekPad(back, far + 12, 1.5)
+    if SeekPad(back, 20, 1.5)
         return true
     Move("w", 2), Steer("")             ; some hives are thicker, so a bit closer to the wall
-    if SeekPad(way, far + 14, 1.5)
+    if SeekPad(way, 26, 1.5)
         return true
     Log("Landed by the hives, but no button"), Snapshot("no-pad")
     return false                        ; no walking around: GoHome knows what to do when it's lost
@@ -101,20 +105,22 @@ SeekPad(way, far, step) {
         else
             Move(way, step), Steer(""), Wait(230)
         gone += step
-        if (PromptBlue() < 20 && !MakingHoney())
+        blue := PromptBlue() >= 20, red := MakingHoney()
+        if (!blue && !red)
             continue
         Steer(""), Wait(250)
         if AtHive()
             return true
-        if (PromptBlue() < 20) {        ; ran a little past it
+        if (blue && PromptBlue() < 20) {        ; a button that's gone again: ran a little past it
             loop 3 {
                 Move(way = "a" ? "d" : "a", 1.2), Steer(""), Wait(220)
                 if AtHive()
                     return true
             }
         }
-        Steer(way), on := 0             ; somebody else's button, like the one to trade: run on until it's gone
-        while (PromptBlue() >= 20 && on < 9)
+        ; Somebody else's: "Send a trade request", or the red "has Disabled Trade Requests". Never step back for that, run on until it's gone
+        Steer(way), on := 0
+        while ((PromptBlue() >= 20 || MakingHoney()) && on < 9)
             Walk(0.5), on += 0.5
         gone += on
     }
