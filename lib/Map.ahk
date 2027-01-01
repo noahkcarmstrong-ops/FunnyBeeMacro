@@ -60,9 +60,9 @@ Join(a, b) {
 ; The same ways home with the Glider. "fly w 4180": jump, open it and hold w for 4.18 s. "steer wd 1640": keep flying, but that way. The next
 ; step on foot closes it.
 global GLIDES := Map(
-    "Blue Flower", ["turn 2", "d 17.2", "wd 19.4", "w 8", "fly w 2065", "wd 5.8", "s 1.5", "d 35", "s 2.7"],
-    "Bamboo", ["turn 2", "d 16.4", "wd 24.4", "fly wd 880", "steer w 496", "wa 3.7", "w 49.1", "wa 3.7", "d 2", "wa 7.9", "s 1.5", "d 35", "s 2.7"],
-    "Mountain Top", ["turn 0", "wa 4.7", "w 18.2", "fly w 4103", "steer wd 1841", "s 1.5", "d 35", "s 2.7"]
+    "Blue Flower", ["turn 2", "d 14.6", "wd 42.2", "fly w 1128", "w 8.7", "s 1.5", "d 35", "s 2.7"],
+    "Bamboo", ["turn 2", "d 15.6", "wd 26", "fly wd 1000", "steer w 300", "wa 6.9", "w 50.2", "d 2.9", "s 1.5", "d 35", "s 2.7"],
+    "Mountain Top", ["turn 0", "wa 6.1", "w 17", "fly w 3850", "steer wd 2630", "s 1.5", "d 35", "s 2.7"]
 )
 ; The ways home were worked out on a full size copy of the island: the shortest way around every wall, picked so that it still gets there
 ; when the walking is a bit off. Falling off an edge doesn't hurt. Every one ends at the wall of hives, where "s 1.5" goes up to it.
@@ -81,7 +81,7 @@ global HOMES := Map(
     "Mushroom", ["turn -4", "w 6.1", "wd 6.5", "s 1.5", "d 35", "s 2.7"],
     "Blue Flower", ["turn 2", "d 17.5", "wd 75.3", "s 1.5", "d 35", "s 2.7"],
     "Clover", ["turn 0", "d 32.2", "w 6.6", "wd 38.1", "wa 6.2", "s 1.5", "d 35", "s 2.7"],
-    "Strawberry", ["turn -2", "wa 10.5", "a 10", "w 33.9", "s 1.5", "d 35", "s 2.7"],
+    "Strawberry", ["turn -2", "wa 9.2", "a 14.9", "w 62.4", "wd 8.6", "s 1.5", "d 35", "s 2.7"],
     "Spider", ["turn -4", "wd 25", "w 26.2", "s 1.5", "d 35", "s 2.7"],
     "Bamboo", ["turn 2", "d 15.5", "wd 26.1", "w 19.9", "wd 46.5", "s 1.5", "d 35", "s 2.7"],
     "Pineapple", ["turn -4", "w 17.3", "wd 63.4", "d 16.3", "wd 20.1", "w 59", "wd 10.8", "wa 9.4", "sa 1.9", "w 7.4", "s 1.5", "d 35", "s 2.7"],
@@ -89,7 +89,7 @@ global HOMES := Map(
     "Cactus", ["turn 0", "d 11.5", "w 57.4", "wa 4.9", "w 41.3", "wa 18.7", "s 1.5", "d 35", "s 2.7"],
     "Pumpkin", ["turn -4", "wd 17.1", "w 69.6", "s 9.4", "wa 7.6", "w 42.9", "d 3.2", "wa 19.2", "s 1.5", "d 35", "s 2.7"],
     "Pine Tree", ["turn -4", "w 5.3", "wa 33", "w 44", "wa 8.6", "w 40.1", "wd 5.3", "wa 19.5", "s 1.5", "d 35", "s 2.7"],
-    "Rose", ["turn -2", "s 58.3", "a 22.8", "w 47.1", "wa 7.9", "w 48.4", "wa 14.8", "s 1.5", "d 35", "s 2.7"],
+    "Rose", ["turn -2", "ramp s 90", "s 11.8", "a 23.9", "w 47.6", "wa 7.1", "w 49.6", "wa 24.4", "s 1.5", "d 35", "s 2.7"],
     "Mountain Top", ["turn 0", "a 2.5", "w 24.8", "wd 29.8", "w 26.8", "wd 48.4", "s 1.5", "d 35", "s 2.7"],
     "Coconut", ["turn 0", "wd 1.6", "s 27.5", "a 11.2", "sa 12.7", "s 1.5", "d 35", "s 2.7"],
     "Pepper", ["turn -2", "d 0.5", "s 15.7", "sa 78.9", "a 29.3", "s 1.5", "d 35", "s 2.7"]

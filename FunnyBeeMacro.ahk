@@ -1554,6 +1554,7 @@ RunSteps(list) {
                     return
                 }
             case "glide": KeyDown("space"), Sleep(1), KeyUp("space"), Sleep(1), KeyDown("space"), Sleep(1), KeyUp("space")
+            case "ramp": UpTheRamp(part[2], Number(part[3]))    ; uphill you walk slower, so not by counting but until the red floor ends
             case "fly": TakeOff(part[2], Integer(part[3]))      ; jump off, open the glider and hold that way, in ms
             case "steer": Airborne(part[2], Integer(part[3]))
             case "drop": KeyDown("space"), Sleep(1), KeyUp("space")
@@ -1574,6 +1575,29 @@ RunSteps(list) {
         if (Tour.list.Length && !FlyDue && Dirs != "")
             Snapshot("step-" StrReplace(Stat.field, " ") "-" Format("{:02}", i) "-" StrReplace(step, " "))
     }
+}
+; Up the red ramp from Rose, with the camera toward the hives. The floor we're walking onto shows right below the bear: red until the top.
+UpTheRamp(keys, most) {
+    seen := 0, gone := 0, none := 0
+    Steer(keys)
+    while (gone < most) {
+        Walk(0.5), gone += 0.5, red := RedAhead()
+        if (red >= 45)
+            seen++, none := 0
+        else if (gone > 30 && seen >= 6 && red < 15 && ++none >= 2)
+            break
+    }
+    Log("The red ramp ended after " Round(gone, 1) " tiles by my count" (gone >= most ? ", but I never saw the end" : ""))
+}
+RedAhead() {
+    UpdateWindow(), w := windowWidth * 12 // 100, h := Max(8, windowHeight * 5 // 100), hits := 0
+    bmp := Grab(windowX + windowWidth * 44 // 100 "|" windowY + windowHeight * 56 // 100 "|" w "|" h)
+    loop 120 {
+        v := Rgb(Gdip_GetPixel(bmp, Mod(A_Index * 37, w), Mod(A_Index * 13, h)) & 0xFFFFFF)
+        hits += v[1] > 35 && v[1] > v[2] * 2.2 && v[1] > v[3] * 2.2
+    }
+    Gdip_DisposeImage(bmp)
+    return Round(hits / 1.2)
 }
 ; Gliding home. The map says where to jump off, which way to fly and for how long, so this runs on the exact clock.
 TakeOff(keys, ms) {
