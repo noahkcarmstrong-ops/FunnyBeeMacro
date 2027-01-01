@@ -38,7 +38,9 @@ HomeWay(field) => UsesBlue(field) ? BLUEWAYS[field] : UsesOld(field) ? OLDHOMES[
 ; takes out every mistake made before), up, and on until the button shows. Then it flies to the hives, and those are 50 tiles wide
 global BLUEWAY := []                    ; only the zones where it's proven in the real game
 global BLUEWAYS := Map(
-    "Pine Tree", ["turn -4", "wa 6.5", "w 32", "slide wa 20", "hopto w 4", "blue", "hive 2"]
+    "Pine Tree", ["turn -4", "w 10", "wa 7", "w 21", "slide wa 22", "hopto w 4", "blue", "hive 2"],
+    "Cactus", ["turn 0", "d 31", "w 14", "slide wa 24", "hopto w 4", "blue", "hive 2"],
+    "Pumpkin", ["turn -4", "d 31", "w 34", "slide wa 24", "hopto w 4", "blue", "hive 2"]
 )
 UsesBlue(field) {
     if (!BLUEWAYS.Has(field) || S["Glider"] != "Glider")
