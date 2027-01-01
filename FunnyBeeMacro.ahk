@@ -2157,7 +2157,7 @@ FindMyself() {
         return false
     HoldMouse()
     ; A route went wrong: then this can be any field, so never assume it's the one we came from. Look at the flowers and the size
-    if RouteMissed {
+    if (RouteMissed || A_TickCount - FarmedAt > 12000) {
         global RouteMissed := false
         loop 3 {
             Wait(700)
