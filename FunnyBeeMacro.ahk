@@ -2039,8 +2039,10 @@ GoHome() {
     global Here := 0
     global RouteMissed := false
     ; The long legs go gliding, that's about twice as fast as running
-    global HopAll := Tour.list.Length && S["Glider"] != "None"
-    try RunSteps(Tour.list.Length && FASTHOMES.Has(field) && Integer("0" IniRead(INI, "App", "bees", "0")) >= 25 ? FASTHOMES[field] : HOMES[field])
+    ; Off until each one has proven itself: [Test] glide=1
+    fast := Tour.list.Length && IniRead(INI, "Test", "glide", "0") = "1" && S["Glider"] != "None"
+    global HopAll := fast
+    try RunSteps(fast && FASTHOMES.Has(field) && Integer("0" IniRead(INI, "App", "bees", "0")) >= 25 ? FASTHOMES[field] : HOMES[field])
     finally HopAll := false
     FinishTurn(), Steer("")
     static again := 0
