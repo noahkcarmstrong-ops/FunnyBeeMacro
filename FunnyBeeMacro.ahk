@@ -1661,10 +1661,29 @@ YellowCannon(quick := false) {
         Log("The button here says: " SubStr(text, 1, 60) " (try " A_Index ")")
         if (text ~= "i)shop|enter|leave|open|hive|honey|talk|claim|donate|collect")
             continue
+        IniWrite Round(WX, 1) "," Round(WZ, 1), INI, "Map", "yellow cannon"
+        Log("Yellow cannon at " Round(WX) ", " Round(WZ) " on the map")
         Tap("e", quick ? 15 : 100)
         if !quick
             Wait(3000)
         return true
+    }
+    ; The map knows where it was last time
+    static tried := 0
+    at := StrSplit(IniRead(INI, "Map", "yellow cannon", ""), ",")
+    if (at.Length = 2 && WorldKnown && A_TickCount - tried > 20000) {
+        tried := A_TickCount, dx := Number(at[1]) - WX, dz := Number(at[2]) - WZ
+        Log("The cannon should be " Round(dx) ", " Round(dz) " from here")
+        if (Abs(dx) + Abs(dz) > 1 && Abs(dx) + Abs(dz) < 30) {
+            LookToward(0), was := RouteCam
+            global RouteCam := 0
+            if (Abs(dx) > 0.5)
+                Move(dx > 0 ? "d" : "a", Abs(dx))
+            if (Abs(dz) > 0.5)
+                Move(dz > 0 ? "w" : "s", Abs(dz))
+            RouteCam := was
+            return YellowCannon(quick)
+        }
     }
     Log("Didn't find the yellow cannon's button"), Snapshot("no-yellow-cannon")
     return false
@@ -2137,6 +2156,28 @@ FindMyself() {
     if !WalkToGrass()
         return false
     HoldMouse()
+    ; A route went wrong: then this can be any field, so never assume it's the one we came from. Look at the flowers and the size
+    if RouteMissed {
+        global RouteMissed := false
+        loop 3 {
+            Wait(700)
+            if ((name := FieldFromMessages()) != "") {
+                Log("The game says this is " name), LookFromAbove(), NowIn(name)
+                return true
+            }
+        }
+        try {
+            name := FindZone(&guessed)
+            far := WORLD.Has(name) && WorldKnown ? Round(Sqrt((WORLD[name][1] - WX) ** 2 + (WORLD[name][2] - WZ) ** 2)) : 0
+            Log("By its looks this is " name ", " far " tiles from where I thought I was")
+            return !NoWayHome
+        } catch StopRun as e {
+            if !Running
+                throw e
+            Log("Can't tell where this is: " e.Message)
+            return false
+        }
+    }
     was := Stat.field, recent := A_TickCount - FarmedAt < 90000 && PLACES.Has(was)
     loop 8 {
         Wait(recent ? 700 : 1200)

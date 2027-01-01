@@ -73,7 +73,8 @@ FindOnMap(g, lab, a, b, range, turn) {
     NumPut("int", -161, t, 12)
     FieldTool(1, g, lab, 0, a, b, range, turn, t, out)
     points := NumGet(out, 0, "int"), next := Max(-500, NumGet(out, 16, "int"))
-    if (points < (turn ? 1600 : 1100) || points - next < (turn ? 1000 : 750))
+    ; in a field that's nearly all white (Pineapple) every flower says less, but many of them together are just as sure
+    if (points < (turn ? 1600 : NumGet(out, 4, "int") >= 150 ? 600 : 1100) || points - next < (turn ? 1000 : 750))
         return 0
     return {points: points, tiles: NumGet(out, 4, "int"), x: NumGet(out, 8, "int"), y: NumGet(out, 12, "int")}
 }
