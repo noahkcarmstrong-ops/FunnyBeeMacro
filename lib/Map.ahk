@@ -60,7 +60,7 @@ Join(a, b) {
 ; Faster ways home. Only used in test runs until they've proven themselves in the real game (WayHome in FunnyBeeMacro.ahk).
 ; (Natro's cannon shortcut from Pine Tree is blocked by a Christmas tree during Beesmas. "cannonfly" is there for when that's gone.)
 global FASTHOMES := Map(
-    "Mountain Top", ["w 15", "down w", "jump 100", "go 1.5", "glide", "down wd", "wait 3600", "down w", "wait 3400", "drop", "up w", "s 1.5", "d 35", "s 2.7"]
+    "Mountain Top", ["w 15", "down w", "jump 100", "go 1.5", "glide", "down wd", "wait 2750", "down w", "wait 3400", "drop", "up w", "via Spider -3 1"]
 )
 ; Ways home, from the middle of each field to the ramp side of the hives. Resetting would be faster,
 ; but it empties your bag, so a bag with pollen always gets walked home. "portal" presses E and waits.

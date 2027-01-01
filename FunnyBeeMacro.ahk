@@ -1548,8 +1548,10 @@ RunSteps(list) {
             default:
                 if (step = "s 2.7" && i = list.Length && AtHive() && OnPad())      ; already standing on our own pad
                     continue
-                if (i = list.Length - 2 && step = "s 1.5")
-                    UpToWall()
+                if (i = list.Length - 2 && step = "s 1.5" && !UpToWall()) {
+                    global RouteMissed := true
+                    return
+                }
                 if (i = list.Length - 1 && step = "d 35" && list[i + 1] = "s 2.7") {
                     if AlongHives(35)
                         return
@@ -1594,6 +1596,19 @@ UpToWall() {
     Steer("")
     if (more > 3)
         Log("The hives were " more - 3 " tiles further")
+    if HivesInSight()
+        return true
+    Log("No hives here, so I'm somewhere else"), Snapshot("no-hives")
+    return false
+}
+; The wall of hives is gold, and close by it fills the picture. Fields stay under 10
+HivesInSight() {
+    loop 3 {
+        if (WallShare() >= 9 || PromptBlue() > 20)
+            return true
+        Wait(200)
+    }
+    return false
 }
 ; To the right along the hives until the ramp stops you. Walking up to the wall can end in the gap between two hives, and then
 ; you run against the side of one. So look every few tiles: nothing moved means step back and go on. Returns true when it already stepped back.
