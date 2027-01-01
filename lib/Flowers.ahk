@@ -213,7 +213,10 @@ FlowerUnturn() {
         way := e.dir, spot := [e.x, e.y]
         if !way {
             Log("The flowers say the camera is turned, but the map says it isn't. Learning the flowers again")
-            ForgetGarden(), EnvForget(), PosX := e.x, PosY := e.y, Tracks := [], Target := 0, Bump := 0, Env.at := CamTime := CamChecked := KnowSpot := A_TickCount
+            ForgetGarden(), EnvForget(), Tracks := [], Target := 0, Bump := 0
+            if (e.spot >= 2.5)
+                PosX := e.x, PosY := e.y, Env.at := A_TickCount
+            CamTime := CamChecked := KnowSpot := A_TickCount
             return
         }
     }

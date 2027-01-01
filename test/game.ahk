@@ -14,7 +14,7 @@ token := Gdip_Startup()
 field := A_Args[1], factor := Number(A_Args[2]), pl := PLACES[field], X := Number(A_Args[3]), Y := Number(A_Args[4])
 L0 := pl.long, W0 := pl.wide, pitch := 23.0, lostT := 0, got := 0, out := 0, worst := 0, W := 1920, H := 1009, F := H * 0.71407
 g := Gui("-Caption -DPIScale", "FakeRoblox"), g.BackColor := "8090A0", g.Show("x0 y0 w" W " h" H)
-hdc := DllCall("GetDC", "ptr", g.Hwnd, "ptr"), mdc := CreateCompatibleDC(hdc), hbm := CreateDIBSection(W, H, hdc), SelectObject(mdc, hbm)
+hdc := DllCall("GetDC", "ptr", g.Hwnd, "ptr"), mdc := CreateCompatibleDC(hdc), hbm := CreateDIBSection(W, H, hdc, 32, &Bits9 := 0), SelectObject(mdc, hbm)
 gfx := Gdip_GraphicsFromHDC(mdc)
 B := Map()
 for n, c in Map("sky", 0xffa0d8f0, "rock", 0xff505058, "grass", 0xff3b9046, "bee", 0xffe8c040, "me", 0xff1030e0, "tok", 0xfff0f0f0, "tabby", 0xffc87818, "blk", 0xff101010, "red", 0xffd01818, "blue", 0xff3050e0, "sel", 0xff2a2a30, "gold", 0xffeebb35, "lime", 0xff20e050, "dkblk", 0xff080808, "fig", 0xff909498, "patch", 0xfff2f4f4, "num", 0xffe06050)
@@ -65,7 +65,7 @@ OnMessage(0x204, (w, l, *) => Drag(l, 0)), OnMessage(0x200, (w, l, *) => (w & 2)
 OnMessage(0x100, (w, l, *) => KeyIn(w, l))
 return
 DrawAround() {
-    static k := Buffer(14 * 8), p := Buffer(8)
+    static k := Buffer(14 * 8), p := Buffer(12)
     a := EnvCam * 0.785398163, th := yaw * 0.0174533, c := Cos(pitch * 0.0174533), s := Sin(pitch * 0.0174533), m := ENV_MID[field]
     R := [-Cos(a), -Sin(a)], A1 := [-Sin(a), Cos(a)]        ; the zone's own right and ahead, in the world
     Rx := R[1] * Cos(th) - A1[1] * Sin(th), Rz := R[2] * Cos(th) - A1[2] * Sin(th), Fx := R[1] * Sin(th) + A1[1] * Cos(th), Fz := R[2] * Sin(th) + A1[2] * Cos(th)
@@ -73,7 +73,8 @@ DrawAround() {
     for i, n in [cx, m[2] + 4.8 + 58.4 * s, cz, c * Fx, -s, c * Fz, u * Rx, 0, u * Rz, v * s * Fx, v * c, v * s * Fz, m[1], m[3]]
         NumPut("double", n, k, (i - 1) * 8)
     NumPut("int", EW, "int", EH, p), DllCall(EnvCode, "int", 4, "ptr", EnvParts, "int", Things.n, "ptr", EnvPx, "ptr", 0, "ptr", p, "ptr", k, "ptr", 0, "ptr", 0)
-    Gdip_SetInterpolationMode(gfx, 5), DllCall("gdiplus\GdipSetPixelOffsetMode", "ptr", gfx, "int", 4), Gdip_DrawImage(gfx, EnvBmp, 0, 0, W, H, 0, 0, EW, EH), DllCall("gdiplus\GdipSetPixelOffsetMode", "ptr", gfx, "int", 0)
+    NumPut("int", W, "int", H, "int", EH, p)
+    DllCall("gdiplus\GdipFlush", "ptr", gfx, "int", 1), DllCall(EnvCode, "int", 5, "ptr", EnvPx, "int", EW, "ptr", Bits9, "ptr", 0, "ptr", p, "ptr", 0, "ptr", 0, "ptr", 0)
 }
 Drag(l, turn) {
     global yaw, mouseX

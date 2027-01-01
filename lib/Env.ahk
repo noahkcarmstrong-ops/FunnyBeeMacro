@@ -33,7 +33,7 @@ EnvLook(scan0, stride, x, y) {
     NumPut("int", stride // 4, "int", windowWidth, "int", windowHeight, p)
     DllCall(Env.code, "int", 1, "ptr", scan0, "int", Env.count, "ptr", ob, "ptr", Env.spots, "ptr", p, "ptr", 0, "ptr", 0, "ptr", 0)
     flat := DllCall(Env.code, "int", 3, "ptr", 0, "int", Env.count, "ptr", ob, "ptr", 0, "ptr", 0, "ptr", 0, "ptr", 0, "ptr", 0, "int")
-    return {ob: ob, differ: flat, x: x, y: y, c: Lens.c, s: Lens.s, f: Lens.f, up: GridUp, back: GridBack, moved: [Env.moved[1], Env.moved[2]], dir: 0, row: 0, best: [0, 0, 0, 0]}
+    return {ob: ob, differ: flat, x: x, y: y, c: Lens.c, s: Lens.s, f: Lens.f, up: GridUp, back: GridBack, moved: [Env.moved[1], Env.moved[2]], dir: 0, row: 0, best: [0, 0, 0, 0], rows: []}
 }
 ; How well the map fits at nx x ny spots, in one of the four directions. Lower is better
 EnvFit(job, dir, x0, y0, step, nx, ny) {
@@ -47,6 +47,10 @@ EnvFit(job, dir, x0, y0, step, nx, ny) {
     loop nx * ny
         if (!best || NumGet(out, (A_Index - 1) * 4, "float") < best.cost)
             best := {cost: NumGet(out, (A_Index - 1) * 4, "float"), x: x0 + Mod(A_Index - 1, nx) * step, y: y0 + (A_Index - 1) // nx * step, dir: dir, walls: NumGet(out, (nx * ny + A_Index - 1) * 4, "float")}
+    best.side := 999                    ; the best one somewhere else in this row
+    loop nx * ny
+        if (Abs(x0 + Mod(A_Index - 1, nx) * step - best.x) > 2.5)
+            best.side := Min(best.side, NumGet(out, (A_Index - 1) * 4, "float"))
     return best
 }
 ; Works on it for so many milliseconds. True when it's done
@@ -57,6 +61,7 @@ EnvWork(job, ms := 99999) {
         b := EnvFit(job, job.dir, 0.5 - wide, 0.5 - long + 2 * job.row, 2, Floor(wide - 0.5) + 1, 1), old := job.best[job.dir + 1]
         if (!old || b.cost < old.cost)
             job.best[job.dir + 1] := b
+        job.rows.Push(b)
         if (0.5 - long + 2 * ++job.row > long)
             job.dir++, job.row := 0
         if (job.dir < 4 && NowMs() - t0 > ms)
@@ -67,7 +72,11 @@ EnvWork(job, ms := 99999) {
         (b.cost < win.cost) && win := b
     for b in job.best
         (b.dir != win.dir) && next := Min(next, b.cost)
-    job.lead := next - win.cost, job.win := EnvFit(job, win.dir, win.x - 1.5, win.y - 1.5, 0.5, 7, 7)
+    far := win.side                     ; lead: how sure it is of the direction. spot: how sure of the place in the zone
+    for b in job.rows
+        if (b.dir = win.dir && Abs(b.y - win.y) > 2.5)
+            far := Min(far, b.cost)
+    job.spot := far - win.cost, job.lead := next - win.cost, job.win := EnvFit(job, win.dir, win.x - 1.5, win.y - 1.5, 0.5, 7, 7)
     return true
 }
 ; From the camera's own left, right and ahead to the zone's
@@ -84,7 +93,7 @@ EnvWatch(scan0, stride, &x, &y) {
     if !EnvWork(Env.job, EnvSure() ? 2 : 6)
         return
     job := Env.job, Env.job := 0, w := job.win, Env.next := A_TickCount + (A_TickCount - Env.at < 20000 ? 1200 : 0)
-    if (job.lead < 1.5 || w.cost > 56 || job.differ < 50)
+    if (job.lead < (w.dir ? 3 : 1.5) || w.cost > 56 || job.differ < 50 || job.spot < 2.5)
         return
     Env.votes.Push({dir: w.dir, x: w.x - job.x + job.moved[1], y: w.y - job.y + job.moved[2], at: A_TickCount})
     while (Env.votes.Length > 12 || A_TickCount - Env.votes[1].at > 30000)
@@ -129,12 +138,12 @@ EnvNow() {
         UpdateWindow(), bmp := Grab(windowX "|" windowY "|" windowWidth "|" windowHeight)
         Gdip_LockBits(bmp, 0, 0, windowWidth, windowHeight, &stride, &scan0, &data), job := EnvLook(scan0, stride, PosX, PosY)
         Gdip_UnlockBits(bmp, &data), Gdip_DisposeImage(bmp), EnvWork(job), w := job.win
-        if (w.cost > 56 || job.lead < 1.5 || job.differ < 50)       ; fog, or nothing around that says anything
+        if (w.cost > 56 || job.lead < (w.dir ? 3 : 1.5) || job.differ < 50)       ; fog, or nothing around that says anything
             continue
         ; turning the camera for nothing is the worst mistake, so for that it always has to see it twice
         if (!w.dir && job.lead >= 5 || last && last.dir = w.dir && Abs(last.x - w.x) < 1.6 && Abs(last.y - w.y) < 1.6) {
             at := EnvTurned(w.dir, w.x, w.y)
-            return {dir: w.dir, x: at[1], y: at[2], lead: job.lead, cost: w.cost}
+            return {dir: w.dir, x: at[1], y: at[2], lead: job.lead, spot: job.spot, cost: w.cost}
         }
         last := w
     }
@@ -154,16 +163,19 @@ EnvPlace(why) {
         }
     if !e
         return (Log(why ": the map can't tell where this is"), false)
-    Log(Format("{}: the map says {:.1f}, {:.1f} in {}{} (sure by {:.1f})", why, e.x, e.y, Stat.field, e.dir ? ", camera turned " e.dir * 90 " degrees" : "", e.lead))
+    Log(Format("{}: the map says {:.1f}, {:.1f} in {}{} (direction sure by {:.1f}, spot by {:.1f})", why, e.x, e.y, Stat.field, e.dir ? ", camera turned " e.dir * 90 " degrees" : "", e.lead, e.spot))
+    known := e.spot >= 2.5
     if e.dir {
         was := Cam, Turn(e.dir = 1 ? -2 : e.dir = 2 ? 4 : 2), Wait(150)
         global Cam := was
     }
-    if (e.dir || Abs(e.x - PosX) > 1.2 || Abs(e.y - PosY) > 1.2) {
+    if (e.dir || known && (Abs(e.x - PosX) > 1.2 || Abs(e.y - PosY) > 1.2)) {
         ForgetGarden()                  ; what it learned with the wrong spot in mind is no good
         PosX := e.x, PosY := e.y, Tracks := [], Target := 0, Bump := 0
     }
-    EnvForget(), Env.at := CamTime := CamChecked := A_TickCount
+    EnvForget(), CamTime := CamChecked := A_TickCount
+    if known
+        Env.at := A_TickCount
     global DirAt := A_TickCount, KnowSpot := A_TickCount
     return true
 }
