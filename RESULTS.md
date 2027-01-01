@@ -16,7 +16,12 @@ Only trips in the real game. A new way starts again at 0. "Lost" counts every ti
 
 - 15:44:44 v0.47.102.1 BAD outbound, stopped in ticket shop before the earlier diagonal could be tested. No return attempted.
 
+- 15:48:12 v0.47.104.1 BAD F2, Pepper flowers visible around a Red Clay Planter and Bloom. Grass 0.03. No departure.
+
+- 15:48:48 v0.47.104.1 BAD F2 again after zooming out, grass 0.00. No departure.
+
 ## Bugs (not about one zone)
+- Codex: F2 missed a visible Pepper field twice at night with a Red Clay Planter, Bloom and bees in the middle. f2-look-2 and 4 show flowers, 1 and 3 show sky. Investigating positioning only.
 - Codex 15:44 Pepper departure: two missing hive prompts, then Hive wall by direction chose 3. facing-fields.jpg shows an angled view, ramp.jpg still at the hive, step 07 in the ticket shop. No purchase. Needs a ramp check before leaving.
 - Movespeed: the game's page keeps the Haste number for a while after Haste is gone, so the base speed was read 30% too high. Fixed in lib/Speed.ahk.
 - After a miss the macro kept the zone it guessed as the zone to farm. Fixed (FindZone, lib/Zone.ahk).
