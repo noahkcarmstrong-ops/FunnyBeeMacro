@@ -434,8 +434,6 @@ ConfirmDone() {
     }
     Snapshot("quest-done")
     Quest.done := true, Quest.line := "Quest done!"
-    if !Quest.all
-        CountQuest(Quest.title, 1)
     return true
 }
 ; Looks at the quest list now and then while farming. Returns true when it's time to leave the field.

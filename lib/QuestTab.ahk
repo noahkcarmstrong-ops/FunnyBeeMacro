@@ -219,20 +219,6 @@ LoadSaved() {
     KeepQuests(list, false)
 }
 TimeLeft(m) => m < 0 ? "" : m < 1 ? "under 1 min" : m < 60 ? "about " Round(m) " min" : m < 1440 ? "about " Round(m / 60, m < 600 ? 1 : 0) " h" : "about " Round(m / 1440, 1) " days"
-; How often it really finished a quest from this one. Counted from real runs only, never guessed. Pressing Stop yourself doesn't count
-global QTry := ""
-CountQuest(title, good) {
-    who := BEARS[BearOf(title)].name, p1 := StrSplit(IniRead(INI, "QuestRate", who, "0,0"), ",")
-    IniWrite Integer(p1[1]) + good "," Integer(p1[2]) + 1, INI, "QuestRate", who
-    Log("Quest " title ": " (good ? "finished" : "not finished") ". " who " " Integer(p1[1]) + good " of " Integer(p1[2]) + 1)
-}
-QuestRate(who) {
-    static cache := Map(), at := Map()
-    if (!at.Has(who) || A_TickCount - at[who] > 3000)
-        at[who] := A_TickCount, cache[who] := IniRead(INI, "QuestRate", who, "0,0")
-    p1 := StrSplit(cache[who], ",")
-    return Integer(p1[2]) ? Round(100 * p1[1] / p1[2]) "% finished (" p1[1] " of " p1[2] ")" : "not tried yet"
-}
 Ago(at) => at = "" ? "" : (m := DateDiff(A_Now, at, "Minutes")) < 1 ? "just now" : m < 60 ? m " min ago" : Round(m / 60) " h ago"
 ; ---------------------------------------------------------------- drawing
 QuestSig() {

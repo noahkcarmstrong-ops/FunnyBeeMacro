@@ -1922,7 +1922,7 @@ StartRun(here1) {
         try {
             first := here1, here1 := false
             done := GoOn ? GoOnHere() : first ? HereTrip() : FarmTrip()
-            TourNext(done, "didn't get there or back"), CountTrip(Stat.field, done)
+            TourNext(done, "didn't get there or back")
             if done
                 fails := 0
             else if (++fails >= 4)
@@ -1940,7 +1940,7 @@ StartRun(here1) {
             ReleaseAll(), NoteDeath(e.Message), TourNext(false, "died"), TourFresh(), fails := 0
             Status("Died. Going again")
         } catch StopRun as e {
-            (Running && e.Message != "stopped") && (TourNext(false, e.Message), e.Message ~= "i)^Lost|hive|failed trips" && CountTrip(Stat.field, false))
+            (Running && e.Message != "stopped") && TourNext(false, e.Message)
             if Rescue(e.Message) {
                 fails := 0, TourFresh()
                 continue
@@ -1960,8 +1960,6 @@ StartRun(here1) {
             break
         }
     }
-    if (why != "" && Running && Quest.on && !Quest.done && !Quest.all && !(why ~= "i)time limit|^Goal done"))
-        CountQuest(Quest.title, 0)      ; it ended by itself and the quest isn't finished
     if (why != "")
         StopMacro(why)
     ReleaseAll()

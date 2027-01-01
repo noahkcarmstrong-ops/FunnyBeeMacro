@@ -1,4 +1,4 @@
-; The zone pop-out: all zones as cards with a little picture. Click one and that's it. The pictures are drawn here, and a file in the pictures
+﻿; The zone pop-out: all zones as cards with a little picture. Click one and that's it. The pictures are drawn here, and a file in the pictures
 ; folder with the zone's name takes their place.
 global ZTAB_H := 424
 global Pick := {key: "Field", from: "Farm", cards: [], none: 0, back: 0}
@@ -17,24 +17,10 @@ PickZone(name) {
         return Tell(name " needs " PLACES[name].bees " bees. You said you have " MyBees() ".")
     SlideTo(Pick.key, name), OpenTab(Pick.from)
 }
-; Trips there and back that worked, counted from real runs. Never guessed
-CountTrip(field, good) {
-    if (Fleeing || !PLACES.Has(field))
-        return
-    p1 := StrSplit(IniRead(INI, "TripRate", field, "0,0"), ",")
-    IniWrite Integer(p1[1]) + (good ? 1 : 0) "," Integer(p1[2]) + 1, INI, "TripRate", field
-}
-TripRate(field) {
-    static cache := Map(), at := Map()
-    if (!at.Has(field) || A_TickCount - at[field] > 4000)
-        at[field] := A_TickCount, cache[field] := IniRead(INI, "TripRate", field, "0,0")
-    p1 := StrSplit(cache[field], ",")
-    return Integer(p1[2]) ? p1[1] "/" p1[2] " trips" : ""
-}
 ZoneSig() {
     s1 := Pick.key S[Pick.key] MyBees() " " Looks(Pick.back) Looks(Pick.none)
     for b in Pick.cards
-        s1 .= Looks(b) TripRate(b.zone)
+        s1 .= Looks(b)
     return s1
 }
 PaintZones(gfx, y, open) {
@@ -60,9 +46,8 @@ PaintZones(gfx, y, open) {
             Write_(gfx, p1[1], x + 43, yy + 4 - lift, 66, 14, 12, 0x1F2A30, aa, 0), Write_(gfx, p1[2], x + 43, yy + 17 - lift, 66, 14, 12, 0x1F2A30, aa, 0)
         } else
             Write_(gfx, b.zone, x + 43, yy + 9 - lift, 66, 16, size, 0x1F2A30, aa, 0)
-        need := PLACES[b.zone].bees, rate := TripRate(b.zone)
+        need := PLACES[b.zone].bees, rate :=
         Write_(gfx, need ? need " bees" : "open", x + 43, yy + 31 - lift, 66, 12, 10, can ? 0x7A6B12 : 0xC0392B, can ? aa : a, 0)
-        Write_(gfx, rate, x + 43, yy + 42 - lift, 66, 12, 9, 0x4E8A14, aa, 0)
     }
     Write_(gfx, MyBees() ? MyBees() " bees" : "Tell me your bees in the You tab", 244, y + 35 + 5 * 64 + 16, 104, 14, MyBees() ? 11 : 9, 0x7A6B12, a)
 }
