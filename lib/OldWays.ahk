@@ -41,6 +41,7 @@ global BLUEWAYS := Map(
     "Pine Tree", ["turn -4", "w 10", "wa 7", "w 21", "slide wa 22", "hopto w 4", "blue", "hive 2"],
     ; Cactus and Pumpkin: through the gate, off the top of the ramp with the glider, past the fence
     ; off the ledge into Sunflower, through the gap in the fence
+    "Sunflower", ["turn -2", "d 2", "w 26", "wa 15", "hive 1"],
     "Rose", ["turn -2", "w 7.5", "a 27", "w 29", "wa 15", "hive 1"],
     "Cactus", ["turn 0", "d 11.5", "w 12", "fly w 2600", "steer wa 300", "w 36", "wa 13", "hive 1"],
     "Pumpkin", ["turn -4", "wd 17", "w 20", "fly w 2600", "steer wa 300", "w 36", "wa 13", "hive 1"],
@@ -92,14 +93,20 @@ SeekPad(way, far, step) {
         gone += step
         if (PromptBlue() < 20 && !MakingHoney())
             continue
-        Steer("")
-        loop 5 {                        ; maybe ran a little past it
-            Wait(220)
-            if AtHive()
-                return true
-            Move(way = "a" ? "d" : "a", 1.2), Steer("")
+        Steer(""), Wait(250)
+        if AtHive()
+            return true
+        if (PromptBlue() < 20) {        ; ran a little past it
+            loop 3 {
+                Move(way = "a" ? "d" : "a", 1.2), Steer(""), Wait(220)
+                if AtHive()
+                    return true
+            }
         }
-        Move(way, 6), gone += 1         ; another button, so past that one
+        Steer(way), on := 0             ; somebody else's button, like the one to trade: run on until it's gone
+        while (PromptBlue() >= 20 && on < 9)
+            Walk(0.5), on += 0.5
+        gone += on
     }
     Steer("")
     return false

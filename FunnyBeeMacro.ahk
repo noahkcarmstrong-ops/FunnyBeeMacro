@@ -61,7 +61,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\OldWays.ahk
 #Include lib\Scene.ahk
 
-global VERSION := "0.47.110"
+global VERSION := "0.47.111"
 global NEWS := "New menu with tabs: click your zone, see all your quests with progress bars, and settings for your account. Quests: it works on one at a time, pins only that one, and the box on the side says what it does now, what's next and which mob it waits for."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Most optimal", "Figure 8", "Sweep", "Snake", "X snake", "Corner snake", "Squares", "Diamonds", "Lines"]
@@ -377,10 +377,11 @@ Wait(ms) {
 }
 KeyDown(k) {
     Guard()
-    Send "{" KEYMAP[k] " down}"
+    NoteKey(k " down"), Send("{" KEYMAP[k] " down}")
     Held[k] := true
 }
 KeyUp(k) {
+    NoteKey(k " up")
     Send "{" KEYMAP[k] " up}"
     if Held.Has(k)
         Held.Delete(k)
@@ -394,7 +395,7 @@ ReleaseAll() {
     Track(0)
     global Dirs := ""
     for k in Held.Clone()
-        Send "{" KEYMAP[k] " up}"
+        NoteKey(k " let go"), Send("{" KEYMAP[k] " up}")
     Held.Clear()
     LetGo()
 }
@@ -1711,6 +1712,9 @@ UpToWall() {
     Log("On the map: " Round(WX) ", " Round(WZ) ". The hives are at " HIVE_Z)
     if HivesInSight()
         return true
+    Move("s", 5), Steer(""), Wait(300)  ; tight against the wall the camera gets pushed in and sees nothing at all
+    if HivesInSight()
+        return (Move("w", 5), Steer(""), true)
     Log("No hives here, so I'm somewhere else"), Snapshot("no-hives")
     return false
 }
@@ -2358,7 +2362,7 @@ WatchMenu(now := false) {
     if !(y := MenuOpen())
         return
     global MenuHits += 1
-    Mistake("the Roblox menu was open"), Log("The Roblox menu was open, closing it. " (A_TickCount - EscAt < 5000 ? "Someone pressed Esc " (A_TickCount - EscAt) " ms ago" : "Nobody pressed Esc") ", last key " A_PriorKey), Snapshot("menu-open")
+    Mistake("the Roblox menu was open"), Log("The Roblox menu was open, closing it. " (A_TickCount - EscAt < 5000 ? "Someone pressed Esc " (A_TickCount - EscAt) " ms ago" : "Nobody pressed Esc") ". Sent: " SentKeys()), Snapshot("menu-open")
     global PausedMs, TrackTime, Dirs, StatusTime
     going := Dirs, keys := Held.Clone(), hold := WantHold, t0 := A_TickCount
     ReleaseAll()

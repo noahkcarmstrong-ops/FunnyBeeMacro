@@ -1,8 +1,21 @@
-; Sharing the mouse. You can use your second monitor while it farms: the macro holds the mouse button only
+﻿; Sharing the mouse. You can use your second monitor while it farms: the macro holds the mouse button only
 ; while the pointer is over Roblox. Move it away and it's yours, the macro keeps walking with the keyboard.
 ; Leave it alone for 20 seconds and it gets fetched back to collect again.
 global WantHold := false, Holding := false, MouseSpot := 0, MouseMoved := 0
 
+; The last keys and clicks the macro sent and where the mouse was, to find out what opens the Roblox menu
+global Sent := []
+NoteKey(what) {
+    Sent.Push([A_TickCount, what, CursorSpot()])
+    if (Sent.Length > 30)
+        Sent.RemoveAt(1)
+}
+SentKeys() {
+    text := ""
+    for v in Sent
+        text .= ", " v[2] (InStr(v[2], "mouse") ? " at " (v[3] << 32 >> 32) "x" (v[3] >> 32) : "") " " (A_TickCount - v[1])
+    return SubStr(text, 3) " ms ago, mouse at " (CursorSpot() << 32 >> 32) "x" (CursorSpot() >> 32)
+}
 CursorSpot() {
     DllCall("GetCursorPos", "int64*", &spot := 0)
     return spot
@@ -18,7 +31,7 @@ HoldMouse() {
 LetGo() {
     global WantHold := false, Holding
     if Holding
-        Click("Up"), Holding := false
+        NoteKey("mouse up"), Click("Up"), Holding := false
 }
 MouseTick(now := false) {
     global Holding, MouseSpot, MouseMoved
@@ -32,9 +45,9 @@ MouseTick(now := false) {
         return
     if Holding {
         if !OverGame()                  ; you took the mouse
-            Click("Up"), Holding := false
+            NoteKey("mouse up"), Click("Up"), Holding := false
         else if !GetKeyState("LButton")
-            Click "Down"
+            NoteKey("mouse down again"), Click("Down")
         return
     }
     if GetKeyState("LButton") || GetKeyState("RButton")
@@ -51,7 +64,7 @@ MouseTick(now := false) {
     MouseGetPos &mx, &my                ; on the game's own buttons? Holding there would open and close its menus
     if (mx < 340 * UiSize && my < (offsetY + 780) * UiSize || my < (offsetY + 60) * UiSize)
         PointAt(350, offsetY + 100), Sleep(20), MouseSpot := CursorSpot()
-    Click "Down"
+    NoteKey("mouse down"), Click("Down")
     Holding := true
 }
 ; On the way somewhere it's quicker, because there's nothing to steer by until it arrives.
