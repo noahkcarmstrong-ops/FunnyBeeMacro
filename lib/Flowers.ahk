@@ -233,34 +233,36 @@ LoadFlowerCode() {
     FlowerCode := LoadCode(text)
     text := ""
     text .= "8w8e+kFXSI2Cd2IAAEmJ00yNuhM7AABBVkFVQVRMjaLETgAAVVdWU0iD7GhMiYwkyAAAAESLjCTQAAAATImEJMAAAABEi7Qk8AAAAEiJRCQgTIusJPgA"
-    text .= "AABHjVQJAUiLvCQAAQAAhckPhKECAACD+QEPhAQFAACD+QIPhF8EAACD+QMPhIgHAABBi0UIQTtFDMdEJDT/////iUQkQA+PNgIAAEyJZCQoRYt9BE2J"
+    text .= "AABHjVQJAUiLvCQAAQAAhckPhKECAACD+QEPhOwGAACD+QIPhK0FAACD+QMPhFYEAABBi0UIQTtFDMdEJDT/////iUQkQA+PNgIAAEyJZCQoRYt9BE2J"
     text .= "7kiJvCQAAQAARYseRTn7D4/7AQAAi2wkQGvFR4lEJDxmkEWLVhxEidP320E52g+MJgIAAESJ0LqrqqqqielFiwZBD6/CRCnRiVwkGEWNSgFEa+FHRIlc"
-    text .= "JBBFKdCJ34lsJDhFMe1DjTQ6RIn9SA+vwkUB3EjB6CGDwAGJRCQwDx9AAItEJBCLVCQYRCnQDx9EAABBOcAPj5cAAAA5xg+MjwAAAEWLXghFKdNBOcsP"
-    text .= "j38AAABFi14MRQHTQTnLfHOD+UZ3boP4RndpTIt8JCBCjRwiQbs3AAAASGPbRYs8n0WF/3QjTItcJChFD74cG4ucJNgAAABEKftBAdu7ZAAAAEE520QP"
+    text .= "JBBFKdCJ34lsJDhFMe1DjTQ6RIn9SA+vwkUB3EjB6CGDwAGJRCQwDx9AAItEJBCLVCQYRCnQDx9EAABEOcAPjJcAAAA58A+PjwAAAEWLXghFKdNBOcsP"
+    text .= "j38AAABFi14MRQHTQTnLfHOD+EZ3boP5RndpTIt8JCBCjRwiQbs3AAAASGPbRYs8n0WF/3QjTItcJChFD74cG4ucJNgAAABEKftBAdu7ZAAAAEE520QP"
     text .= "T9tBideJ+0QPr/oPr99EAftHjTwbRIl8JAhEi3wkMEQ5+0QPTlwkCEUB3WaQg8IBg8ABRDnKD4VR////g8cBg8EBQYPERznXD4Uv////QYnvQ41MrQBE"
     text .= "i1wkEItsJDgByUGLRhBFi0YURInaQYnBRSnZKcKJ6EEPSNFFicFBKelEKcBBD0jBOcIPjrMAAABBicBBwegfRAHA0fgB0GvAZJlB934YRI1AD4nImUH3"
     text .= "+EiDvCTIAAAAAHQmi3wkPEGNFDtIi7wkyAAAAEhj0oA8FwB0DYXAjVADD0nQidDB+AKLfCQ0Ofh+FkiLvCQAAQAAiUQkNESJH4lvBEWLfgRBg8MBRTnf"
     text .= "D40S/v//g0QkQAGLRCRAQTlGDA+N5v3//0iLvCQAAQAAi0QkNIlHCItEJDRIg8RoW15fXUFcQV1BXkFfw0GJ0EHB6B9EAcLR+gHQ6Uj///8xyekF////"
-    text .= "RInK99pBOdEPjFECAABEi4Qk4AAAAEyJfCQYRYnORTHti4Qk4AAAAIucJNgAAADHRCQ0AAAAAEUpyEQrtCTYAAAAQWvQR0GNRAEBRCnLiUQkCIuEJNgA"
+    text .= "RInK99pBOdEPjAMDAABEi4Qk4AAAAEyJfCQYRYnORTHti4Qk4AAAAIucJNgAAADHRCQ0AAAAAEUpyEQrtCTYAAAAQWvQR0GNRAEBRCnLiUQkCIuEJNgA"
     text .= "AACNDBpBjXQBAUGD+EaJTCQoicqJ2ESJRCQ4SIuMJMAAAABBD5fHRIlUJDBMi4QkyAAAAOtZQw++PAhBifmF/3Q/SItsJCBMY9JKjWyVAE0B4oN9AAB0"
     text .= "HEUPvgpCjTxPTGPPwf8fTWnJVlVVVUnB6SBBKfmLvCToAAAARYgKiX0Ag8ABg8IBOcYPhKsAAACD+EZ37UWE/3XoRY0MBk1jyUIPviwJhe10jY08UkyJ"
     text .= "TCQQg+0BRTHSSGP/TAHfRg+2DBdEOdUPhJcAAABFhMl+CEGD6QFGiAwXSYPCAUmD+gN120QPthdEOFcBQQ+fwg+2bwJMi0wkEA+fRCQQRQ+20kIPtjwX"
     text .= "QboCAAAAQDj9fwhED7ZUJBCJ/UGDwgFAhO1Ii2wkGEhj+kUPTtWDRCQ0AUSIVD0A6fz+//9Ei1QkMItMJChEi0QkOIPBR0UB1kGDwAFEOUQkCA+Frf7/"
-    text .= "/+kY/v//QYD5HQ+PbP///0GDwQFGiAwX6V/////HBwAAAABIjZdEAgAASI1HBMcAAAAAAEiDwAjHQPwAAAAASDnCdepMjZccAQAATYnZSI23OAIAADHb"
-    text .= "RI0EWzHSkEEPvoQREzsAAIXAdCONiI4AAABEAcBIY8lImINEj/wBQYB8A/8CfgiDBJcBQYMCAUiDwgFBg8ADSIP6R3XCSYPCBIPDR0mDwUdMOdZ1q8dE"
-    text .= "JDQAAAAA6WX9//+LtCToAAAARInIRIuEJOgAAADHRCRQAgAAAMdEJEDBvfD/99hJY9GLnCToAAAAg8YBx0QkIAAAAABIA5QkwAAAAEH32Il0JDxEic5I"
-    text .= "Y8j31sdEJDAAAAAAx0QkNAAAAADHRCRYwb3w/4l0JBhMiawk+AAAAEiJvCQAAQAAiUQkRESJwEiJVCRISWPSOcMPjMABAABED7ZEJFCLvCTgAAAAicVB"
-    text .= "icNBg+ABKd9EiEQkV4u0JNgAAABEiVwkXEWJ2ImcJOgAAABIiVQkCCneSIlMJBAPHwA5bCQgQQ+Uw0Q5RCQwD5TAQYTDdAuAfCRXAA+F6wAAAItEJERB"
-    text .= "OcEPjN4AAACJbCQoTItcJEhEictFMe1EiUQkOEUx5A8fQACJ3UiLRCQQ993rYA8fRAAA99mJ2kGD/gJ0DkGD/gOJwonZD0XVD0XIAfEB+oP5Rncxg/pG"
-    text .= "dyxr0kcBykhj0kEPvhQXhdJ0G0iLjCT4AAAAQYPFAUE50g+EfAAAAItRDEEB1EiDwAFBOcF8HU0PvhQDTYnQRYXSdOqJwUGD/gF1kInCien32uugSItE"
-    text .= "JAiD6wFJAcM5XCQYD4Vj////i2wkKESLRCQ4QYP9J34Xg3wkUAJ0L4tEJEBEOeBED03gRIlkJEBBjUABg8YBOUQkPHQ7QYnA6eD+//9Ci1SB/Ol9////"
-    text .= "i0QkWEE5xH7YiWwkIEGNQAGDxgFEiUQkMESJbCQ0RIlkJFg5RCQ8dcVEi1wkXEiLVCQIjUUBg8cBi5wk6AAAAEiLTCQQRDnFdAeJxelg/v//RInYg3wk"
-    text .= "UAF0DcdEJFABAAAA6ST+//9Ii7wkAAEAAItEJFiJB4tEJDSJRwSLRCQwiUcIi0QkIIlHDItEJECJRxDpz/r//4uEJOAAAABBuEYAAADHRCQYAAAAAEG+"
-    text .= "RgAAAESJRCQQTItsJCCFwIu0JNgAAACLrCTgAAAAD5/Ca4wk4AAAALlEK4Qk4AAAACuMJNgAAACIVCQoiUwkNESJRCQ4i3wkEItEJDgp+IlEJCBEifAp"
-    text .= "+IB8JCgAD0XHi3wkNDHbiUQkCItEJBgB+IlEJDAPH0AAhe0PjrgAAACF9g+OGAEAAEWJ8ItUJAhBKdiJ0GvSR0SJwUUx0inoKfFEa8hHic9EAcJBAckJ"
-    text .= "xw+JogAAAEhj0jHASI0MUkwB2UWF0g+FrgAAAMYEAQBIg8ABSIP4A3XySY0MF0mNBBRFhdJ0S01jyUcPtgQPRIgBQw+2DAyICEeLVI0Ag8MBRYlUlQCD"
-    text .= "+0cPhWv///+DbCQQAYtEJBCDRCQYR4P4/w+FIf///+kd/P//Dx+AAAAAAMYBAMYAAOvEhfYPj0j///+LRCQYidkp8Y0UGItEJDBEjQwYi0QkIIP5Rg+e"
-    text .= "wUUx0oP4RkEPnsJBIcrpRv///2YPH4QAAAAAAEONPElEjQQHTWPARw+2BANEiAQBSIPAAUiD+AN15uk9////Dx9EAACLVCQQQYnY6eb+//8="
+    text .= "/+kY/v//QYD5HQ+PbP///0GDwQFGiAwX6V////+LhCTgAAAAQbhGAAAAx0QkGAAAAABBvkYAAABEiUQkEEyLbCQghcCLtCTYAAAAi6wk4AAAAA+fwmuM"
+    text .= "JOAAAAC5RCuEJOAAAAArjCTYAAAAiFQkNIlMJChEiUQkOIt8JBCLRCQ4KfiJRCQgRInwKfiAfCQ0AA9Fx4t8JBgx24lEJAiLRCQoAfiJRCQwZg8fRAAA"
+    text .= "he0PjqAEAACF9g+O+AQAAEWJ8ItUJAhBKdiJ0GvSR0SJwUUx0inoKfFEa8hHic9EAcJBAckJxw+JigQAAEhj0jHASI0MUkwB2UWF0g+FjgQAAMYEAQBI"
+    text .= "g8ABSIP4A3XySY0MF0mNBBRFhdIPhCcEAABNY8lHD7YED0SIAUMPtgwMiAhHi1SNAIPDAUWJVJUAg/tHD4Vn////g2wkEAGLRCQQg0QkGEeD+P8PhRv/"
+    text .= "///HRCQ0AAAAAOmz/P//xwcAAAAASI2XRAIAAEiNRwTHAAAAAABIg8AIx0D8AAAAAEg5wnXqTI2XHAEAAE2J2UiNtzgCAAAx20SNBFsx0g8fAEEPvoQR"
+    text .= "EzsAAIXAdCONiI4AAABEAcBIY8lImINEj/wBQYB8A/8CfgiDBJcBQYMCAUiDwgFBg8ADSIP6R3XCSYPCBIPDR0mDwUdMOdZ1qYuHOAIAAIufPAIAAAHD"
+    text .= "A59AAgAAQYnaQSnCQYP6FA+OPv///0G5T+z//0G4sRMAADHJichEic4x7WYPH4QAAAAAAEiD+UaJwg9H1kxj4kcPviQnQYP8AX4UjRRSRAHiSGPSQYB8"
+    text .= "E/8CfgODxQGDwEeDxgFBOcB1yg+v641ELQCZQff6OQSPfgOJBI9Ig8EBQYPAAUGDwUdIgfmOAAAAdZLpvf7//4u0JOgAAABEichEi4Qk6AAAAMdEJFAC"
+    text .= "AAAAx0QkQMG98P/32Elj0YucJOgAAACDxgHHRCQgAAAAAEgDlCTAAAAAQffYiXQkPESJzkhjyPfWx0QkMAAAAADHRCQ0AAAAAMdEJFjBvfD/iXQkGEyJ"
+    text .= "rCT4AAAASIm8JAABAACJRCRERInASIlUJEhJY9I5ww+MyAEAAEQPtkQkUIu8JOAAAACJxUGJw0GD4AEp30SIRCRXi7Qk2AAAAESJXCRcRYnYiZwk6AAA"
+    text .= "AEiJVCQIKd5IiUwkEA8fAEQ5RCQwQQ+UwzlsJCAPlMBBhMN0C4B8JFcAD4XzAAAAi0QkREE5wQ+M5gAAAIlsJChMi1wkSESJy0Ux7USJRCQ4RTHkDx9A"
+    text .= "AIndSItEJBD33etgDx9EAAD32YnaQYP+AnQOQYP+A4nCidkPRdUPRcgB8QH6g/lGdzGD+kZ3LGvSRwHKSGPSQQ++FBeF0nQbSIuMJPgAAABBg8UBQTnS"
+    text .= "D4SEAAAAi1EMQQHUSIPAAUE5wXwlTQ++FANNidBFhdJ06onBQYP+AXWQicKJ6ffa66APH4QAAAAAAEiLRCQIg+sBSQHDOVwkGA+FW////4tsJChEi0Qk"
+    text .= "OEGD/Sd+F4N8JFACdC+LRCRARDngRA9N4ESJZCRAQY1AAYPGATlEJDx0O0GJwOnY/v//QotUgfzpdf///4tEJFhBOcR+2IlsJCBBjUABg8YBRIlEJDBE"
+    text .= "iWwkNESJZCRYOUQkPHXFRItcJFxIi1QkCI1FAYPHAYucJOgAAABIi0wkEEQ5xXQHicXpWP7//0SJ2IN8JFABdA3HRCRQAQAAAOkc/v//SIu8JAABAACL"
+    text .= "RCRYiQeLRCQ0iUcEi0QkMIlHCItEJCCJRwyLRCRAiUcQ6d/4//8PH4AAAAAAxgEAxgAA6eX7//8PH0QAAIX2D49g+///i0QkGInZKfGNFAOLRCQwRI0M"
+    text .= "A4tEJCCD+UYPnsFFMdKD+EZBD57CQSHK6V77//+QQ408SUSNBAdNY8BHD7YEA0SIBAFIg8ABSIP4A3Xm6V37//8PH0QAAItUJBBBidjpBvv//w=="
     FieldCode := LoadCode(text)
 }
 
@@ -293,7 +295,7 @@ API int flowers(const unsigned*px,int pitch,int W,int H,const double*k,int r,sig
 (* field(): the map itself. d: 71 x 71 tiles, 3 counts each, then what stands there, how full it was, and when we saw that (seconds).
    op 0: put what we see into the map, the tile under the bear is a, b. op 1: where does it fit best? around a, b, up to c tiles off, turned e quarters.
    out: points, tiles, dx, dy, and the best points anywhere else. t: points for the same white, red, blue, and for a wrong one.
-   op 2: how many sure flowers in every column and row, and of every kind. op 3: move the whole map by a, b.
+   op 2: how many sure flowers in every column and row (only white ones don't count), and of every kind. op 3: move the whole map by a, b.
    op 4: the best place to farm. a: now, t: left, right, bottom, top, from x, from y, tiles you get in a second * 10, half size of a place. *)
 #define M 71
 API int field(int op,signed char*d,const signed char*lab,const signed char*full,int r,int a,int b,int c,int e,const int*t,int*out){
@@ -315,6 +317,10 @@ API int field(int op,signed char*d,const signed char*lab,const signed char*full,
     out[0]=best;out[1]=n1;out[2]=bx;out[3]=by;out[4]=next;return n1;}
   if(op==2){for(int i=0;i<2*M+3;i++)out[i]=0;
     for(int y=0;y<M;y++)for(int x=0;x<M;x++){int q=y*M+x,m=map[q];if(!m)continue;out[2*M+m-1]++;if(d[q*3+m-1]>=3){out[x]++;out[M+y]++;}}
+    (* snow is only white, a real row has its share of color *)
+    int all=out[2*M]+out[2*M+1]+out[2*M+2],bright=all-out[2*M];
+    if(bright>20)for(int l=0;l<2*M;l++){int c9=0;for(int z=0;z<M;z++){int q=l<M?z*M+l:(l-M)*M+z,m=map[q];if(m>1&&d[q*3+m-1]>=3)c9++;}
+      int most=c9*2*all/bright;if(out[l]>most)out[l]=most;}
     return 0;}
   if(op==3){for(int yy=0;yy<M;yy++)for(int xx=0;xx<M;xx++){int y=b>0?M-1-yy:yy,x=a>0?M-1-xx:xx,X=x-a,Y=y-b,q=y*M+x,p=Y*M+X,in=X>=0&&Y>=0&&X<M&&Y<M;
       for(int z=0;z<3;z++)d[q*3+z]=in?d[p*3+z]:0;map[q]=in?map[p]:0;fu[q]=in?fu[p]:0;when[q]=in?when[p]:0;}
