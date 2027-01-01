@@ -13,6 +13,9 @@ gfx := Gdip_GraphicsFromHDC(mdc)
 B := Map()
 for n, c in Map("sky", 0xffa0d8f0, "rock", 0xff505058, "grass", 0xff3b9046, "bee", 0xffe8c040, "me", 0xff1030e0, "tok", 0xfff0f0f0, "tabby", 0xffc87818, "blk", 0xff101010, "red", 0xffd01818, "blue", 0xff3050e0, "sel", 0xff2a2a30, "gold", 0xffeebb35, "lime", 0xff20e050, "dkblk", 0xff080808, "fig", 0xff909498, "patch", 0xfff2f4f4, "num", 0xffe06050)
     B[n] := Gdip_BrushCreateSolid(c)
+Snow := []
+loop 70
+    Snow.Push([Random(-Round(pl.wide), Round(pl.wide)) + 0.5, pl.long + Random(0, 6) + 0.5])
 Eaten := Map(), Kinds := []                       ; like in the real game: random on every server, but it stays that way
 loop 50 * 50
     n9 := Random(1, 100), Kinds.Push(n9 <= 30 ? "tok" : n9 <= 65 || EnvGet("REDF") ? "red" : "blue")
@@ -147,6 +150,12 @@ Frame() {
     if pl.HasProp("shade")
         Shape(B["blk"], [[-W9, L9 - pl.shade, 0], [W9, L9 - pl.shade, 0], [W9, L9, 0], [-W9, L9, 0]])
     sq := Sin(a)
+    for w9 in Snow {                    ; SNOWY: white spots on green behind the field, like snow through the cacti
+        if (!(z := Pt(w9[1], w9[2], &qx, &qy)) || qx < -60 || qx > W + 60)
+            continue
+        r := F / z
+        Gdip_FillRectangle(gfx, B["grass"], qx - r / 2, qy - r * sq / 2, r, r * sq), Gdip_FillEllipse(gfx, B["tok"], qx - r * 0.3, qy - r * sq * 0.3, r * 0.6, r * sq * 0.6)
+    }
     loop Round(L9 * 2) {
         fy := -L9 + A_Index - 0.5, i9 := A_Index
         loop Round(W9 * 2) {

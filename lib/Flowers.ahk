@@ -8,7 +8,7 @@ global FM := 71, FR := 17, FPAD := 16          ; the map is 71 x 71 tiles, and w
 Garden() {
     key := Stat.field "|" GameId()
     if !Gardens.Has(key)
-        Gardens[key] := {data: Buffer(FM * FM * 9 + 2, 0), kinds: [0, 0, 0], tiles: 0, exact: [false, false], room: [[-9, 9], [-9, 9]], dir: false, fitAt: 0, field: Stat.field}
+        Gardens[key] := {data: Buffer(FM * FM * 9 + 2, 0), kinds: [0, 0, 0], tiles: 0, exact: [false, false], room: [[-9, 9], [-9, 9]], dir: false, fitAt: 0, want: [0, 0], same: [0, 0], full: [0, 0], field: Stat.field}
     return Gardens[key]
 }
 ForgetGarden() {
@@ -94,46 +94,45 @@ CountFlowers(g) {
 }
 ; The flowers we've seen can't stick out of the field. So the more of it we've seen, the less it can be shifted, until only one way is left.
 ; Things in the way only hide flowers, they never add any. That makes this a lot surer than looking for edges.
+; Snow behind a fence or a cactus looks like a few white flowers. A real row is full, so only rows at least half as full as the best count.
 FitGarden(g, &x, &y) {
     loop 2 {
-        i := A_Index, line := g.lines[i], size := Round(2 * (i = 1 ? Here.wide : Here.long)), top := 1
+        i := A_Index
+        if g.exact[i]                   ; seen from end to end. Nothing moves it anymore
+            continue
+        line := g.lines[i], size := Round(2 * (i = 1 ? Here.wide : Here.long)), top := 1
         for k, v in line
             if (v > line[top])
                 top := k
-        if (line[top] < 6)
+        if (line[top] < 8)
             continue
-        lo := hi := top                 ; from the fullest row outward, over gaps of up to 2
-        while (lo > 1 && (line[lo - 1] >= 4 || lo > 2 && line[lo - 2] >= 4 || lo > 3 && line[lo - 3] >= 4))
+        least1 := Max(5, line[top] * (Here.HasProp("round") ? 0.3 : 0.5)), lo := hi := top
+        while (lo > 1 && (line[lo - 1] >= least1 || lo > 2 && line[lo - 2] >= least1))
             lo--
-        while (hi < FM && (line[hi + 1] >= 4 || hi < FM - 1 && line[hi + 2] >= 4 || hi < FM - 2 && line[hi + 3] >= 4))
+        while (hi < FM && (line[hi + 1] >= least1 || hi < FM - 1 && line[hi + 2] >= least1))
             hi++
-        while (line[lo] < 4)
+        while (line[lo] < least1)
             lo++
-        while (line[hi] < 4)
+        while (line[hi] < least1)
             hi--
-        if (hi - lo + 1 > size) {       ; some of it must be from another field: take the part with the most flowers
-            most := -1, from := lo
-            loop hi - lo + 2 - size {
-                sum := 0, k := lo + A_Index - 1
-                loop size
-                    sum += line[k + A_Index - 1]
-                if (sum > most)
-                    most := sum, from := k
-            }
-            lo := from, hi := from + size - 1
+        if (hi - lo + 1 > size) {       ; more than fits in the field, so something else is in there. Then it proves nothing
+            g.room[i] := [0, 0], g.want[i] := 0
+            continue
         }
         least := FPAD + 1 - lo, most := FPAD + size - hi    ; how far it may still be shifted
         move := least > 0 ? least : most < 0 ? most : 0
-        if move {
+        if move {                       ; only when it says the same three times
+            g.same[i] := g.want[i] = move ? g.same[i] + 1 : 1, g.want[i] := move
+            if (g.same[i] < 3)
+                continue
             Log("The flower map fits " Abs(move) " tiles " (i = 1 ? move > 0 ? "right" : "left" : move > 0 ? "ahead" : "back") " of where I thought")
             ShiftGarden(g, i, move), ShiftMe(i, move), i = 1 ? x += move : y += move
             least -= move, most -= move
         }
-        g.room[i] := [least, most]
-        if (least = most && !g.exact[i])
+        g.want[i] := 0, g.room[i] := [least, most]
+        g.full[i] := least = most ? g.full[i] + 1 : 0
+        if (g.full[i] >= 4)
             g.exact[i] := true, Log("Saw the whole " (i = 1 ? "width" : "length") " of " Stat.field ", so the map is exact now")
-        else if (least != most)
-            g.exact[i] := false
     }
 }
 ShiftGarden(g, axis, by) {
