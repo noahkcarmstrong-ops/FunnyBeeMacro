@@ -62,6 +62,8 @@ Rescue(why) {
         Status("Trying again"), Sleep(2500)
         return Running
     }
+    if (S["Server"] = "" && GiveUpBag(why) && Running)
+        return true
     return Running && Rejoin("I kept getting stuck")
 }
 ; The very last step, when even joining again three times didn't get it to a hive: reset. That empties the bag, but one bag is worth less than the rest of the night (Noah decided this).
@@ -126,6 +128,9 @@ Rejoin(why) {
         Rejoining := false, PausedMs += A_TickCount - t0
 }
 JoinGame(big) {
+    static last := ""
+    if (ServerId() != "" && WinExist(S["Target"]) && !last)
+        last := FullServer              ; the server the run started in, to get back into exactly that one
     if (hwnd := WinExist(S["Target"])) {
         pid := WinGetPID(hwnd)
         try WinClose(hwnd)
@@ -134,7 +139,7 @@ JoinGame(big) {
         Sleep 1500
     }
     code := RegExMatch(S["Server"], "i)privateServerLinkCode=([\w-]+)", &m) ? "&linkcode=" m[1] : ""
-    link := S["Server"] ~= "i)share\?code=" && RegExMatch(S["Server"], "i)code=(\w+)", &m) ? "roblox://navigation/share_links?code=" m[1] "&type=Server" : "roblox://placeID=1537690962" code
+    link := S["Server"] ~= "i)share\?code=" && RegExMatch(S["Server"], "i)code=(\w+)", &m) ? "roblox://navigation/share_links?code=" m[1] "&type=Server" : code != "" || last = "" ? "roblox://placeID=1537690962" code : "roblox://experiences/start?placeId=1537690962&gameInstanceId=" last
     if (S["JoinTest"] != "")
         link := S["JoinTest"]
     try Run link

@@ -61,7 +61,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\OldWays.ahk
 #Include lib\Scene.ahk
 
-global VERSION := "0.47.99"
+global VERSION := "0.47.100"
 global NEWS := "New menu with tabs: click your zone, see all your quests with progress bars, and settings for your account. Quests: it works on one at a time, pins only that one, and the box on the side says what it does now, what's next and which mob it waits for."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Most optimal", "Figure 8", "Sweep", "Snake", "X snake", "Corner snake", "Squares", "Diamonds", "Lines"]
@@ -2212,7 +2212,8 @@ SafeHome(why) {
     Snapshot("lost-with-pollen")
     if (S["Night"] = "Off" || !Running)
         throw StopRun(why)
-    if (PollenPct() < 25 && GiveUpBag(why))         ; joining again takes about half a minute, and filling this little bit again takes less
+    ; Without a link to your server joining again could end in somebody else's, so then it never leaves the game just because it's lost
+    if ((PollenPct() < 25 || S["Server"] = "") && GiveUpBag(why))         ; joining again takes about half a minute, and filling this little bit again takes less
         return ViewKnown := true
     Log("Lost with " Round(PollenPct()) "% in the bag. Joining again brings it home")
     if (Rejoin("I got lost") && Running)

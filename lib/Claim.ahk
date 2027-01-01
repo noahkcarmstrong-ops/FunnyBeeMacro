@@ -302,7 +302,9 @@ GameId() {
     return hwnd ? WinGetPID(hwnd) "-" hwnd "-" ServerId() : ""
 }
 ; Roblox writes down every server it joins in its own log. We only read the last one's name.
+global FullServer := ""                 ; the whole name, for joining the same one again
 ServerId() {
+    global FullServer
     static id := "", file := "", at := 0, looked := -99999
     if (A_TickCount - looked < 10000)
         return id
@@ -320,7 +322,7 @@ ServerId() {
         if (log1.Length > at) {
             log1.Pos := Max(0, at - 200), text := log1.Read(), at := log1.Length, pos := 1     ; only what's new, and a bit of overlap
             while (pos := RegExMatch(text, "Joining game '([\w-]{8,})'", &m, pos))
-                pos += StrLen(m[0]), id := SubStr(m[1], 1, 13)
+                pos += StrLen(m[0]), id := SubStr(m[1], 1, 13), FullServer := m[1]
         }
         log1.Close()
     }
