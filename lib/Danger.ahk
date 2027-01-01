@@ -1,4 +1,4 @@
-; Staying alive. Every look at the field also looks for mobs (the HP bar over their head tells where
+﻿; Staying alive. Every look at the field also looks for mobs (the HP bar over their head tells where
 ; they are and how far) and at your own health bar in the top right corner. If something gets close,
 ; it hops: mobs freeze and don't hit you while you keep jumping, as long as your bees were already fighting them
 ; (the Bee Swarm wiki, Mobs). So it just goes on farming, and only steps around what stands right in front of it.
@@ -85,7 +85,7 @@ HopTick() {
         HopOff(), near := 0
         return
     }
-    if (S["Mobs"] = "Ignore")
+    if (S["Mobs"] = "Ignore" || Stat.field = "Stump")      ; only the Stump Snail lives there. He's slow and far too strong to hop around: just stay away from him
         return (HopOff(), near := 0)
     close := now - HurtTime < 2500
     for foe in Foes
@@ -199,20 +199,22 @@ MondoSeen() {
 Threats() {
     near := []
     for foe in Foes {
-        if (foe.seen < 2 && !foe.boss)  ; one look can be a flicker, a real mob is still there in the next
+        if (foe.seen < 2 && !Huge(foe))  ; one look can be a flicker, a real mob is still there in the next
             continue
         side := foe.x - PosX, ahead := foe.y - PosY
-        if (Sqrt(side ** 2 + ahead ** 2) < (foe.boss ? 9 + (1 - Health) * 4 : Hopping ? 3 : 5.2 + (1 - Health) * 6))
-            near.Push({side: side, ahead: ahead, boss: foe.boss, ghost: foe.ghost})
+        if (Sqrt(side ** 2 + ahead ** 2) < (Huge(foe) ? 9 + (1 - Health) * 4 : Hopping ? 3 : 5.2 + (1 - Health) * 6))
+            near.Push({side: side, ahead: ahead, boss: Huge(foe), ghost: foe.ghost})
     }
     return near
 }
+; In Stump it can only be the snail, also when his name is hard to read
+Huge(foe) => foe.boss || Stat.field = "Stump" && !foe.ghost
 ; Would this spot bring us next to a mob?
 Risky(x, y) {
     if (Health < 0.35 && Foes.Length && !Hopping)
         return true
     for foe in Foes
-        if (Sqrt((foe.x - x) ** 2 + (foe.y - y) ** 2) < (foe.boss ? 8.5 : Hopping ? 2.8 : 4.6))
+        if (Sqrt((foe.x - x) ** 2 + (foe.y - y) ** 2) < (Huge(foe) ? 8.5 : Hopping ? 2.8 : 4.6))
             return true
     return false
 }

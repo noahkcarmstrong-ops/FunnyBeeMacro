@@ -116,6 +116,8 @@ ShotHome(color) {
 ; The last steps it took, so after a miss the log shows exactly where it went wrong
 global Steps := []
 NoteStep(step) {
+    if WorldKnown
+        TripPath.Push([WX, WZ])
     Steps.Push(FormatTime(, "HH:mm:ss") " " step " | map " Round(WX) "," Round(WZ) " | speed " Round(LastSpeed, 1) " x" Round(SpeedFixes[OnBear], 2) (OnBear ? " bear" : ""))
     if (Steps.Length > 40)
         Steps.RemoveAt(1)

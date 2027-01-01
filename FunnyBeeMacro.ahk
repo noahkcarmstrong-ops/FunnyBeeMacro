@@ -61,7 +61,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\OldWays.ahk
 #Include lib\Scene.ahk
 
-global VERSION := "0.47.105"
+global VERSION := "0.47.107"
 global NEWS := "New menu with tabs: click your zone, see all your quests with progress bars, and settings for your account. Quests: it works on one at a time, pins only that one, and the box on the side says what it does now, what's next and which mob it waits for."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Most optimal", "Figure 8", "Sweep", "Snake", "X snake", "Corner snake", "Squares", "Diamonds", "Lines"]
@@ -1533,7 +1533,7 @@ WaitUntil(due) {
 }
 RunSteps(list) {
     static floor1 := 0
-    global RouteCam, FlyDue, InAir
+    global RouteCam, FlyDue, InAir, TurnLost
     FlyDue := 0
     for i, step in list {
         part := StrSplit(step, " "), n := part.Length > 1 ? part[2] : 0, NoteStep(step)
@@ -1545,7 +1545,9 @@ RunSteps(list) {
             case "turn":
                 RouteCam := Mod(RouteCam + Integer(n) + 8, 8)
                 if (list[list.Length] ~= "^(s 2\.7|hive \d)$")        ; the way home: look at the hives the whole way. Turning while running costs ground every time
-                    LookToward(RouteCam)
+                    hits := MenuHits, LookToward(RouteCam), WatchMenu(true)
+                if (i = 1 && MenuHits != (hits ?? MenuHits))
+                    return TurnLost := true
             case "down": Steer(Dirs n)
             case "up": Steer(RegExReplace(Dirs, "[" n "]"))
             case "go": Walk(Number(n))
@@ -2141,7 +2143,7 @@ FarmAndSell() {
 }
 ; Resetting empties your bag, so with pollen in it we walk home instead. Returns true if we got there.
 GoHome(tries := 0, t0 := A_TickCount) {
-    global ViewKnown, AtHome := false
+    global ViewKnown, TurnLost, AtHome := false
     if (PollenPct() = 0) {
         global NoWayHome := false
         ResetToHive()
@@ -2176,17 +2178,26 @@ GoHome(tries := 0, t0 := A_TickCount) {
         loop 3                          ; it did look another way, so the middle was somewhere else too
             if GoToSpot(0, 0, Here)
                 break
+    if (!tries && IniRead(INI, "Test", "know", "0") = "1")
+        Steer(""), TestEyes()
     Steer(""), LetGo()
     Log("Leaving from " Round(PosX, 1) ", " Round(PosY, 1) " in " Stat.field)
     field := Stat.field
     global Here := 0
     global RouteMissed := false
     SetWorld(field, PosX, PosY)
+    global TripPath := []
     global HopAll := false, InAir := false
     ; the planned flight with the Glider. The Parachute is too slow for those, so with that one, or without, it walks
     flies := !UsesOld(field) && !UsesBlue(field) && S["GoHome"] != "Walk only" && S["Glider"] = "Glider" && GLIDES.Has(field) && IniRead(INI, "Test", "glide", "1") != "0"
+    WatchMenu(true), hits := MenuHits
     try RunSteps(flies ? GLIDES[field] : HomeWay(field))
     finally HopAll := false
+    if (MenuHits != hits && TurnLost) { ; the menu ate the camera turn. We haven't walked a step yet: look which way we face and start over
+        Log("The menu swallowed the turn, checking the direction"), TurnLost := false
+        SettleZone(field), ViewKnown := true
+        return GoHome(tries, t0)
+    }
     if InAir
         Tap("space", 30), InAir := false
     FinishTurn(), Steer("")
@@ -2293,15 +2304,12 @@ FindMyself(lost := false) {
         return false
     HoldMouse()
     ; A route went wrong: then this can be any field, so never assume it's the one we came from. Look at the flowers and the size
+    if !lost
+        global TripPath := []
+    else if WorldKnown
+        TripPath.Push([WX, WZ])
     if (RecoverIn = "" && (lost || RouteMissed || A_TickCount - FarmedAt > 12000)) {
         global RouteMissed := false
-        loop 3 {
-            Wait(700)
-            if ((name := FieldFromMessages()) != "") {
-                Log("The game says this is " name), LookFromAbove(), NowIn(name)
-                return true
-            }
-        }
         try {
             name := FindZone(&guessed)
             ; What it sees always wins. Counting steps is what just went wrong, so it never overrules the eyes, and a guess isn't good enough
@@ -2341,14 +2349,16 @@ NowIn(name) {
 }
 ; Is Roblox's own menu open by accident? With it open no key walks anymore, they jump between Leave and Add Friend instead.
 ; Its blue Resume button gives it away. Press that and go on.
-WatchMenu() {
+; While it's open it eats every key, also the ones that turn the camera. MenuHits tells the ways home that this happened.
+WatchMenu(now := false) {
     static last := 0
-    if (A_TickCount - last < 1200 || A_TickCount - MenuWanted < 4000)
+    if (!now && A_TickCount - last < 1200 || A_TickCount - MenuWanted < 4000)
         return
     last := A_TickCount
     if !(y := MenuOpen())
         return
-    Log("The Roblox menu was open, closing it"), Snapshot("menu-open")
+    global MenuHits += 1
+    Log("The Roblox menu was open, closing it. " (A_TickCount - EscAt < 5000 ? "Someone pressed Esc " (A_TickCount - EscAt) " ms ago" : "Nobody pressed Esc") ", last key " A_PriorKey), Snapshot("menu-open")
     global PausedMs, TrackTime, Dirs, StatusTime
     going := Dirs, keys := Held.Clone(), hold := WantHold, t0 := A_TickCount
     ReleaseAll()

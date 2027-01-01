@@ -93,20 +93,108 @@ ZoneFits(mix, spans, looks, mine := true) {
     }
     return list
 }
+; For testing: in every zone, would it have known where it is without the game saying it? It's in the right zone anyway, so nothing can go wrong
+global BlindTest := false
+TestEyes() {
+    global Here, BlindTest := true, TripPath := []
+    before := Here, field := Stat.field, view := RouteCam, Here := 0
+    try name := KnowZone(&sure, false)
+    finally
+        Here := before, Stat.field := field, BlindTest := false
+    Log("Zone check " (name = field ? sure ? "good" : "good, but not sure" : sure ? "BAD" : "wrong, but it knew it wasn't sure") ": this is " field " and it says " name)
+    LookToward(view)
+}
+; Where the way home came past, as spots on the map. Empty when it doesn't know how it got here.
+global TripPath := []
+; A zone far away from everything we came past can't be this one, however much it looks like it: no walking from Stump to Pumpkin.
+Reachable(list) {
+    if (TripPath.Length < 2)
+        return list
+    for z in list
+        if WORLD.Has(z.name)
+            z.points -= Min(12, Max(0, FarFromPath(z.name) - 25) / 4)
+    return BestFirst(list)
+}
+FarFromPath(name) {
+    c := WORLD[name], place := PLACES[name], odd := Mod(FieldCam(name), 4) = 2, w := odd ? place.long : place.wide, l := odd ? place.wide : place.long, near := 999
+    loop TripPath.Length - 1 {
+        a := TripPath[A_Index], b := TripPath[A_Index + 1]
+        loop 11
+            t := (A_Index - 1) / 10, near := Min(near, Max(Abs(a[1] + (b[1] - a[1]) * t - c[1]) - w, Abs(a[2] + (b[2] - a[2]) * t - c[2]) - l))
+    }
+    return near
+}
+BestFirst(list) {
+    loop list.Length {
+        i := A_Index
+        loop i - 1
+            if (list[i - A_Index + 1].points > list[i - A_Index].points)
+                t := list[i - A_Index + 1], list[i - A_Index + 1] := list[i - A_Index], list[i - A_Index] := t
+    }
+    return list
+}
+; A picture to hold against the map. The flowers have to be in focus for it, then it knows how high the camera hangs
+MapPicture() {
+    global Here
+    before := Here, field := Stat.field, job := 0
+    try {
+        LookAround()
+        if (A_TickCount - GridAt > 300)
+            return 0
+        Here := PLACES["Pineapple"], Stat.field := "Pineapple"      ; any zone will do, this is only for the spots on the screen it looks at
+        if EnvReady() {
+            UpdateWindow(), bmp := Grab(windowX "|" windowY "|" windowWidth "|" windowHeight)
+            Gdip_LockBits(bmp, 0, 0, windowWidth, windowHeight, &stride, &scan0, &data), job := EnvLook(scan0, stride, 0, 0)
+            Gdip_UnlockBits(bmp, &data), Gdip_DisposeImage(bmp)
+        }
+    } finally
+        Here := before, Stat.field := field, EnvForget()
+    return job && job.differ >= 50 ? job : 0
+}
+; Draws what you'd see in each of the likely zones, from every spot and in all four directions, and keeps the one that looks like the screen.
+; On real pictures the right zone came out on top, also the two times the flowers and the size got it wrong
+MapPicks(list, jobs, &told) {
+    global Here
+    told := false
+    if !jobs.Length
+        return list
+    before := Here, field := Stat.field, best := 999, t0 := A_TickCount, text := ""
+    try for i, z in list {
+        if (i > 8 || z.points < list[1].points - 14 || !ENV_MID.Has(z.name))
+            break
+        Here := PLACES[z.name], Stat.field := z.name
+        if !EnvReady()
+            continue
+        sum := 0
+        for job in jobs
+            job.dir := 0, job.row := 0, job.best := [0, 0, 0, 0], job.rows := [], EnvWork(job), sum += job.win.cost
+        z.cost := sum / jobs.Length, best := Min(best, z.cost), text .= ", " z.name " " Round(z.cost, 1)
+    } finally
+        Here := before, Stat.field := field, EnvForget()
+    Log("Against the map (less is better): " SubStr(text, 3) " in " (A_TickCount - t0) " ms")
+    if (best > 50)                      ; nothing fits: too dark, or something's in front of the camera
+        return list
+    told := true
+    for z in list
+        z.points -= z.HasProp("cost") ? Min(12, (z.cost - best) * 1.2) : 12
+    return BestFirst(list)
+}
 ; Looks around and works out the zone. sure := false when two of them look alike and the game hasn't said the name yet.
 KnowZone(&sure, mine := true) {
     sure := true
-    if ((name := FieldFromMessages()) != "")
+    if (!BlindTest && (name := FieldFromMessages()) != "")
         return (Log("The game says this is " name), name)
     ; the size: wherever both edges are in sight
     view := FitsHere(), spans := [view[1] >= 0 && view[2] >= 0 ? view[1] + view[2] : 0, view[3] >= 0 && view[4] >= 0 ? view[3] + view[4] : 0]
-    mixes := [], looks := Map()
+    mixes := [], looks := Map(), jobs := []
     loop 4 {
         Wait(200), mixes.Push(FlowerMix()), look := ViewNow()
+        if (A_Index < 3 && (job := MapPicture()))
+            jobs.Push(job)
         for f in FIELDS
             if ((v := KnownView(f)) != "")
                 looks[f] := Max(looks.Get(f, 0), Alike(look, v))
-        if ((name := FieldFromMessages()) != "") {
+        if (!BlindTest && (name := FieldFromMessages()) != "") {
             Turn(A_Index = 1 ? 0 : A_Index = 2 ? -2 : A_Index = 3 ? 4 : 2)
             return (Log("The game says this is " name), name)
         }
@@ -116,14 +204,16 @@ KnowZone(&sure, mine := true) {
     for m in mixes
         loop 4
             mix[A_Index] += m[A_Index] / 4
-    list := ZoneFits(mix, spans, looks, mine), lead := list[1].points - list[2].points
+    list := Reachable(ZoneFits(mix, spans, looks, mine))
     Log(Format("Zone by looks: colored {:.2f}, of that blue {:.2f}, green {:.2f}, size {:.0f} x {:.0f} -> {} {:.1f}, {} {:.1f}, {} {:.1f}"
         , mix[1], mix[2], mix[3], spans[1], spans[2], list[1].name, list[1].points, list[2].name, list[2].points, list[3].name, list[3].points))
-    if (lead < 3) {                     ; some have the same colors (Rose and Strawberry), but never the same size
+    list := MapPicks(list, jobs, &told), lead := list[1].points - list[2].points
+    ; The size only when the map can't tell: walking for it takes long, and a rock in the way once turned Pineapple into Pumpkin
+    if (lead < 3 && !told && !BlindTest) {
         Status("Measuring this zone")
         if ((name := MeasureZone(spans)) != "")
             return (Log("The game says this is " name), name)
-        list := ZoneFits(mix, spans, looks, mine), lead := list[1].points - list[2].points
+        first := list[1].name, list := Reachable(ZoneFits(mix, spans, looks, mine)), lead := list[1].name = first ? list[1].points - list[2].points : 0      ; two different answers is no answer
         Log(Format("Measured {:.1f} x {:.1f} -> {} {:.1f}, {} {:.1f}", spans[1], spans[2], list[1].name, list[1].points, list[2].name, list[2].points))
     }
     sure := lead >= 3

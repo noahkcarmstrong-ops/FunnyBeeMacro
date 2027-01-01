@@ -18,6 +18,13 @@ SeesDisconnect(read := false) {
 }
 ; Checked while it works. Called from Guard() all the time, so mostly it does nothing.
 global GoodAt := A_TickCount           ; when it last got pollen or made honey
+; The Roblox menu: how often it was open without us wanting it, when somebody really pressed Esc, and whether it swallowed a camera turn
+global MenuHits := 0, EscAt := -99999, TurnLost := false
+InstallKeybdHook
+EscSeen(*) {
+    global EscAt := A_TickCount
+}
+Hotkey "~*Escape", EscSeen              ; only a real press counts here, never one of the macro's own. Roblox still gets it
 global MenuWanted := 0                  ; when the macro itself opened the Roblox menu
 WatchConnection() {
     static last := 0, slow := 0
