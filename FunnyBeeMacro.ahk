@@ -61,7 +61,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\OldWays.ahk
 #Include lib\Scene.ahk
 
-global VERSION := "0.47.122"
+global VERSION := "0.47.123"
 global NEWS := "New menu with tabs: click your zone, see all your quests with progress bars, and settings for your account. Quests: it works on one at a time, pins only that one, and the box on the side says what it does now, what's next and which mob it waits for."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Most optimal", "Figure 8", "Sweep", "Snake", "X snake", "Corner snake", "Squares", "Diamonds", "Lines"]
@@ -1282,13 +1282,13 @@ ForgetHive() {
 GoToRamp() {
     global RouteCam := 0, TurnGoal
     n := OwnsHive() ? IniRead(INI, "Hive", "slot", 0) : 0
-    if (IsInteger(n) && n >= 1 && n <= 6) {
-        ; Over the pads and only past the last hive to the wall. Right along the wall it got wedged in the gap next to hive 1, about one time in fifteen
-        TurnGoal := Mod(Heading("d") + RouteCam + 8, 8)
-        Steer("d"), Walk(HIVE_GAP * (n - 1) + 1)
-        Steer("w"), Walk(7), Steer("d"), Walk(8)
-    } else
-        Move("w", 5), RunToWall()
+    ; Up to the wall at your own hive, a bit back, and then right until the ramp stops it. That far out it runs past the gaps between the hives,
+    ; and it doesn't matter how far it is. Along the wall, or going to the wall too early, it got wedged in a gap next to somebody's hive
+    far := HIVE_GAP * ((IsInteger(n) && n >= 1 && n <= 6 ? n : 6) - 1)
+    Move("w", 8), Move("s", 2.3)
+    TurnGoal := Mod(Heading("d") + RouteCam + 8, 8)
+    Steer("d"), Walk(far * 1.25 + 6)
+    Steer("w"), Walk(6), Steer("d"), Walk(5)
     FinishTurn()
     Zoom("zoomout")                     ; clear of the hives, so zoom out for a better view
     Steer("")
@@ -1315,6 +1315,10 @@ FollowRoute(field, way := "") {
     fly := way = "fly"
     if fly {
         GoToRamp(), fly := GetInCannon()
+        if !fly {                       ; once more, out of whatever it's stuck in
+            Log("Backing out and trying the cannon again")
+            Move("s", 6), Move("a", 5), GoToRamp(), fly := GetInCannon()
+        }
         if (!fly) {
             Snapshot("no-cannon")
             return false
