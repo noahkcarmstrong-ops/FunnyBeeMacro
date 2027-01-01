@@ -46,7 +46,7 @@ global BLUEWAYS := Map(
     ; wrong as soon as something bumped it on the way
     "Dandelion", ["turn 2", "w 28", "hive 5"],
     "Mushroom", ["turn -4", "w 6.1", "wd 6.5", "w 46", "hive 3"],
-    "Blue Flower", ["turn 2", "d 17.5", "wd 75.3", "w 6", "hive 2"],
+    "Blue Flower", ["turn 2", "d 17.5", "wd 30", "d 12", "wd 25", "w 24", "hive 3"],
     "Clover", ["turn 0", "d 32.2", "w 6.6", "wd 38.1", "hive 5"],
     "Strawberry", ["turn -2", "wa 9.2", "a 14.9", "w 62.4", "wd 8.6", "w 12", "hive 3"],
     "Spider", ["turn -4", "wd 25", "w 26.2", "w 44", "hive 3"],

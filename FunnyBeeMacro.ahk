@@ -61,7 +61,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\OldWays.ahk
 #Include lib\Scene.ahk
 
-global VERSION := "0.47.118"
+global VERSION := "0.47.119"
 global NEWS := "New menu with tabs: click your zone, see all your quests with progress bars, and settings for your account. Quests: it works on one at a time, pins only that one, and the box on the side says what it does now, what's next and which mob it waits for."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Most optimal", "Figure 8", "Sweep", "Snake", "X snake", "Corner snake", "Squares", "Diamonds", "Lines"]
@@ -1427,6 +1427,8 @@ Arrive(way) {
     loop 3                              ; a flash or a cloud of honey can cover the whole screen for a few seconds
         if !ok
             Wait(600), ok := SeesField()
+    if (!ok && PageOpen)                ; the speed page is still open and the wheel zoomed the camera in instead. That's no miss
+        ClosePage(), LookFromAbove(), ok := SeesField()
     if !ok {                            ; landed next to it: walk over instead of starting again
         Mistake("no flowers after " way), Snapshot("landed-" StrReplace(Stat.field, " ", "-") "-" way)
         ok := !LeaveShop() && WalkToGrass(), walked := ok
