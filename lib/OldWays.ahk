@@ -79,16 +79,16 @@ HiveFrom(at) {
         return true
     ; The flight can land half a hive further left or right. So don't count on the distance: run that way until the button shows, and when it
     ; doesn't, go back over the whole stretch slowly. It once stood right between two hives, looked 3 tiles around and then wandered off
-    n := HiveSlot(), known := IsInteger(n) && n >= 1 && n <= 6, way := known && n > at ? "a" : "d", far := known ? Abs(n - at) * HIVE_GAP : 20, back := way = "a" ? "d" : "a"
+    n := OwnsHive() ? IniRead(INI, "Hive", "slot", 0) : 0, known := IsInteger(n) && n >= 1 && n <= 6, way := known ? (Integer(n) > at ? "a" : "d") : at <= 3 ? "a" : "d", far := known ? Abs(n - at) * HIVE_GAP : 30, back := way = "a" ? "d" : "a"
     if (known && n = at)
         far := 4
     ; We know which one is yours, so straight past everybody else's without a look, and only search where yours has to be
-    skip := Max(0, far - 7)
+    skip := known ? Max(0, far - 7) : 0
     if skip
         Move(way, skip)
     if SeekPad(way, far - skip + 6, 0.5)
         return true
-    if SeekPad(back, 20, 1.5)
+    if SeekPad(back, known ? 20 : 55, 1.5)
         return true
     Move("w", 2), Steer("")             ; some hives are thicker, so a bit closer to the wall
     if SeekPad(way, 26, 1.5)
