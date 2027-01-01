@@ -2,6 +2,7 @@
 ; whatever you wear is already in that number. The rest is math, redone many times a second from the icons at
 ; the top: +10% for each Haste, +4 for bear form, +24 for Gummy, x2 for Haste+, x1.2 for Oil, x1.25 for Smoothie.
 ; The field edges measure how far you really got. Only when that doesn't fit the math any more it reads the page again.
+global BoostSeen := -99999            ; when Haste, a bear or anything else that makes you faster was last at the top
 global TabOff := 0, SpeedTime := 0, SpeedTries := 0  ; when it was last read, and how often that failed
 
 global SpeedSame := false, SpeedDoubt := "", DoubtAt := 1, SpeedNow := 0, SpeedWhy := ""
@@ -30,7 +31,7 @@ CheckSpeed() {
     if (S["SpeedMode"] != "Auto")
         return
     DoubtSpeed()
-    if (SpeedTime && SpeedDoubt = "" && A_TickCount - SpeedTime < 1800000 || SpeedTries >= 2 && A_TickCount - tried < 300000 || SpeedBoosted())    ; Haste would be in the number too
+    if (SpeedTime && SpeedDoubt = "" && A_TickCount - SpeedTime < 1800000 || SpeedTries >= 2 && A_TickCount - tried < 300000 || SpeedBoosted() || A_TickCount - BoostSeen < 9000)    ; Haste would be in the number too, and the page keeps the old number for a while
         return
     if (SpeedDoubt != "")
         Log("Checking your base speed again: " SpeedDoubt)
@@ -121,6 +122,20 @@ ReadSpeed(&row, quick) {
         Log("Couldn't find the movespeed on the System page. Using " S["Speed"] " (saw: " SubStr(about, 1, 300) ")")
         return false
     }
+    ; Another number than last time? Once it read 33.8, and that was 26 with three Haste that had just run out: then every way is 30% off.
+    ; So a new one only counts when it says the same again a minute later
+    if (Abs(v - Number(S["Speed"])) > 0.05 && IniRead(INI, "Speed", "was", "") != "") {
+        seen := StrSplit(IniRead(INI, "Speed", "maybe", ""), "|")
+        if !(seen.Length = 2 && Abs(Number(seen[1]) - v) < 0.05 && DateDiff(A_NowUTC, seen[2], "Seconds") >= 45) {
+            if !(seen.Length = 2 && Abs(Number(seen[1]) - v) < 0.05)
+                IniWrite Format("{:g}", v) "|" A_NowUTC, INI, "Speed", "maybe"
+            Log("The page says movespeed " Format("{:g}", v) ", last time it was " S["Speed"] ". Looking once more later before I believe it")
+            SpeedTime := A_TickCount - 1740000, SpeedTries := 0
+            return true
+        }
+        ForgetFixes()
+    }
+    IniDelete INI, "Speed", "maybe"
     if (v != S["Speed"])
         Log("Movespeed changed from " S["Speed"] " to " Format("{:g}", v))
     Log("Movespeed from the game: " Format("{:g}", v) ", read in " Round((A_TickCount - t0) / 1000, 1) " s")
@@ -283,6 +298,11 @@ BearForm(bonus, now := unset) {
     OnBear := on, SpeedFix := SpeedFixes[on], BearNew := 6
     Log(on ? "Bear form +" current ", correction x" Round(SpeedFix, 2) : "Back to normal form")
     return current
+}
+; A new base speed: what it learned with the old one is no good
+ForgetFixes() {
+    global SpeedFix := 1, SpeedFixes := Map(0, 1, 1, 1)
+    IniDelete INI, "Speed", "bearV2"
 }
 KeepFix() {
     if (!Here || FixCount < 6 || BearNew > 0)
