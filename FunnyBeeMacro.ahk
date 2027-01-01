@@ -46,11 +46,12 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Sight.ahk
 #Include lib\Chams.ahk
 #Include lib\Flowers.ahk
+#Include lib\Patterns.ahk
 
 global VERSION := "0.47"
 global NEWS := "It hops so mobs can't hit you, has a new ESP with token timers, and finds the way home much better."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
-global PATTERNS := ["Most optimal", "Figure 8", "Sweep"]
+global PATTERNS := ["Most optimal", "Figure 8", "Sweep", "Snake", "X snake", "Corner snake", "Squares", "Diamonds", "Lines"]
 global GOALS := ["Until I press Stop", "Honey", "Minutes", "Bags"]
 ; Scan codes, so it works on any keyboard layout
 global KEYMAP := Map("w", "sc011", "a", "sc01E", "s", "sc01F", "d", "sc020", "space", "sc039", "e", "sc012"
@@ -2280,7 +2281,7 @@ FarmLoop(guessed) {
     global ZoneSure
     global Here, FixCount
     Status("Farming")
-    place := PLACES[Stat.field], steps := PatternSteps(S["Pattern"], place)
+    place := PLACES[Stat.field], pattern := Quest.on ? PATTERNS[1] : S["Pattern"], steps := PatternSteps(pattern, place)
     best := start := PollenPct(), bestTime := A_TickCount, pausedAt := PausedMs
     full := 0, wrongName := 0, candidate := "", recoveries := []
     global NameTime := A_TickCount
@@ -2295,9 +2296,14 @@ FarmLoop(guessed) {
         px += side * step[2] * part, py += up * step[2] * part
         path.Push([px, py])
     }
+    if SPOTS.Has(pattern) {
+        path := []
+        for p in SPOTS[pattern]
+            path.Push([p[1] * Min(10, place.wide * 0.78), p[2] * Min(10, place.long * 0.78)])
+    }
     loop {
         for spot in path {
-            if (S["Pattern"] = "Most optimal")
+            if (pattern = PATTERNS[1])
                 spot := SmartSpot(place)
             if (Foes.Length && Risky(spot[1], spot[2]))     ; a mob is standing there, so farm the other side
                 spot := [-spot[1], -spot[2]]
