@@ -251,7 +251,7 @@ FindQuest(list, title) {
 SetupQuest(skipIt := false) {
     global Quest
     Quest := {on: false, all: false, saw: false, skipped: "", title: "", tasks: [], field: "", mob: "", until: 0, line: "", eta: -1, done: false
-        , gone: 0, missing: 0, last: 0, changed: 0, all: false, saw: false, skipped: "", newKeys: "", startKey: "", startHave: 0, startTime: 0}
+        , gone: 0, missing: 0, last: 0, changed: 0, all: false, saw: false, skipped: "", newKeys: "", startKey: "", startHave: 0, startTime: 0, active: "", tried: 0, ready: 0}
     if (S["Quest"] = "Off" || skipIt)
         return ""
     Sleep 400
@@ -291,6 +291,68 @@ LogQuests(list) {
         for t in q.tasks
             Log("    " (t.kind = "" ? "(not yet) " : "") t.text " -> " Round(t.pct) "% " (t.kind = "" ? WhyNot(t) : TaskPlace(t)))
     }
+}
+; When the first of this task's mobs is back, in A_TickCount
+MobReady(t) {
+    soon := 0
+    for f in t.fields {
+        if (PLACES[f].bees > MaxBees())
+            continue
+        ready := Max(MobSeen.Has(t.mob f) ? MobSeen[t.mob f] : 0, MobDue(t.mob), AvoidUntil.Has(f) ? AvoidUntil[f] : 0)
+        if (!soon || ready < soon)
+            soon := Max(1, ready)
+    }
+    return soon ? soon : A_TickCount + 3600000
+}
+; ---- what it's doing, what comes next and what it keeps an eye on, for the box on the screen
+MobName(mob) => mob = "Werewol" ? "Werewolf" : mob = "Rhino" ? "Rhino Beetle" : mob = "Any mob" ? "a mob" : mob
+TimerText(ms) => (s1 := Max(0, Ceil(ms / 1000)), Format("{}:{:02}", s1 // 60, Mod(s1, 60)))
+TaskNow() {                             ; the task this field is for
+    best := 0
+    for t in Quest.tasks {
+        if (Quest.mob != "" ? t.kind = "mob" && t.mob = Quest.mob : t.kind = "pollen") {
+            here := !t.fields.Length
+            for f in t.fields
+                here := here || f = Quest.field
+            if (here && (!best || t.fields.Length && !best.fields.Length))
+                best := t
+        }
+    }
+    return best
+}
+BoxText(t) {                            ; short enough for the box: "220K Pollen, Cactus"
+    text := RegExReplace(RegExReplace(TaskText(t), "^Collect ", ""), " (from|in) the (.+) Field", ", $2")
+    while RegExMatch(text, "\d{1,3}(,\d{3})+", &m)
+        text := StrReplace(text, m[0], ShortHoney(StrReplace(m[0], ",")), , , 1)
+    return text
+}
+PlanNow() {
+    if !Quest.on
+        return ""
+    if (Quest.mob != "") {
+        name := MobName(Quest.mob), wait := Quest.ready - A_TickCount
+        return Stat.field != Quest.field ? "Now: going to kill " name : wait > 0 ? "Now: waiting for " name ", " TimerText(wait) : Foes.Length ? "Now: fighting " name : "Now: looking for " name
+    }
+    return (t := TaskNow()) ? "Now: " BoxText(t) " (" Floor(t.pct) "%)" : "Now: farming " Quest.field
+}
+PlanNext() {
+    now := TaskNow()
+    for t in Quest.tasks
+        if (t != now && (t.kind != "mob" || MobReady(t) <= A_TickCount))
+            return "Next: " BoxText(t)
+    mine := Quest.HasProp("active") && Quest.active != "" ? Quest.active : Quest.title
+    if Quest.all
+        for q in QTab.list
+            if (q.title != mine && !q.complete && q.tasks.Length && q.no < q.tasks.Length)
+                return "Next: " q.title
+    return "Next: hand it in"
+}
+PlanLook() {
+    best := 0, at := 0
+    for t in Quest.tasks
+        if (t.kind = "mob" && t.mob != Quest.mob && (!best || MobReady(t) < at))
+            best := t, at := MobReady(t)
+    return best ? "Looking out for: " MobName(best.mob) (at > A_TickCount ? ", back in " TimerText(at - A_TickCount) : ", it's back") : ""
 }
 ; Mobs that are back come first, then pollen, then waiting where the next mob shows up.
 PickJob() {
@@ -389,16 +451,29 @@ QuestNow(list) {
     for q in QTab.list                  ; the ones that aren't pinned on the screen count too
         if !FindSame(list, q.title)
             list.Push(Running1(q))
-    for one in list {
-        if !one.complete
-            out.complete := false
-        out.bars := out.bars || one.bars && !one.tasks.Length    ; a bar without a task means it was misread. Tasks we can't do don't count
+    best := 0, top := -1
+    for one in list {                   ; one quest at a time: the most finished one that has something to do right now
+        if one.complete
+            continue
+        out.complete := false, can := [], ready := false
         for t in one.tasks
             if (t.kind != "" && (t.kind != "ant" || AntsOk()))
-                out.tasks.Push(t)
+                can.Push(t), ready := ready || t.kind != "mob" || MobReady(t) <= A_TickCount
             else if (t.pct < 100)
-                Quest.skipped .= (Quest.skipped = "" ? "" : ", ") Trim(RegExReplace(t.text, "[\d.,]*\s*/.*$"))
+                Quest.skipped .= (Quest.skipped = "" ? "" : ", ") TaskText(t)
+        if !can.Length
+            continue
+        pct := 0, every := one.HasProp("every") ? one.every : one.tasks
+        for t in every
+            pct += Min(100, t.pct) / every.Length
+        score := (ready ? 1000 : 0) + pct + (Quest.HasProp("active") && Quest.active = one.title ? 15 : 0)
+        if (score > top)
+            best := one, top := score, out.tasks := can
     }
+    if best
+        out.title := best.title, Quest.active := best.title
+    else
+        Quest.active := ""
     return list.Length ? out : 0
 }
 ; Back at the hive with nothing left in the quest: look again from here, so one bad background
@@ -412,7 +487,7 @@ ConfirmDone() {
         Wait(400)
     }
     Snapshot("quest-done")
-    Quest.done := true, Quest.line := "Quest done!"
+    Quest.done := true, Quest.line := "Quest done!", PinOnly("")       ; finished, so off the screen
     return true
 }
 ; Looks at the quest list now and then while farming. Returns true when it's time to leave the field.
@@ -435,12 +510,22 @@ QuestTick(force := false) {
                 return true
         }
     }
+    if (!force && Quest.mob = "" && Stat.field = Quest.field)      ; a mob's timer ran out: go and get it
+        for t in Quest.tasks
+            if (t.kind = "mob" && (at := MobReady(t)) <= A_TickCount && at != Quest.tried) {
+                Quest.tried := at, old := Quest.field, PickJob(), Log(MobName(t.mob) " should be back. Going to " Quest.field)
+                if (Quest.field != old)
+                    return true
+                break
+            }
     if (!force && A_TickCount - Quest.last < (Quest.gone || Quest.missing ? 1500 : 15000))
         return false
     if (Dirs != "")
         Steer("")                       ; stand still, reading takes a moment
     Quest.last := A_TickCount
-    list := force ? WholeList() : ReadQuests()       ; at the hive there's time for the whole menu. In a field only what's pinned on the screen
+    list := ReadQuests()                ; what's pinned on the screen, that's the one it's working on
+    if (force && !list.Length)
+        list := WholeList()
     q := QuestNow(list)
     if !q {
         if (list.Length && ++Quest.missing >= 8) {
@@ -494,7 +579,7 @@ ShowQuest() {
     sum := 0
     for t in Quest.tasks
         sum += t.pct
-    Quest.line := Quest.title "  " Round(sum / Quest.tasks.Length) "%"
+    Quest.line := (Quest.all && Quest.active != "" ? Quest.active : Quest.title) "  " Round(sum / Quest.tasks.Length) "%"
     t := Quest.tasks[1], key := t.kind t.need
     if (Quest.startKey != key || t.have < Quest.startHave)
         Quest.startKey := key, Quest.startHave := t.have, Quest.startTime := A_TickCount, Quest.eta := -1

@@ -72,6 +72,8 @@ GiverNames() {
 ; "Polar Bear: Teriyaki Jerky", "Honey Bee's Honey Hunt": the name is in front. Otherwise the whole title
 ; has to be one of Black Bear's, give or take a misread letter and a number at the end.
 TitleGiver(title) {
+    if (q := BookQuest(title))           ; QuestBook.ahk knows who gives which quest
+        return q.who
     if ((name := NameIn(SubStr(title, 1, 14))) != "")
         return name
     bare := RegExReplace(Trim(title), "\s+\d$")
@@ -129,8 +131,7 @@ ClaimQuests() {
         if !(q := CanClaim(list))
             break
         Wait(300)
-        again := FindSame(WholeList(0), q.title)
-        if (!again || !again.complete)
+        if ((again := FindSame(ReadQuests(), q.title)) && !again.complete)
             break                       ; misread, the next trip looks again
         if (PollenPct() != 0 && !Convert())
             break

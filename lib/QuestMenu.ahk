@@ -34,11 +34,19 @@ ReadMenu(bmp, words := true) {
                 green += Px(10 + A_Index, r.a + 3) = "g"
             r.pct := green >= 280 ? 100 : green / 2.84
         }
+        else {                          ; the box behind the name. A tick is 18 bright dots in it, without one there's not a single one
+            r.pin := 0, mid := (r.a + r.b) // 2
+            loop 14 {
+                y := mid - 8 + A_Index
+                loop 13
+                    c := NumGet(scan0 + y * stride + (283 + A_Index) * 4, "uint"), r.pin += Min(c >> 16 & 255, c >> 8 & 255, c & 255) > 205
+            }
+        }
     Gdip_UnlockBits(bmp, &data)
     out := [], last := -99, mine := false
     for r in runs {
         if (r.k != "b")
-            out.Push({title: words ? MenuTitle(bmp, r.a, r.b, r.k = "h") : "", event: r.k = "h", y: r.b - 10, tasks: [], complete: false, face: words ? Gdip_CloneBitmapArea(bmp, 5, Max(0, r.a), 36, 36) : 0, a: r.a}), last := r.b, mine := true
+            out.Push({title: words ? MenuTitle(bmp, r.a, r.b, r.k = "h") : "", event: r.k = "h", pin: r.pin >= 8, bar: r, y: r.b - 10, tasks: [], complete: false, face: words ? Gdip_CloneBitmapArea(bmp, 5, Max(0, r.a), 36, 36) : 0, a: r.a}), last := r.b, mine := true
         else {
             if (r.a - last > 16 && !mine)        ; its name is off the top of the screen. AddPage knows whose tasks these are
                 out.Push({title: "", y: r.a, tasks: [], complete: false, face: 0, a: r.a}), mine := true
@@ -116,6 +124,53 @@ OpenQuests() {
 CloseQuests() {
     if MenuShows()
         PointAt(84, offsetY + 120), Nap(70), Click(), Nap(150), PointAt(350, offsetY + 100), Nap(350)
+}
+; ---------------------------------------------------------------- pinning
+; Ticks the box of this one quest and unticks all others, so the small list on the screen shows just what it's working on. "" unpins all
+global PinnedQuest := "?"
+SameTitle(a, b) => a = b || Letters(StrLower(a), StrLower(b)) <= StrLen(b) // 8
+PinOnly(title) {
+    global PinnedQuest
+    if (PinnedQuest = title)
+        return true
+    Status(title = "" ? "Unpinning your quests" : "Pinning " title), Steer("")
+    if !OpenQuests()
+        return false
+    PointAt(150, offsetY + 300)
+    loop 50
+        Click("WheelUp 1"), Nap(12)
+    Nap(450), before := "", same := 0, found := title = "", clicks := Map(), old := PinnedQuest, freed := old = ""
+    loop 90 {
+        UpdateWindow(), bmp := Grab(windowX "|" windowY "|" windowWidth "|" windowHeight), now := "", click1 := 0
+        for q in ReadMenu(bmp, false) {
+            now .= q.a " " q.tasks.Length " "
+            if (click1 || !q.HasProp("bar") || !q.pin && found && (freed || old = "?"))
+                continue
+            name := MenuTitle(bmp, q.bar.a, q.bar.b, q.event), want := title != "" && SameTitle(name, title)
+            if (old != "?" && !q.pin && SameTitle(name, old))
+                freed := true
+            if (want && q.pin)
+                found := true
+            else if (q.pin != want && clicks.Get(name, 0) < 2)
+                clicks[name] := clicks.Get(name, 0) + 1, click1 := (q.bar.a + q.bar.b) // 2
+        }
+        Gdip_DisposeImage(bmp)
+        if click1 {
+            PointAt(290, click1), Nap(80), Click(), Nap(120), PointAt(150, offsetY + 300), Nap(250), before := ""
+            continue                    ; the same page once more, to see if it worked
+        }
+        if (found && freed)             ; it knew what was pinned, so there's nothing more to look for
+            break
+        same := now = before ? same + 1 : 0, before := now
+        if (same >= 2)
+            break
+        Click("WheelDown 1"), Nap(same ? 450 : 330)
+    }
+    CloseQuests()
+    Log(!found ? "Couldn't find " title " to pin it" : title = "" ? "Nothing pinned" : "Pinned only " title)
+    static missed := 0
+    missed := found ? 0 : missed + 1, PinnedQuest := found || missed >= 3 ? title : "?"
+    return found
 }
 ; ---------------------------------------------------------------- typos
 ; How many letters two words differ

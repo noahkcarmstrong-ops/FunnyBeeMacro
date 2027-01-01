@@ -175,7 +175,7 @@ ReadQuests(mode := "", bmp := 0) {
         }
     }
     for q in list
-        q.tasks := Left(q.every)
+        q.tasks := Left(q.every), q.complete := q.complete || q.every.Length && !q.tasks.Length
     if own
         Gdip_DisposeImage(bmp)
     SeenQuests(list)

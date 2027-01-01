@@ -61,7 +61,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Scene.ahk
 
 global VERSION := "0.48"
-global NEWS := "New menu with tabs: click your zone, see all your quests with progress bars, and settings for your account. It also knows where it is by the walls and rocks around a zone."    ; the popup after an update says this. Change it with every VERSION
+global NEWS := "New menu with tabs: click your zone, see all your quests with progress bars, and settings for your account. Quests: it works on one at a time, pins only that one, and the box on the side says what it does now, what's next and which mob it waits for."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Most optimal", "Figure 8", "Sweep", "Snake", "X snake", "Corner snake", "Squares", "Diamonds", "Lines"]
 global GOALS := ["Until I press Stop", "Honey", "Minutes", "Bags"]
@@ -206,7 +206,11 @@ BuildHud() {
     H.width := 1
     H.info := Hud.AddText(Box(12, 78, 266, 20) "+0x200 Center", "")
     H.boost := Hud.AddText(Box(12, 98, 266, 20) "+0x200 Center", "")
-    H.shown := false
+    Font(Hud, 9)
+    H.plan := []
+    loop 3
+        H.plan.Push(Hud.AddText(Box(10, 122 + (A_Index - 1) * 19, 270, 18) "+0x200", ""))
+    H.shown := false, H.tall := 124
 }
 UpdateHud() {
     if (!Running || S["Chams"] != "On" || !WinActive(S["Target"]))
@@ -229,15 +233,23 @@ UpdateHud() {
     if (width != H.width)
         H.bar.Move(, , width), H.width := width, H.bar.Redraw(), WinRedraw(Hud)
     SetText(H.info, InfoLine())
+    tall := 124
+    if Quest.on {                       ; now, next, and what it's waiting for
+        try lines := [PlanNow(), PlanNext(), PlanLook()]
+        catch
+            lines := ["", "", ""]
+        for i, line in lines
+            SetText(H.plan[i], StrLen(line) > 40 ? SubStr(line, 1, 38) ".." : line), (line != "") && tall := 124 + i * 19 + 4
+    }
     try WinGetClientPos &x, &y, &w, &h2, hwnd
     catch
         return
     px := InStr(S["HudCorner"], "left") ? x + P(14) : x + w - P(304)
-    py := InStr(S["HudCorner"], "Top") ? y + P(90) : y + h2 - P(140)
-    if !H.shown {
-        Hud.Show("NoActivate w" P(290) " h" P(124) " x" px " y" py)
+    py := InStr(S["HudCorner"], "Top") ? y + P(90) : y + h2 - P(tall + 16)
+    if (!H.shown || tall != H.tall) {
+        H.tall := tall, Hud.Show("NoActivate w" P(290) " h" P(tall) " x" px " y" py)
         WinSetTransparent 245, Hud
-        WinSetRegion "0-0 w" P(290) " h" P(124) " r" P(18) "-" P(18), Hud
+        WinSetRegion "0-0 w" P(290) " h" P(tall) " r" P(18) "-" P(18), Hud
         H.shown := true
     } else
         Hud.Move(px, py)
@@ -2066,6 +2078,7 @@ FarmTrip() {
             return true
         if !PickJob()
             throw StopRun("The rest needs you: " Quest.tasks[1].text WhyNot(Quest.tasks[1]))
+        PinOnly(Quest.all ? Quest.active : Quest.title)        ; only this one on the screen. Its bars say exactly how far it is
         if AntsDue() {
             AntTrip()
             return true

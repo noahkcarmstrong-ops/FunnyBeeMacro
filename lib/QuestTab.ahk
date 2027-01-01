@@ -136,9 +136,12 @@ ScanAt(now := 0) {
     static at := -999999
     return now ? at := now : at
 }
-; Every quest there is, as it stands right now. For at the hive, because it takes a few seconds
-WholeList(old := 15000) {
-    if (A_TickCount - ScanAt() > old)
+; Every quest there is. It remembers them, so the menu only gets read again when they're an hour old, or right away with 0: after handing one in
+; or getting a new one. How far the quest it's working on is comes from the one that's pinned on the screen
+WholeList(minutes := 60) {
+    known := 99999
+    try known := DateDiff(A_Now, QTab.at, "Minutes")
+    if (!QTab.list.Length || !minutes || known >= minutes)
         ScanQuests()
     list := []
     for q in QTab.list
@@ -223,6 +226,8 @@ KeepQuests(list, save := true) {
 }
 ; How far the whole quest is, what it can't do, and how long the rest takes
 CountUp(q) {
+    if (q.tasks.Length && !Left(q.tasks).Length)      ; every single task is done, so the quest is
+        q.complete := true
     sum := q.no := 0
     for t in q.tasks
         sum += Min(100, t.pct), q.no += t.kind = "" && t.pct < 100
