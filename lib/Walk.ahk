@@ -50,6 +50,8 @@ TrackNow(speed)
 	part := side && ahead ? 0.70711 : 1
 	PosX += side * gone * part, PosY += ahead * gone * part
 	OdoX += side * gone * part, OdoY += ahead * gone * part
+	if !Here
+		WorldStep(side * gone * part, ahead * gone * part)
 	Trail.Push([now * 1000 / freq, OdoX, OdoY])
 	if (Trail.Length > 60)
 		Trail.RemoveAt(1, 20)

@@ -47,6 +47,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Chams.ahk
 #Include lib\Flowers.ahk
 #Include lib\Patterns.ahk
+#Include lib\World.ahk
 
 global VERSION := "0.47"
 global NEWS := "It hops so mobs can't hit you, has a new ESP with token timers, and finds the way home much better."    ; the popup after an update says this. Change it with every VERSION
@@ -1544,6 +1545,7 @@ RunSteps(list) {
                     return
                 }
             case "glide": KeyDown("space"), Sleep(1), KeyUp("space"), Sleep(1), KeyDown("space"), Sleep(1), KeyUp("space")
+            case "flyhome": FlyHome(WORLD[Stat.field][3])
             case "drop": KeyDown("space"), Sleep(1), KeyUp("space")
             default:
                 if (step = "s 2.7" && i = list.Length && AtHive() && OnPad())      ; already standing on our own pad
@@ -1587,7 +1589,7 @@ EndsAtRamp() => HOMES.Has(Stat.field) && (home := HOMES[Stat.field])[home.Length
 ; The way home ends up against the wall of hives. A bump on the way can leave you short of it, so go on until nothing moves anymore
 UpToWall() {
     FinishTurn(), was := ViewPoints(), more := 0
-    while (more < 30) {
+    while (more < 45) {
         Steer("w"), Walk(3), more += 3, now := ViewPoints()
         if (ViewChange(was, now) < 38)
             break
@@ -1596,6 +1598,7 @@ UpToWall() {
     Steer("")
     if (more > 3)
         Log("The hives were " more - 3 " tiles further")
+    Log("On the map: " Round(WX) ", " Round(WZ) ". The hives are at " HIVE_Z)
     if HivesInSight()
         return true
     Log("No hives here, so I'm somewhere else"), Snapshot("no-hives")
@@ -2038,6 +2041,7 @@ GoHome() {
     field := Stat.field
     global Here := 0
     global RouteMissed := false
+    SetWorld(field, PosX, PosY)
     ; The long legs go gliding, that's about twice as fast as running
     ; Off until each one has proven itself: [Test] glide=1
     fast := Tour.list.Length && IniRead(INI, "Test", "glide", "0") = "1" && S["Glider"] != "None"
