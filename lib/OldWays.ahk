@@ -46,7 +46,7 @@ global BLUEWAYS := Map(
     ; wrong as soon as something bumped it on the way
     "Dandelion", ["turn 2", "w 28", "hive 5"],
     "Mushroom", ["turn -4", "w 6.1", "wd 6.5", "w 46", "hive 3"],
-    "Blue Flower", ["turn 2", "d 17.5", "wd 30", "d 12", "wd 25", "w 24", "hive 3"],
+    "Blue Flower", ["turn 2", "d 17.5", "wd 30", "d 12", "wd 25", "w 24", "hive 2"],
     "Clover", ["turn 0", "d 32.2", "w 6.6", "wd 38.1", "hive 5"],
     "Strawberry", ["turn -2", "wa 9.2", "a 14.9", "w 62.4", "wd 17", "w 20", "hive 2"],
     "Spider", ["turn -4", "wd 25", "w 26.2", "w 44", "hive 3"],
@@ -86,18 +86,16 @@ HiveFrom(at) {
     skip := known ? Max(0, far - 7) : 0
     if skip
         Move(way, skip)
-    ; Short steps from here. With Haste and a bear it ran past the button before the game even showed it
-    if SeekPad(way, far - skip + 14, 2)
-        return true
-    ; Nothing. Maybe it stood behind the sign in front of the hives, or in a gap. So up to the wall again from here, and back over the whole stretch
-    if !UpToWall()
-        return false
-    Move("s", 5), Steer("")
-    if SeekPad(back, known ? 32 : 55, 2)
-        return true
-    Move("w", 1), Steer("")             ; some hives are thicker, so a bit closer to the wall, and slowly
-    if SeekPad(way, known ? 34 : 55, 1.5)
-        return true
+    ; Short steps from here: with Haste and a bear it ran past the button before the game even showed it. Close by first, then further out.
+    ; Never far to the right at once, behind hive 1 is the ramp
+    for pass in [[way, far - skip + 7, 2], [back, 18, 2], "wall", [way, 24, 2], [back, 40, 1.5]] {
+        if !IsObject(pass) {            ; nothing. Maybe it stood behind the sign in front of the hives, or in a gap. So up to the wall again
+            if !UpToWall()
+                return false
+            Move("s", 5), Steer("")
+        } else if SeekPad(pass*)
+            return true
+    }
     Log("Landed by the hives, but no button"), Snapshot("no-pad")
     return false                        ; no walking around: GoHome knows what to do when it's lost
 }
@@ -123,10 +121,14 @@ SeekPad(way, far, step) {
                     return true
             }
         }
-        ; Somebody else's: "Send a trade request", or the red "has Disabled Trade Requests". Never step back for that, run on until it's gone
-        Steer(way), on := 0
-        while ((PromptBlue() >= 20 || MakingHoney()) && on < 9)
-            Walk(0.5), on += 0.5
+        ; Somebody else's: "Send a trade request", or the red "has Disabled Trade Requests". It hangs around your friend, and he can stand right
+        ; next to your hive. So go on in small steps and look for your own button at every one
+        on := 0
+        while ((PromptBlue() >= 20 || MakingHoney()) && on < 9) {
+            Move(way, 1.3), Steer(""), Wait(200), on += 1.3
+            if (SeesPrompt("makehoney") || PromptBlue() >= 20 && AtHive())
+                return true
+        }
         gone += on
     }
     Steer("")
