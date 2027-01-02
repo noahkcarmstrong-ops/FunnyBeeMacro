@@ -2,7 +2,7 @@
 global SETTING_TABS := ["Farm", "Quests", "You", "Tokens", "Safety", "Screen"]
 global OPTION_DEFAULTS := Map("Bees", "", "SpeedMode", "Auto", "Field2", "None", "Field3", "None", "SwitchMinutes", 20, "SellAt", 95, "GoHome", "Fastest"
     , "Tokens", "All", "Reach", "Whole zone", "Favorite", "None", "Mobs", "Dodge", "LeaveAt", 45, "Deadly", "Leave", "LostReset", "On"
-    , "ChamZone", "On", "ChamTokens", "On", "ChamMobs", "On")
+    , "ChamZone", "On", "ChamTokens", "On", "ChamMobs", "On", "Theme", "Funny Bee")
 OptionRows() => [
     {tab: "Farm", key: "Quest", label: "Quest is on", hint: "click: stop it", act: () => PickQuest("Off"), show: (*) => !NoQuest()},
     {tab: "Farm", key: "Field", label: "Zone", list: FIELDS},
@@ -32,6 +32,7 @@ OptionRows() => [
     {tab: "Safety", key: "Night", label: "Never stop", list: ["On", "Off"]},
     {tab: "Safety", key: "ConvertMinutes", label: "At hive max", hint: "minutes"},
     {tab: "Safety", key: "MaxHours", label: "Stop after", hint: "hours"},
+    {tab: "Screen", key: "Theme", label: "Theme", list: THEMES},
     {tab: "Screen", key: "Chams", label: "ESP  F6", list: ["Off", "On"]},
     {tab: "Screen", key: "ChamZone", label: "Zone outline", list: ["On", "Off"], show: (*) => S["Chams"] = "On"},
     {tab: "Screen", key: "ChamTokens", label: "Token rings", list: ["On", "Off"], show: (*) => S["Chams"] = "On"},
