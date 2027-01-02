@@ -62,7 +62,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\OldWays.ahk
 #Include lib\Scene.ahk
 
-global VERSION := "0.48.9"
+global VERSION := "0.48.10"
 global NEWS := "Much faster ways home: short cuts, the blue and yellow cannon, and straight to your own hive. Gets unstuck by itself way more often. New menu with tabs: click your zone and see all your quests with progress bars."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Most optimal", "Figure 8", "Sweep", "Snake", "X snake", "Corner snake", "Squares", "Diamonds", "Lines"]
@@ -147,7 +147,7 @@ FileStamp() {
 LoadSettings() {
     defaults := Map("Field", "Strawberry", "Pattern", "Most optimal", "Speed", 28, "Goal", GOALS[1]
         , "GoalAmount", 10, "Quest", "Off", "MaxHours", 8, "SprinklerKey", 1, "ResetWait", 8, "ConvertMinutes", 10
-        , "Travel", "Smart", "Glider", "Glider", "Sprinkler", "Silver (2)", "StuckMinutes", 2, "Debug", 1, "BarLeft", "", "BarRight", "", "BarY", "", "HudCorner", "Bottom left", "Extras", "Off", "Chams", "Off", "Night", "On", "Server", "", "JoinTest", ""
+        , "Travel", "Smart", "Glider", "Glider", "Sprinkler", "Silver (2)", "StuckMinutes", 2, "Debug", 1, "BarLeft", "", "BarRight", "", "BarY", "", "HudCorner", "Bottom right", "Extras", "Off", "Chams", "Off", "Night", "On", "Server", "", "JoinTest", ""
         , "Target", "ahk_exe RobloxPlayerBeta.exe")
     for group in [defaults, OPTION_DEFAULTS]
         for key, def in group

@@ -38,7 +38,7 @@ OptionRows() => [
     {tab: "Screen", key: "ChamZone", label: "Zone outline", list: ["On", "Off"], show: (*) => S["Chams"] = "On"},
     {tab: "Screen", key: "ChamTokens", label: "Token rings", list: ["On", "Off"], show: (*) => S["Chams"] = "On"},
     {tab: "Screen", key: "ChamMobs", label: "Mob boxes", list: ["On", "Off"], show: (*) => S["Chams"] = "On"},
-    {tab: "Screen", key: "HudCorner", label: "Info box", list: ["Bottom left", "Bottom right", "Top left", "Top right"]}]
+    {tab: "Screen", key: "HudCorner", label: "Info box", list: ["Bottom right", "Bottom left", "Top left", "Top right"]}]
 TabHint() => Map("Quests", QuestFoot(), "You", "Your account, so it knows what you can do", "Pick", "Click a zone to pick it", "Hive", MyHive() ? "Yours is number " MyHive() : "Click the one that is yours", "Tokens", "What it runs after"
     , "Safety", "When it dodges, leaves or resets", "Screen", "What you see while it works")[Ui.tab]
 
