@@ -167,12 +167,12 @@ ClaimQuests() {
     }
     GetQuest()
     if (!Quest.tasks.Length && Quest.field = "")
-        EndQuests("Nothing left that I can do by myself in your quests.")
+        EndQuests(ChosenOnly() && !Quest.order.Length ? "All the quests you selected are done!" : "Nothing left that I can do by myself in your quests.")
 }
 ; Bears that never run out of quests: Polar Bear right away, Brown and Black Bear once an hour. Who has nothing for us in the list right now?
 global ENDLESS := ["Polar Bear", "Brown Bear", "Black Bear"]
 NeedsQuest() {
-    if (!Extras() || !Quest.all || !QTab.list.Length)
+    if (!Extras() || !Quest.all || ChosenOnly() || !QTab.list.Length)
         return ""
     for name in ENDLESS {
         g := GIVERS[name], has := false
@@ -238,6 +238,12 @@ AfterVisit(before, q) {
 NextQuest(before, list, claimed) {
     global Quest
     LogQuests(list)
+    if ChosenOnly() {                   ; handed in, so off your selection
+        i := Quest.order.Length
+        while (i > 0)
+            FindSame([claimed], Quest.order[i]) && Quest.order.RemoveAt(i), i--
+        S["Quest"] := JoinPicks(Quest.order), SaveSettings()
+    }
     if Quest.all {
         now := QuestNow(list), Quest.tasks := now.tasks, Quest.field := ""
         PickJob()

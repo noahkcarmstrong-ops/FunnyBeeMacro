@@ -251,7 +251,7 @@ FindQuest(list, title) {
 SetupQuest(skipIt := false) {
     global Quest
     Quest := {on: false, all: false, saw: false, skipped: "", title: "", tasks: [], field: "", mob: "", until: 0, line: "", eta: -1, done: false
-        , gone: 0, missing: 0, last: 0, changed: 0, all: false, saw: false, skipped: "", newKeys: "", startKey: "", startHave: 0, startTime: 0, active: "", tried: 0, ready: 0}
+        , gone: 0, missing: 0, last: 0, changed: 0, all: false, saw: false, skipped: "", newKeys: "", startKey: "", startHave: 0, startTime: 0, active: "", tried: 0, ready: 0, order: Picked()}
     if (S["Quest"] = "Off" || skipIt)
         return ""
     Sleep 400
@@ -265,6 +265,13 @@ SetupQuest(skipIt := false) {
         Quest.all := true, pick := QuestNow(list)
         if (!pick.tasks.Length && !CanClaim(list) && NeedsQuest() = "")
             return pick.complete ? "All your quests are done! Go claim them." : "I can't do any of these quests by myself yet."
+    } else if (Quest.order.Length > 1) {     ; several, in the order you clicked them
+        Quest.all := true, mine := InOrder(list)
+        if !mine.Length
+            return "I can't see the quests you selected in your list. Press Refresh and select them again."
+        pick := QuestNow(list)
+        if (!pick.tasks.Length && !CanClaim(mine))
+            return pick.complete ? "The quests you selected are done! Go claim them." : "What's left of the quests you selected needs you."
     } else if (S["Quest"] = "Fastest one") {
         for q in list
             if (CanDo(q) && (!pick || Minutes(q) < Minutes(pick)))
@@ -342,7 +349,7 @@ PlanNext() {
             return "Next: " BoxText(t)
     mine := Quest.HasProp("active") && Quest.active != "" ? Quest.active : Quest.title
     if Quest.all
-        for q in QTab.list
+        for q in ChosenOnly() ? InOrder(QTab.list) : QTab.list
             if (q.title != mine && !q.complete && q.tasks.Length && q.no < q.tasks.Length)
                 return "Next: " q.title
     return "Next: hand it in"
@@ -443,14 +450,27 @@ SortFields() {
     }
 }
 ; What's left to do, from the quest you picked or from all of them together.
+; The quests you selected, first one first. Empty with "all of them" or none
+Picked() => S["Quest"] ~= "^(Off|Fastest one|All of them)?$" ? [] : StrSplit(S["Quest"], "|")
+ChosenOnly() => Quest.all && Quest.HasProp("order") && S["Quest"] != ALL_QUESTS
+InOrder(list) {
+    out := []
+    for title in Quest.order
+        if (q := FindSame(list, title))
+            out.Push(q)
+    return out
+}
 QuestNow(list) {
     if !Quest.all
         return FindQuest(list, Quest.title) || ((q := FindQuest(QTab.list, Quest.title)) ? Running1(q) : 0)      ; not pinned? Then the way we last saw it
-    out := {title: "All quests", tasks: [], bars: false, complete: list.Length > 0}, Quest.skipped := ""
+    out := {title: "All quests", tasks: [], bars: false, complete: list.Length > 0 || ChosenOnly()}, Quest.skipped := ""
     list := list.Clone()
     for q in QTab.list                  ; the ones that aren't pinned on the screen count too
         if !FindSame(list, q.title)
             list.Push(Running1(q))
+    mine := ChosenOnly()
+    if mine
+        list := InOrder(list)
     best := 0, top := -1
     for one in list {                   ; one quest at a time: the most finished one that has something to do right now
         if one.complete
@@ -466,7 +486,7 @@ QuestNow(list) {
         pct := 0, every := one.HasProp("every") ? one.every : one.tasks
         for t in every
             pct += Min(100, t.pct) / every.Length
-        score := (ready ? 1000 : 0) + pct + (Quest.HasProp("active") && Quest.active = one.title ? 15 : 0)
+        score := (ready ? 1000 : 0) + (mine ? 500 - A_Index : pct) + (Quest.HasProp("active") && Quest.active = one.title && !mine ? 15 : 0)
         if (score > top)
             best := one, top := score, out.tasks := can
     }
@@ -474,7 +494,7 @@ QuestNow(list) {
         out.title := best.title, Quest.active := best.title
     else
         Quest.active := ""
-    return list.Length ? out : 0
+    return list.Length || mine ? out : 0       ; none of yours left in the list means they are all handed in
 }
 ; Back at the hive with nothing left in the quest: look again from here, so one bad background
 ; can't end it early.
