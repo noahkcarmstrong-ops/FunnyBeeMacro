@@ -149,3 +149,8 @@ and the whole pinning once more when it failed. Pretend game with 12% of clicks 
 The bar was full right when it left the hive, and it only checked the menu one trip later. Now it makes sure before leaving. Same 6 pretend quests:
 old version 4 useless trips (72 trips), new one 0 (66 trips). Also fixed: a crash on a quest line that couldn't be read at all (23:42 and 23:53).
 Real game: Mountain Top 20 million finished by itself, then went on to Dandelion. Pinning with 0.48.18 had no missed click anymore.
+
+## Jan 2, 00:47: left the hive while the bees were still making honey (fixed in 0.48.20)
+487,009 of 3.3 million (15%) came back into the bag. It says 0 as soon as the bees took the pollen, and what they haven't finished comes back when you
+leave. Now it waits until your honey stands still for 3 seconds, and logs how long the bees needed after the 0. Pretend bags with 2.5 seconds: none left early
+unless the bees pause for longer than that. Not seen in the real game yet.

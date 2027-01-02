@@ -62,7 +62,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\OldWays.ahk
 #Include lib\Scene.ahk
 
-global VERSION := "0.48.19"
+global VERSION := "0.48.20"
 global NEWS := "Always starts in the right direction after a reset, also at hive 1. Sees every bear form. Updates arrive within seconds."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Most optimal", "Figure 8", "Sweep", "Snake", "X snake", "Corner snake", "Squares", "Diamonds", "Lines"]
@@ -320,6 +320,24 @@ Calibrate() {
     ShowSetup()
     Log("Pollen bar set: " left "-" right " y" y ", window " w ", screen " A_ScreenWidth "x" A_ScreenHeight " at " Round(A_ScreenDPI / 0.96) "%, game buttons x" UiSize)
     Tell("Found the pollen bar. It reads " Round(PollenPct()) "% full right now.")
+}
+; The numbers of your honey at the top, as a row of dots. Only for seeing whether it changes
+HoneyLook() {
+    UpdateWindow()
+    bmp := Grab(windowX + windowWidth // 2 - 241 "|" windowY + offsetY + 16 "|220|28"), out := ""
+    loop 9 {
+        y := A_Index * 3 - 1
+        loop 73
+            c := Gdip_GetPixel(bmp, A_Index * 3 - 1, y), out .= (c >> 16 & 255) > 215 && (c >> 16 & 255) - (c & 255) > 50 ? 1 : 0
+    }
+    Gdip_DisposeImage(bmp)
+    return out
+}
+SameLook(a, b) {
+    off := 0
+    loop parse a
+        off += A_LoopField != SubStr(b, A_Index, 1)
+    return off <= 3
 }
 PollenPct() {
     hwnd := WinExist(S["Target"])
@@ -2747,16 +2765,22 @@ Convert(again := false) {
     if !MakingHoney()
         Tap("e")
     empty := 0
-    low := start1 := p, lowTime := start := A_TickCount, tries := 1
+    low := start1 := p, lowTime := start := A_TickCount, tries := 1, honey := HoneyLook(), still := emptyAt := 0
     loop {
         Wait(500)
         Stat.pct := p := PollenPct()
         empty := p = 0 && !MakingHoney() ? empty + 1 : 0
-        if (empty >= 2) {               ; empty, and the prompt is back to normal
+        ; The bag says 0 as soon as the bees took the last of it, but they're still making honey out of that. Leave now and they put it back: up to
+        ; 15% of a bag. While they work your honey goes up, so go when it has stood still for 3 seconds
+        now := HoneyLook()
+        if (p > 0 || !SameLook(honey, now))
+            still := A_TickCount, lowTime := p > 0 || MakingHoney() ? lowTime : A_TickCount
+        honey := now, emptyAt := p > 0 ? 0 : emptyAt || A_TickCount
+        if (empty >= 2 && (A_TickCount - still >= 3000 || A_TickCount - emptyAt > 120000)) {      ; empty, and the prompt is back to normal
             if counts
                 Stat.bags++
             global GoodAt := A_TickCount
-            Log("Converted. Bags: " Stat.bags), NextTurn()
+            Log("Converted. Bags: " Stat.bags ". The bees needed " Round((still - emptyAt) / 1000, 1) " s more after the bag was empty"), NextTurn()
             return true
         }
         if (p < low)
