@@ -127,7 +127,7 @@ BuildMenu() {
     Ui.tabBtns := []
     for name in SETTING_TABS
         b := AddBtn(name, 0, 0, OpenTab.Bind(name), "tab"), b.tab := name, Ui.tabBtns.Push(b)
-    Ui.drop := Spring(13, 320, 24), Ui.fade := Spring(1, 300, 35), Ui.tabs := Spring(1, 300, 26), Ui.panel := Spring(0, 300, 26), ColorTabs(), BuildQuestTab(), Ui.zones := Spring(0, 300, 26), BuildZoneTab()
+    Ui.drop := Spring(13, 320, 24), Ui.fade := Spring(1, 300, 35), Ui.tabs := Spring(1, 300, 26), Ui.panel := Spring(0, 300, 26), ColorTabs(), BuildQuestTab(), Ui.zones := Spring(0, 300, 26), BuildZoneTab(), BuildHivePage()
     Ui.tools := Spring(NoQuest() ? 1 : 0, 300, 26)
     Ui.h := Spring(TargetHeight(), 300, 26)
     Menu1.OnEvent("Close", (*) => ExitApp())
@@ -150,10 +150,11 @@ RowGap() => 36
 RowOn(d) => (d.HasProp("tab") ? d.tab : "Farm") = Ui.tab && (!d.HasProp("show") || d.show())
 OpenTab(name) {
     StopEdit()
+    global ZTAB_H := name = "Hive" ? 200 : 424
     Ui.tab := name, ColorTabs(), ShowRows()
 }
 ColorTabs() {
-    at := Ui.tab = "Pick" ? "Farm" : Ui.tab
+    at := Ui.tab = "Pick" ? "Farm" : Ui.tab = "Hive" ? "You" : Ui.tab
     for b in Ui.tabBtns
         b.face := b.tab = at ? 0xFF9D14 : 0xF7E98A, b.lip := b.tab = at ? 0xB07515 : 0xC9B43A, b.tab = at && (Ui.drop.to := 13 + (A_Index - 1) * 56.2)
 }
@@ -164,7 +165,7 @@ ShowRows() {
     if (Theme.flat && shown != Ui.tab)
         Ui.fade.v := 0
     shown := Ui.tab, Ui.fade.to := 1
-    Calm(Ui.panel, Ui.tab = "Quests" ? 1 : 0), Calm(Ui.zones, Ui.tab = "Pick" ? 1 : 0), Calm(Ui.tools, Ui.tab = "Farm" ? 1 : 0)
+    Calm(Ui.panel, Ui.tab = "Quests" ? 1 : 0), Calm(Ui.zones, Ui.tab = "Pick" || Ui.tab = "Hive" ? 1 : 0), Calm(Ui.tools, Ui.tab = "Farm" ? 1 : 0)
     was := Ui.h.v, Calm(Ui.h, TargetHeight())
     if (Ui.h.v != was)
         ShapeMenu()
@@ -219,6 +220,8 @@ RowText(row) {
         return text = "" ? "Paste link" : "Saved"
     if (row.d.key = "Quest" && Picked().Length > 1)
         return Picked().Length " quests"
+    if (row.d.key = "HiveNr")
+        return MyHive() ? "Hive " MyHive() : "Not set"
     if (row.d.key = "Bees" && text = "" && Ui.edit != row)
         return "?"
     if (row.d.key = "GoalAmount" && S["Goal"] = HoneyGoal && Ui.edit != row && IsNumber(text))
@@ -545,7 +548,7 @@ PaintMenu(gfx, all := false) {
         parts.Push({id: "quests", a: y - 2, b: y + QTAB_H * Ui.panel.v + 2, sig: Ui.panel.v " " shade " " QuestSig(), draw: PaintQuests.Bind(gfx, y, shade * Max(0, Min(1, Ui.panel.v)))})
     y += QTAB_H * Ui.panel.v
     if (Ui.zones.v > 0.02)
-        parts.Push({id: "zones", a: y - 2, b: y + ZTAB_H * Ui.zones.v + 2, sig: Ui.zones.v " " shade " " ZoneSig(), draw: PaintZones.Bind(gfx, y, shade * Max(0, Min(1, Ui.zones.v)))})
+        parts.Push({id: "zones", a: y - 2, b: y + ZTAB_H * Ui.zones.v + 2, sig: Ui.zones.v " " shade " " (Ui.tab = "Hive" ? HiveSig() : ZoneSig()), draw: PaintZones.Bind(gfx, y, shade * Max(0, Min(1, Ui.zones.v)))})
     y += ZTAB_H * Ui.zones.v
     for row in Ui.rows {
         o := Max(0, Min(1, row.open.v))
@@ -571,7 +574,7 @@ PaintMenu(gfx, all := false) {
         parts.Push({id: "mid", a: y + 47, b: y + 94, sig: base Looks(Ui.go) Looks(Ui.here), draw: PaintMid.Bind(gfx, y - 20 * (1 - open), fade)})
     }
     y -= 84 - 42 * open
-    parts.Push({id: "foot", a: y + 134, b: H1 + 4, sig: base H1 Ui.tab S["Field"] S["BarY"] SpeedText() Upd.state Sight.state, draw: PaintFoot.Bind(gfx, y, alpha)})
+    parts.Push({id: "foot", a: y + 134, b: H1 + 4, sig: base H1 Ui.tab MyHive() S["Field"] S["BarY"] SpeedText() Upd.state Sight.state, draw: PaintFoot.Bind(gfx, y, alpha)})
     parts.Push({id: "top", a: 0, b: 61, sig: Theme.flat ? Theme.name Looks(Ui.min) Looks(Ui.close) : t, draw: Honey.Bind(gfx, t)})     ; last, the honey hangs over the rows
     redo := []
     for part in parts {
