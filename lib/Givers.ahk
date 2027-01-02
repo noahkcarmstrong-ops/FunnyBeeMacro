@@ -217,7 +217,7 @@ GetQuest() {
 ; The same quest in another look at the list. Titles can come out a letter or two different.
 FindSame(list, title) {
     for q in list
-        if (Abs(StrLen(q.title) - StrLen(title)) <= 2 && Near(q.title, title) <= Max(1, StrLen(title) // 9))
+        if (!OtherNumber(q.title, title) && Abs(StrLen(q.title) - StrLen(title)) <= 2 && Near(q.title, title) <= Max(1, StrLen(title) // 9))
             return q
     return 0
 }

@@ -46,10 +46,11 @@ MenuRuns(bmp) {
     }
     for r in runs
         if (r.k = "b") {
-            green := 0                  ; along the very top of the bar, where no letters are
-            loop 284
-                green += Px(10 + A_Index, r.a + 3) = "g"
-            r.pct := green >= 280 ? 100 : green / 2.84
+            far := 8                    ; along the very top of the bar, where no letters are: how far the green goes, from 9 to 296
+            loop 287
+                if (Px(9 + A_Index, r.a + 3) = "g")
+                    far := 9 + A_Index
+            r.full := far >= 293, r.pct := Min(99.9, Max(0, (far - 8) / 2.88))      ; 99% looks full too. ReadBar only calls it done when the words say so
         }
         else {                          ; the box behind the name. A tick is 18 bright dots in it, without one there's not a single one
             r.pin := 0, mid := (r.a + r.b) // 2
@@ -282,7 +283,9 @@ CloseQuests() {
 ; ---------------------------------------------------------------- pinning
 ; Ticks the box of this one quest and unticks all others, so the small list on the screen shows just what it's working on. "" unpins all
 global PinnedQuest := "?"
-SameTitle(a, b) => a = b || Letters(StrLower(a), StrLower(b)) <= StrLen(b) // 8
+; "Star Journey 1" and "Star Journey 2" are one letter apart and still two quests
+OtherNumber(a, b) => RegExMatch(a, "(\d+)\W*$", &m) && RegExMatch(b, "(\d+)\W*$", &n) && m[1] != n[1]
+SameTitle(a, b) => a = b || !OtherNumber(a, b) && Letters(StrLower(a), StrLower(b)) <= StrLen(b) // 8
 PinOnly(title) {
     global PinnedQuest
     if (PinnedQuest = title)

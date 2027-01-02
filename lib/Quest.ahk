@@ -1,6 +1,6 @@
 ﻿; Quests: reads the quest list on the left of the screen, picks what to do next, and knows when
 ; the quest is finished. Finished tasks disappear from the list in the game.
-global Quest := {on: false, all: false, saw: false, skipped: "", title: "", tasks: [], field: "", mob: "", until: 0, line: "", eta: -1, done: false}
+global Quest := {check: false, on: false, all: false, saw: false, skipped: "", title: "", tasks: [], field: "", mob: "", until: 0, line: "", eta: -1, done: false}
 global MobSeen := Map()                 ; when we last went after the mobs of each field
 ; New parts that nobody tried in the real game yet: ants, claiming quests, visiting free places. Off unless you turn it on.
 Extras() => S["Extras"] = "On"
@@ -152,7 +152,7 @@ ReadTask(t) {
         t.pct := Min(100, t.have * 100 / t.need)
     if SortTask(t, text)                ; lib\Places.ahk: everything that isn't pollen, petals or a normal mob
         return
-    if (Near(text, "Defeat") <= 1) {
+    if (Near(text, "Defeat") <= 1 || AntName(text) != "" && !RegExMatch(text, "i)collect|pollen|field|token|goo\b")) {      ; only "Defeat" ever goes with ants
         if ((ant := AntName(text)) != "")
             return (t.kind := "ant", t.mob := ant)
         for mob, info in MOBS
@@ -171,7 +171,8 @@ ReadTask(t) {
         t.petals := true
         return
     }
-    if (Near(text, "Pollen") <= 1 || t.need >= 1000 && RegExMatch(text, "i)^\W*collect [\d.,]+ (red|blue|white)\b") && !RegExMatch(text, "i)token|petal|goo")) {
+    if (Near(text, "Pollen") <= 1 || t.need >= 1000 && RegExMatch(text, "i)^\W*collect [\d.,]+ (red|blue|white)\b") && !RegExMatch(text, "i)token|petal|goo")
+        || t.need >= 1000 && RegExMatch(text, "i)^\W*collect .*\bfrom (the )?\w") && !RegExMatch(text, "i)token|petal|goo|nectar|planter|lobs?\b")) {     ; "2.700.000 n from the Spider Field": nothing else comes in thousands from a field
         t.kind := "pollen"
         best := 2
         for f in FIELDS {
@@ -257,6 +258,8 @@ Minutes(q) {                            ; rough guess, only used to compare ques
 FindQuest(list, title) {
     best := 0, bestOff := Max(2, StrLen(title) * 0.3)
     for q in list {
+        if OtherNumber(q.title, title)
+            continue
         off := Near(q.title, title)
         if (off < bestOff)
             best := q, bestOff := off
@@ -267,7 +270,7 @@ FindQuest(list, title) {
 SetupQuest(skipIt := false) {
     global Quest
     Quest := {on: false, all: false, saw: false, skipped: "", title: "", tasks: [], field: "", mob: "", until: 0, line: "", eta: -1, done: false
-        , gone: 0, missing: 0, last: 0, changed: 0, all: false, saw: false, skipped: "", newKeys: "", startKey: "", startHave: 0, startTime: 0, active: "", tried: 0, ready: 0, order: Picked()}
+        , gone: 0, missing: 0, last: 0, changed: 0, all: false, saw: false, skipped: "", newKeys: "", startKey: "", startHave: 0, startTime: 0, active: "", tried: 0, ready: 0, order: Picked(), check: false}
     if (S["Quest"] = "Off" || skipIt)
         return ""
     Sleep 400
@@ -512,16 +515,37 @@ QuestNow(list) {
         Quest.active := ""
     return list.Length || mine ? out : 0       ; none of yours left in the list means they are all handed in
 }
-; Back at the hive with nothing left in the quest: look again from here, so one bad background
-; can't end it early.
+; Only the quest menu can say that it's done: every task in it says "Complete!", or the quest isn't in there anymore, two times in a row
+MenuSaysDone() {
+    Status("Checking in the quest menu if it's done"), gone := 0
+    loop 4 {
+        if !ScanQuests().Length {       ; couldn't read it. That never counts as done
+            Wait(800)
+            continue
+        }
+        Quest.check := false
+        if (!Quest.all && !FindQuest(QTab.list, Quest.title)) {
+            if (++gone >= 2)
+                return (Log(Quest.title " isn't in the quest menu anymore"), true)
+            continue
+        }
+        q := QuestNow([])
+        if (!q || q.complete)
+            return true
+        for t in q.HasProp("every") ? q.every : q.tasks      ; the menu's word goes for a while, whatever the small list says
+            if (t.pct < 100)
+                t.sure := A_TickCount
+        Quest.tasks := q.tasks, Quest.newKeys := ""
+        Log("Not done yet, the quest menu says: " (q.tasks.Length ? TaskText(q.tasks[1]) " " Floor(q.tasks[1].pct) "%" : "something is left"))
+        return false
+    }
+    Log("Couldn't read the quest menu, so I don't call it done")
+    return false
+}
 ConfirmDone() {
     Quest.gone := 0
-    loop 4 {
-        QuestTick(true)
-        if !Quest.gone
-            return false
-        Wait(400)
-    }
+    if !MenuSaysDone()
+        return false
     Snapshot("quest-done")
     Quest.done := true, Quest.line := "Quest done!", PinOnly("")       ; finished, so off the screen
     return true
@@ -530,10 +554,12 @@ ConfirmDone() {
 ; A glance at the quest that's pinned on the side, every 2 seconds and without standing still. It only looks how full the bars are, so that takes
 ; no time. True when one just got full or went away, so it knows right when to stop
 BarsChanged() {
-    static at := 0, was := "", odd := 0
+    static at := 0, was := "", odd := 0, told := -99999
     if (A_TickCount - at < 2000)
         return false
     at := A_TickCount, UpdateWindow(), bmp := Grab(windowX "|" windowY "|" Min(windowWidth, 420) "|" windowHeight), bars := full := 0
+    if BigMenu(bmp)
+        return (Gdip_DisposeImage(bmp), false)
     for q in ReadBoxes(bmp, false)
         for t in q.tasks
             bars++, full += t.pct >= 100
@@ -543,9 +569,9 @@ BarsChanged() {
     if (++odd < 2)                      ; something can hang in front of it for a moment, so it has to look the same twice
         return false
     first := was = "", was := now, odd := 0
-    if !first
-        Log("The quest's bars changed, looking right away")
-    return !first
+    if (first || A_TickCount - told < 10000)
+        return false
+    return (told := A_TickCount, true)
 }
 QuestTick(force := false) {
     if !Quest.on
@@ -595,7 +621,7 @@ QuestTick(force := false) {
     }
     Quest.missing := 0
     if !q.tasks.Length {
-        Quest.gone := q.complete ? 4 : q.bars ? 0 : Quest.gone + 1
+        Quest.gone := q.complete || q.HasProp("hint") && q.hint ? 4 : q.bars ? 0 : Quest.gone + 1
         return Quest.gone >= 4          ; four looks in a row. FarmTrip checks again back home
     }
     Quest.gone := 0

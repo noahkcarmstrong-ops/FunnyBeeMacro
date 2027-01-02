@@ -107,3 +107,15 @@ Bamboo Boogie 2. A second look at the small quest list read "the Bamboo Field" a
 It believed that over the quest menu and stopped. Now: that edge is taken out before reading (61 of 61 edge spots right, was 28), what the quest
 menu said wins, Black Bear's and Brown Bear's quests know which zones they can ask for, and it reads the quest menu again before it ever stops.
 All 99 real tasks from the day's log still come out the same. Not tried in the real game yet.
+
+## Jan 1, 20:20: Star Journey 1 "done" with three tasks left (fixed in 0.48.13)
+Pumpkin, Dandelion and the ants weren't finished. The big quest menu was open, and the reader of the small list saw only its first bar ("Complete!").
+Also found: bars at 98.6% and up counted as full. Now: only the quest menu can say a quest is done, the small list never can; a full bar needs
+"Complete!" or the full number; an open menu is closed first; "1" and "2" in a name are different quests; a task that was read right once keeps its meaning.
+Also found by the new test: it could re-read the menu forever when only your own tasks were left. It stops and names them now.
+New test: test/quests.py plays whole quests from Start to the end in a pretend game (garbled words, menu opening by itself, covered list).
+46 of 46 right, plus Star Journey 1 from his exact numbers 2 of 2. Ants there go faster than in the game. Not tried in the real game yet.
+
+## Jan 1, 20:28: Pine Tree, jumped over the cannon and ended in the red shop (fixed in 0.48.13)
+It steered off right after pressing E, whether the cannon fired or not. Now it stands still, presses E, and only steers when the button is gone
+for good; up to 5 tries. Didn't fire? Then it says so and starts the way home over. Pretend cannon: 1199 of 1200. Not tried in the real game yet.

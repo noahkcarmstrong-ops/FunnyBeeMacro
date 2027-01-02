@@ -79,11 +79,13 @@ ReadName(bmp, bottom) {
 ; Reads a task a few times and keeps the one whose numbers fit the green bar
 ReadBar(bmp, r, menu := false) {
     best := 0, off := 999, was := "?", sure := false, key := menu ? InkKey(bmp, 11, r.a + 1, 285, r.b - r.a - 1) : 0, have := menu && MenuSeen.Has(key)
+    if (have && RegExMatch(MenuSeen[key], "([\d.,]*\d)\s*/\s*([\d.,]*\d)\D*$", &m) && (n := Digits(m[2])) && Abs(100 * Digits(m[1]) / n - r.pct) > 1.5)
+        have := false                   ; what it remembers doesn't fit the bar anymore
     for mode in have ? [0] : menu ? [0, 120, 90, 150] : [0, 120, 90, 150] {       ; cleaned too: where the green ends went right through a word
         t := {text: have ? MenuSeen[key] : menu ? CleanText(bmp, 11, r.a + 1, 285, r.b - r.a - 1, mode) : CleanText(bmp, 6, r.a, 250, r.b - r.a + 1, mode)}
         if (StrLen(t.text) < 5)
             continue
-        ReadTask(t), miss := (menu && r.pct = 100 && Near(t.text, "Complete") <= 1 ? 0 : Abs(t.pct - r.pct)) + (t.kind = "" ? 25 : 0) + (t.need ? 0 : 20)
+        ReadTask(t), miss := (menu && r.HasProp("full") && r.full && Near(t.text, "Complete") <= 1 ? 0 : Abs(t.pct - r.pct)) + (t.kind = "" ? 25 : 0) + (t.need ? 0 : 20)
         if (miss < off)
             best := t, off := miss
         if (off < 1.5 || menu && (Plain(t.text) = was || t.kind = "" && t.HasProp("why") && t.need && miss < 26.5)) {      ; it fits, or it read the same twice
@@ -103,6 +105,12 @@ ReadBar(bmp, r, menu := false) {
     if (Abs(best.pct - r.pct) > 1.5 && best.need > 0)     ; the number was misread, the bar never is
         best.have := Round(best.need * r.pct / 100)
     best.pct := r.pct
+    if (menu && r.HasProp("full") && r.full) {       ; done is when it says "Complete!", or when the numbers do. A bar at 99% looks just as full
+        if (Near(best.text, "Complete") <= 1)
+            best.pct := 100, best.have := best.need
+        else if (RegExMatch(best.text, "([\d.,]*\d)\s*/\s*([\d.,]*\d)\D*$", &m) && (n := Digits(m[2])))
+            best.pct := Digits(m[1]) >= n ? 100 : 99.9
+    }
     return best
 }
 ; The little face in front of a quest's name. Kept on this PC only, as the icon for whoever it is
@@ -157,6 +165,17 @@ ReadQuests(mode := "", bmp := 0) {
     own := !bmp
     if own
         UpdateWindow(), bmp := Grab(windowX "|" windowY "|" windowWidth "|" windowHeight)
+    if BigMenu(bmp) {                   ; the quest menu is open and covers the small list. Read as the small one it says complete nonsense: that's how
+        if own {                        ; it once called a quest done that it hadn't even started
+            Gdip_DisposeImage(bmp), Log("The quest menu is open, closing it"), CloseQuests()
+            bmp := Grab(windowX "|" windowY "|" windowWidth "|" windowHeight)
+        }
+        if BigMenu(bmp) {
+            if own
+                Gdip_DisposeImage(bmp)
+            return []                   ; nothing to see, so what we knew still counts
+        }
+    }
     fresh := ReadBoxes(bmp, false), now := "", same := true
     for q in fresh {
         now .= q.y ":"
@@ -192,27 +211,64 @@ ReadQuests(mode := "", bmp := 0) {
                 face := FaceOf(bmp, q.y + 10), Gdip_SaveBitmapToFile(face, file), Gdip_DisposeImage(face)
         }
     }
-    for q in list
-        q.tasks := Left(q.every), q.complete := q.complete || q.every.Length && !q.tasks.Length
     if own
         Gdip_DisposeImage(bmp)
-    SeenQuests(list)
-    return list
+    out := []
+    for q in list
+        out.Push(Progress(q))
+    Wake()
+    return out
+}
+BigMenu(bmp) {
+    for q in ReadMenu(bmp, false)
+        if (q.tasks.Length || q.title != "")
+            return true
+    return false
+}
+; What a quest asks for comes from the quest menu. The small list on the side only says how far each of those tasks is, and it never decides that
+; something is done: a full bar, a task that's gone from it or "Complete!" only means it's time to look in the menu
+Progress(q) {
+    known := FindSame(QTab.list, q.title)
+    if !known                           ; never saw it in the menu
+        return {title: q.title, y: q.y, tasks: Left(q.every), every: q.every, complete: false, bars: q.bars, hint: q.complete || !Left(q.every).Length, who: BearOf(q.title)}
+    seen := Map(), hint := false
+    for t in q.every {
+        if !t.HasProp("mine")
+            continue
+        k := t.mine
+        for now in known.tasks          ; the menu may have been read again since, so the same task is another object now
+            if (now = k || now.need = k.need && TaskText(now) = TaskText(k))
+                k := now
+        seen[ObjPtr(k)] := true, k.away := 0
+        if (k.pct >= 100)
+            continue
+        if (t.pct >= 100)
+            Doubt(k)
+        else if (t.pct > k.pct - 2)     ; it only goes up. A lot lower means it's not the same one
+            k.pct := Max(k.pct, t.pct), k.have := k.need > 1 ? Max(k.have, Round(k.need * k.pct / 100)) : k.have
+    }
+    for k in known.tasks                ; only what isn't done is on the small list
+        if (k.pct < 100 && !seen.Has(ObjPtr(k)) && (seen.Count || q.complete))
+            Doubt(k)
+    CountUp(known)
+    todo := Left(known.tasks)
+    return {title: known.title, y: q.y, tasks: todo, every: known.tasks, complete: known.complete, bars: false, hint: !known.complete && known.tasks.Length && !todo.Length, who: known.who}
+}
+; It looks like this task is finished. Three times in a row, over 4 seconds, and it goes off the list until the menu was read. When the menu said
+; no before, it takes the menu's word and doesn't ask again every minute
+Doubt(k) {
+    if (k.HasProp("sure") && A_TickCount - k.sure < 240000)
+        return
+    if (!k.HasProp("away") || !k.away)
+        k.away := 0, k.since := A_TickCount
+    if (++k.away >= 3 && A_TickCount - k.since >= 4000 && !(k.HasProp("maybe") && k.maybe))
+        k.maybe := true, Quest.check := true, Log("Reading the quest menu next, to see if this is complete: " TaskText(k))
 }
 ; The small list on the side is harder to read than the quest menu. So what a task asks for comes from the menu, and only how far it is comes
 ; from here. It once read "Bamboo Field" as "BQoo" halfway a quest, believed that, and stopped at 21 of 30 million
 KnownTasks(q) {
     known := FindSame(QTab.list, q.title), open := known ? Left(known.tasks) : []
     Bare := (t) => RegExReplace(StrLower(TaskText(t)), "[^a-z]")
-    Take(t, k) {
-        for prop in ["text", "kind", "fields", "color", "goo", "petals", "mob", "place", "why", "show"]
-            if k.HasProp(prop)
-                t.%prop% := k.%prop%
-            else if t.HasProp(prop)
-                t.DeleteProp(prop)
-        if (k.need > 1)
-            t.need := k.need, t.have := Round(k.need * t.pct / 100)
-    }
     for i, t in q.tasks {
         best := 0, off := 9, next := 9, mine := Bare(t)
         for k in known ? known.tasks : [] {
@@ -224,19 +280,46 @@ KnownTasks(q) {
         }
         if (best && off <= 0.3 && next - off >= 0.03) {
             if (best.kind != "" || t.kind = "")
-                Take(t, best)
+                TakeTask(t, best)
         } else if (t.kind = "" && t.pct < 100 && open.Length = q.tasks.Length && open[i].kind != "")
-            Take(t, open[i])            ; not a word to recognize, but it's the same quest with just as many tasks left, so it's the one in that place
-        if (t.pct >= 100 || t.fields.Length || t.HasProp("color") || t.HasProp("petals") || t.HasProp("goo") || t.kind != "" && t.kind != "pollen")
-            continue
-        fits := []                      ; what this quest can ask for
-        for ask in AsksOf(q.title)
-            if (!ask.need || ask.need = t.need)
-                fits.Push(ask)
-        if (fits.Length = 1 && t.need >= 100 && (fits[1].need || RegExMatch(t.text, "i)pol")))
-            Log("Couldn't read `"" t.text "`", but this quest can only mean " fits[1].f), t.kind := "pollen", t.fields := [fits[1].f]
-                , t.text := "Collect " t.need " Pollen from the " FieldCalled(fits[1].f) ".", t.HasProp("show") && t.DeleteProp("show")
+            TakeTask(t, open[i])            ; not a word to recognize, but it's the same quest with just as many tasks left, so it's the one in that place
+        BookTask(q, t)
     }
+}
+; The same task, so it asks for the same thing. How far it is stays what was just seen
+TakeTask(t, k) {
+    for prop in ["text", "kind", "fields", "color", "goo", "petals", "mob", "place", "why", "show"]
+        if k.HasProp(prop)
+            t.%prop% := k.%prop%
+        else if t.HasProp(prop)
+            t.DeleteProp(prop)
+    t.mine := k
+    if (k.need > 1)
+        t.need := k.need, t.have := Round(k.need * t.pct / 100)
+}
+; Can't read where it is? Then what this quest can ask for says it
+BookTask(q, t) {
+    if (t.pct >= 100 || t.fields.Length || t.HasProp("color") || t.HasProp("petals") || t.HasProp("goo") || t.kind != "" && t.kind != "pollen")
+        return
+    fits := []                      ; what this quest can ask for
+    for ask in AsksOf(q.title)
+        if (!ask.need || ask.need = t.need)
+            fits.Push(ask)
+    if (fits.Length = 1 && t.need >= 100 && (fits[1].need || RegExMatch(t.text, "i)pol")))
+        Log("Couldn't read `"" t.text "`", but this quest can only mean " fits[1].f), t.kind := "pollen", t.fields := [fits[1].f]
+            , t.text := "Collect " t.need " Pollen from the " FieldCalled(fits[1].f) ".", t.HasProp("show") && t.DeleteProp("show")
+}
+; A quest never changes what it asks for. So when its tasks were read right once, a worse look at the menu later can't make something else of them
+SameAsBefore(q) {
+    old := FindSame(QTab.list, q.title)
+    if (old && old.tasks.Length = q.tasks.Length)
+        for i, t in q.tasks {
+            o := old.tasks[i]
+            if (o.kind != "" && (t.kind = "" || t.need != o.need || TaskPlace(t) != TaskPlace(o)))
+                pct := t.pct, TakeTask(t, o), t.pct := pct
+        }
+    for t in q.tasks
+        BookTask(q, t)
 }
 ; ---------------------------------------------------------------- nice and clean again
 global GAME_WORDS := ["Pollen", "Token", "Tokens", "Honey", "Collect", "Defeat", "Catch", "Stacks", "Beams", "Lobs", "Anomalies", "Hastate", "Cordate", "Lanceolate", "Gift", "Shining", "Pulsar", "Types", "Seeds", "Drive", "Glitched", "Hours", "Ladybug", "Ladybugs", "Rhino", "Beetle", "Beetles", "Spider", "Scorpion", "Werewolf", "Werewolves", "Mantis", "Mantises", "Strawberry", "Blueberry"
