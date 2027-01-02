@@ -31,7 +31,17 @@ GoHome(a*) => (Pass(20000), Sim.hive := true, Sim.bag > 0 && Convert(), true)
 StillThere(x) => false
 VisitSpot() => false
 ClaimQuests() => 0
-FollowRoute(f) => (Pass(25000), Sim.hive := false, Sim.field := f, Sim.trips++, true)
+FollowRoute(f) {
+    Pass(25000), Sim.hive := false, Sim.field := f, Sim.trips++, useful := false
+    for q in Sim.quests
+        if (SameTitle(q.title, Quest.all ? Quest.active : Quest.title))
+            for t in q.tasks
+                if (t.have < t.need && (t.kind = "field" || t.kind = "petal" || t.kind = "mob" ? t.f = f : t.kind != "you"))
+                    useful := true
+    if !useful
+        FileAppend "WASTED trip to " f "`n", "waste.txt"
+    return true
+}
 Arrive(x) => true
 MaxBees() => 50
 DoubtSpeed(x) => 0

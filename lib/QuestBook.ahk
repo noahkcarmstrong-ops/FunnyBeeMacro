@@ -63,6 +63,8 @@ RealSentence(text) {
     while RegExMatch(text, "(?<![A-Za-z])\d[\d.,]*(?![A-Za-z])", &m, at)
         bare .= SubStr(text, at, m.Pos - at) "#", nums.Push(RTrim(m[0], ".,")), at := m.Pos + m.Len - (m[0] != RTrim(m[0], ".,"))
     bare .= SubStr(text, at)
+    if (Trim(bare) = "")                ; nothing readable at all
+        return text
     if all.exact.Has(bare)
         return text
     w := StrSplit(bare, " ")[1], best := "", off := 99, next := 99

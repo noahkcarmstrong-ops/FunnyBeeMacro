@@ -62,7 +62,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\OldWays.ahk
 #Include lib\Scene.ahk
 
-global VERSION := "0.48.18"
+global VERSION := "0.48.19"
 global NEWS := "Always starts in the right direction after a reset, also at hive 1. Sees every bear form. Updates arrive within seconds."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Most optimal", "Figure 8", "Sweep", "Snake", "X snake", "Corner snake", "Squares", "Diamonds", "Lines"]
@@ -2120,6 +2120,11 @@ FarmTrip() {
         if Quest.check                  ; something looked finished on the way: the quest menu knows
             Quest.check := false, WholeList(0)
         QuestTick(true)
+        t0 := A_TickCount
+        while (LooksDone() && !Quest.check && A_TickCount - t0 < 6000)      ; a bar looks full: be sure before leaving, not when it's already up there
+            Wait(500), ReadQuests()
+        if Quest.check
+            Quest.check := false, WholeList(0), QuestTick(true)
         if (Quest.gone && ConfirmDone())
             return true
         if (!Quest.tasks.Length && Quest.skipped != "" && Quest.all)        ; the menu says there's more, but none of it is something it can do
