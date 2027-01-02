@@ -82,3 +82,4 @@ Only trips in the real game. A new way starts again at 0. "Lost" counts every ti
 - 17:12 Blue Flower: along Dandelion's fence. Now through the wide lane right of it (0.47.119).
 - 17:34 Strawberry: behind the sign in front of the hives. Passes further right (0.47.121).
 - 18:03 Clover: into the statue behind Dandelion's gate. Now through the wide lane too, and Dandelion one tile further left (0.47.125).
+- 18:04 Pine Tree: "I don't know the way home", left over from being lost in the trip before. Erased after every reset and landing now (0.47.126).

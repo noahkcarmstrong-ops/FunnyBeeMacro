@@ -61,7 +61,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\OldWays.ahk
 #Include lib\Scene.ahk
 
-global VERSION := "0.47.125"
+global VERSION := "0.47.126"
 global NEWS := "New menu with tabs: click your zone, see all your quests with progress bars, and settings for your account. Quests: it works on one at a time, pins only that one, and the box on the side says what it does now, what's next and which mob it waits for."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Most optimal", "Figure 8", "Sweep", "Snake", "X snake", "Corner snake", "Squares", "Diamonds", "Lines"]
@@ -1449,7 +1449,7 @@ Arrive(way) {
         loop 25                         ; no edge in sight, like in fog: don't walk off on a guess
             if (FixCount < 1)
                 LookAround(), Wait(60)
-        global DirAt := -99999
+        global DirAt := -99999, NoWayHome := false
         Log("Landed at x=" Round(PosX, 1) " y=" Round(PosY, 1) ", " FixCount " edge readings" (walked ? ", after walking over" : ""))
         EnvPlace("Landed")
         Dodge(Here)
@@ -2439,7 +2439,7 @@ OpenGameMenu() {
 }
 ResetToHive() {
     ReleaseAll()
-    global Here := 0, Foes := [], Health := 1
+    global Here := 0, Foes := [], Health := 1, NoWayHome := false       ; that was about the place we were lost in, not about the next zone
     UpdateWindow(), LeaveShop()
     PointAt(350, offsetY + 100)
     loop 3 {
