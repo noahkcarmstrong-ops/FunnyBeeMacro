@@ -1,5 +1,5 @@
 ﻿; Themes. The menu is written in the colors of Funny Bee, and every other theme says what each of those colors becomes.
-global THEMES := ["Funny Bee", "Black", "White", "Liquid Glass"]
+global THEMES := ["Liquid Glass", "Black", "White"]       ; the yellow one is off for now. Put "Funny Bee" in here and it's back
 global Theme := {name: "Funny Bee", flat: false, glass: false, map: Map()}
 ; what it is:            background  title     ink       soft ink  softer    box       box lit   row lit   accent    accent lip  accent ink  tab off   tab off ink  card      card on   message
 global THEME_COLORS := Map(
@@ -7,7 +7,7 @@ global THEME_COLORS := Map(
     "White", {c: [0xF3F4F6, 0xFDFDFE, 0x1B1F24, 0x59616C, 0x737B87, 0xE3E6EB, 0xD6DAE1, 0xEAECF0, 0x2E343D, 0x1E232A, 0xFBFCFD, 0xE1E4E9, 0x3A414B, 0xFCFCFD, 0xC4EBCB, 0xFEFEFF], title: 0x1B1F24})
 ApplyTheme(name := "") {
     global Theme
-    name := name = "Liquid Glass" || THEME_COLORS.Has(name) ? name : "Funny Bee"
+    S["Theme"] := name := THEMES[IndexOf(THEMES, name)]       ; one that is gone becomes the first
     if (name = "Funny Bee")
         Theme := {name: name, flat: false, glass: false, map: Map()}
     else if (name = "Liquid Glass")
@@ -62,7 +62,7 @@ GlassTheme() => {name: "Liquid Glass", flat: true, glass: true, title: 0xFFFFFF,
     0xEFDC4A, 0x1B2330, 0x1F2A30, 0xFFFFFF, 0x7A4A00, 0xFFFFFF, 0x7A6B12, 0xF0F4F9, 0x6B5E10, 0xF4F7FB, 0x8A7A1C, 0xE2E9F2, 0x5A4A0C, 0xEDF2F8
     , 0xCDBB36, 0x24FFFFFF, 0xDCCB4C, 0x3CFFFFFF, 0xFFFBC8, 0x1AFFFFFF, 0xFF9D14, 0x30FFFFFF, 0xB07515, 0x20FFFFFF, 0xFFC04D, 0x60FFFFFF, 0x3B2300, 0xFFFFFF
     , 0xF7E98A, 0x12FFFFFF, 0xC9B43A, 0x12FFFFFF, 0xFFF9CF, 0x18FFFFFF, 0xF1F4F6, 0x18FFFFFF, 0xC9F58A, 0x5A1FA844, 0xFFF048, 0x1D2634, 0x8A5A08, 0x4B5A70
-    , 0x7BDD25, 0xE01E9E43, 0x4E9414, 0x8030D158, 0x0F3300, 0xFFFFFF, 0xE8503C, 0xE0D93A30, 0x97291B, 0x80FF453A, 0x9C2A1B, 0x80FF453A, 0x3A0E0A, 0xFFFFFF
+    , 0x7BDD25, 0x8C22B04C, 0x4E9414, 0x8030D158, 0x0F3300, 0xFFFFFF, 0xE8503C, 0x8CE8402F, 0x97291B, 0x80FF453A, 0x9C2A1B, 0x80FF453A, 0x3A0E0A, 0xFFFFFF
     , 0xFC4B3C, 0x3EFFFFFF, 0xA92E24, 0x20FFFFFF, 0xCFFF6A, 0x6FD494, 0x5A4306, 0x0A1016, 0xB05A00, 0xFFC46B
     , 0x7DC852, 0xB01E9E43, 0x58C322, 0xD030D158, 0xE08474, 0x26FFFFFF, 0xD9DDE0, 0x30FFFFFF, 0xA9B0A4, 0x50FFFFFF, 0xC9C3B8, 0x18FFFFFF
     , 0x6F7B84, 0xEEF3F9, 0x3F8F12, 0x9DF5B4, 0xB0452F, 0xFFB3A8, 0xC0392B, 0xFFB3A8, 0x8A2F1E, 0xFFCFC8)}
@@ -89,7 +89,7 @@ GlassWindow(on) {
         Ui.clear := DllCall("user32\SetWindowCompositionAttribute", "ptr", Menu1.Hwnd, "ptr", ask) && !hr && on
     }
     if on
-        Log("Liquid Glass: " (Ui.clear ? "Windows blurs the background" : "no blur on this PC, so a dark background"))
+        Log("Liquid Glass on Windows " A_OSVersion ": " (Ui.clear ? "Windows blurs the background" : "no blur on this PC, so a dark background"))
 }
 ; A gradient from top to bottom, or from corner to corner. Colors with how solid in front
 GlassFill(x, y, w, h, c1, c2, mode := 1) {
@@ -124,29 +124,26 @@ GlassBox(gfx, c, x, y, w, h, r, alpha) {
     Gdip_FillPath(gfx, b, path), Gdip_DeleteBrush(b), Gdip_DeletePath(path)
     GlassEdge(gfx, x + 0.5, y + 0.5, w - 1, h - 1, r, alpha / 255 * 0.8)
 }
-; The sheet all of it lies on. Your mouse is a soft light under the glass
+; The sheet all of it lies on
 GlassBack(gfx, w, h) {
-    Gdip_GraphicsClear(gfx, Ui.clear ? 0xB40B111B : 0xFF1B2330)
+    Gdip_GraphicsClear(gfx, Ui.clear ? 0x860B111B : 0xFF1B2330)
     if !Ui.clear
         b := GlassFill(0, 0, w, h, 0xFF2D4C70, 0xFF35294F, 2), Gdip_FillRectangle(gfx, b, 0, 0, w + 2, h + 6), Gdip_DeleteBrush(b)
     b := GlassFill(0, 0, w, 150, 0x1CFFFFFF, 0x00FFFFFF), Gdip_FillRectangle(gfx, b, 0, 0, w + 2, 149), Gdip_DeleteBrush(b)
-    if Ui.hover || Ui.glow.v > 0.02 {
-        path := Gdip_CreatePath(), DllCall("gdiplus\GdipAddPathEllipse", "ptr", path, "float", Ui.mx - 100, "float", Ui.my - 100, "float", 200, "float", 200)
-        DllCall("gdiplus\GdipCreatePathGradientFromPath", "ptr", path, "ptr*", &b := 0), DllCall("gdiplus\GdipSetPathGradientCenterColor", "ptr", b, "uint", Round(70 * Ui.glow.v) << 24 | 0xDCEBFF)
-        NumPut("uint", 0x00FFFFFF, edge := Buffer(4)), DllCall("gdiplus\GdipSetPathGradientSurroundColorsWithCount", "ptr", b, "ptr", edge, "int*", 1)
-        Gdip_FillPath(gfx, b, path), Gdip_DeleteBrush(b), Gdip_DeletePath(path)
-    }
 }
+; Windows 11 rounds the corners itself, and smoothly. On older ones they stay straight, because cutting them out looks rough
+SmoothCorners() => VerCompare(A_OSVersion, "10.0.22000") >= 0
+Corner() => SmoothCorners() ? 8 : 2
 ; The thick edge of the sheet, where glass bends the light: soft bands inside, a hint of color, and a sharp bright line
 GlassRim(gfx, w, h) {
     for band in [[9, 9], [5, 13], [2.5, 22]] {
-        Gdip_DrawPath(gfx, pen := Gdip_CreatePen(Round(band[2]) << 24 | 0xFFFFFF, band[1]), path := RoundPath(band[1] / 2, band[1] / 2, w - band[1], h - band[1], 21 - band[1] / 2))
+        Gdip_DrawPath(gfx, pen := Gdip_CreatePen(Round(band[2]) << 24 | 0xFFFFFF, band[1]), path := RoundPath(band[1] / 2, band[1] / 2, w - band[1], h - band[1], Max(2, Corner() - band[1] / 2)))
         Gdip_DeletePen(pen), Gdip_DeletePath(path)
     }
     for tint in [[0x3A6FD8FF, 1.6], [0x30FF9CCB, 2.6]] {
-        Gdip_DrawPath(gfx, pen := Gdip_CreatePen(tint[1], 1), path := RoundPath(tint[2], tint[2], w - 2 * tint[2], h - 2 * tint[2], 20)), Gdip_DeletePen(pen), Gdip_DeletePath(path)
+        Gdip_DrawPath(gfx, pen := Gdip_CreatePen(tint[1], 1), path := RoundPath(tint[2], tint[2], w - 2 * tint[2], h - 2 * tint[2], Corner() - 1.5)), Gdip_DeletePen(pen), Gdip_DeletePath(path)
     }
-    GlassEdge(gfx, 0.8, 0.8, w - 1.6, h - 1.6, 21, 1, 1.6)
+    GlassEdge(gfx, 0.8, 0.8, w - 1.6, h - 1.6, Corner() - 0.5, 1, 1.4)
 }
 ; The tabs: one long piece of glass, and a drop that flows to the one you click and stretches on the way
 GlassTabs(gfx, open) {
@@ -157,18 +154,18 @@ GlassTabs(gfx, open) {
     for b in Ui.tabBtns
         b.x := 13 + (A_Index - 1) * 56.2, b.y := y, b.w := 53, b.h := 26, Write_(gfx, b.text, b.x, y, 53, 26, 12, 0x1F2A30, a * (b.face = 0xFF9D14 ? 1 : 0.78 + 0.22 * b.hot.v))
 }
-; A button: it swells when you point at it, gives in when you press it, and wobbles when you let go
+; A button: it gets lighter when you point at it, gives in when you press it, and wobbles a little when you let go
 GlassBtn(gfx, b, x, y, w, h, a, arrow) {
-    hot := b.hot.v, down := b.press.v, wob := b.wob.v, gx := 1.2 * hot + 2.2 * wob - 1.6 * down, gy := 0.8 * hot - 1.6 * wob - 1.2 * down
+    hot := b.hot.v, down := b.press.v, wob := b.wob.v, gx := 1.6 * wob - 1.2 * down, gy := -1.1 * wob - 0.9 * down
     fx := x - gx, fy := y - gy, fw := w + 2 * gx, fh := h + 2 * gy
-    GlassBox(gfx, Mix(b.face, 0xFFFFFF, 0.1 * hot + 0.16 * down), fx, fy, fw, fh, 50, a)
+    GlassBox(gfx, Mix(b.face, 0xFFFFFF, 0.14 * hot + 0.12 * down), fx, fy, fw, fh, 50, a)
     since := Ui.now - b.rip
     if (since < 420) {                  ; light spreads from where you clicked
         s1 := since / 420, far := 10 + s1 * Max(w, 40) * 0.8, keep := Clip(gfx, fx + 3, fy + 1, fw - 6, fh - 2)
         Gdip_FillEllipse(gfx, Brush(0xFFFFFF, 70 * (1 - s1) * a / 255), b.rx - far, b.ry - far, far * 2, far * 2), Unclip(gfx, keep)
     }
     if arrow {
-        cx := x + w / 2 + arrow * 1.5 * hot, cy := y + h / 2, z := 4.4
+        cx := x + w / 2 + 0, cy := y + h / 2, z := 4.4
         return Gdip_FillPolygon(gfx, Brush(0xFFFFFF, a), [[cx - arrow * z * 0.6, cy - z], [cx + arrow * z * 0.8, cy], [cx - arrow * z * 0.6, cy + z]])
     }
     Write_(gfx, b.text, x, y, w, h, b.kind = "big" || b.text = "×" || b.text = "–" ? 17 : b.kind = "chip" ? 12 : 14, b.ink, a)

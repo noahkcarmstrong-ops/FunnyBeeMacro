@@ -1,7 +1,7 @@
 ﻿; The menu. Everything is drawn by hand so it can move: buttons are little springs, values slide in
 ; from the side you clicked, rows drop in when it opens, and a bee flies loops in the corner.
 global Ui := {rows: [], btns: [], fonts: Map(), brushes: Map(), hover: 0, down: 0, edit: 0, t: 0, shown: 0
-    , h: 0, tab: "Farm", bee: {x: 60, y: 22, trail: []}, drops: [], sparks: [], tip: "", hook: 0, w: 360, busy: 0, anim: false, home: 0, icon: 0, mdc: 0, gfx: 0, now: 0, drew: 0, pump: 0, painting: false, clear: false, mx: -999, my: -999}
+    , h: 0, tab: "Farm", bee: {x: 60, y: 22, trail: []}, drops: [], sparks: [], tip: "", hook: 0, w: 360, busy: 0, anim: false, home: 0, icon: 0, mdc: 0, gfx: 0, now: 0, drew: 0, pump: 0, painting: false, clear: false}
 global MENU_ROWS := []
 
 ; ---- small helpers
@@ -66,7 +66,7 @@ RoundBox(gfx, rgb, x, y, w, h, r, alpha := 255) {
 Write_(gfx, text, x, y, w, h, size, rgb, alpha := 255, align := 1) {
     if (alpha < 3 || text = "")
         return
-    if (Theme.glass && size < 12)       ; small letters on glass need a bit more
+    if (Theme.glass && size < 11)       ; small letters on glass need a bit more
         size++
     if !Ui.fonts.Has("family") {
         family := 0
@@ -125,7 +125,7 @@ BuildMenu() {
     Ui.tabBtns := []
     for name in SETTING_TABS
         b := AddBtn(name, 0, 0, OpenTab.Bind(name), "tab"), b.tab := name, Ui.tabBtns.Push(b)
-    Ui.glow := Spring(0, 200, 28), Ui.drop := Spring(13, 320, 24), Ui.fade := Spring(1, 300, 35), Ui.tabs := Spring(1, 300, 26), Ui.panel := Spring(0, 300, 26), ColorTabs(), BuildQuestTab(), Ui.zones := Spring(0, 300, 26), BuildZoneTab()
+    Ui.drop := Spring(13, 320, 24), Ui.fade := Spring(1, 300, 35), Ui.tabs := Spring(1, 300, 26), Ui.panel := Spring(0, 300, 26), ColorTabs(), BuildQuestTab(), Ui.zones := Spring(0, 300, 26), BuildZoneTab()
     Ui.tools := Spring(NoQuest() ? 1 : 0, 300, 26)
     Ui.h := Spring(TargetHeight(), 300, 26)
     Menu1.OnEvent("Close", (*) => ExitApp())
@@ -179,7 +179,9 @@ ShapeMenu() {
     Menu1.GetPos(, , &w0, &h0)
     if (w0 != w || h0 != h)
         Menu1.Move(, , w, h)
-    rgn := DllCall("CreateRoundRectRgn", "int", 0, "int", 0, "int", w + 1, "int", h + 1, "int", round1 := P(Theme.glass ? 42 : 24), "int", round1, "ptr")
+    if Theme.flat
+        return DllCall("SetWindowRgn", "ptr", Menu1.Hwnd, "ptr", 0, "int", 0)
+    rgn := DllCall("CreateRoundRectRgn", "int", 0, "int", 0, "int", w + 1, "int", h + 1, "int", round1 := P(24), "int", round1, "ptr")
     DllCall("SetWindowRgn", "ptr", Menu1.Hwnd, "ptr", rgn, "int", 0)
 }
 
@@ -373,8 +375,6 @@ MenuMove(w, l, msg, hwnd) {
             b.hot.to := 1
         Wake()
     }
-    if Theme.glass
-        Ui.glow.to := 1, Wake()
 }
 MenuDown(w, l, msg, hwnd) {
     if (hwnd != Menu1.Hwnd)
@@ -460,8 +460,6 @@ OneFrame(lazy := false) {
     MouseGetPos , , &over
     if (Ui.hover && over != Menu1.Hwnd && !Ui.down)
         Ui.hover.hot.to := 0, Ui.hover := 0
-    if (over != Menu1.Hwnd)
-        Ui.glow.to := 0
     if (Ui.edit && !WinActive(Menu1))
         StopEdit()                      ; clicked somewhere else, so stop taking keys
     for i, row in Ui.rows {
@@ -475,7 +473,7 @@ OneFrame(lazy := false) {
         for sp in [b.hot, b.press, b.wob]
             if (sp.v != sp.to || sp.s)
                 moving := StepSpring(sp, dt) || moving
-    for sp in [Ui.glow, Ui.drop, Ui.fade, Ui.tools, Ui.tabs, Ui.panel, Ui.zones, QTab.move]
+    for sp in [Ui.drop, Ui.fade, Ui.tools, Ui.tabs, Ui.panel, Ui.zones, QTab.move]
         if (sp.v != sp.to || sp.s)
             moving := StepSpring(sp, dt) || moving
     if StepSpring(Ui.h, dt)
@@ -509,7 +507,7 @@ DrawMenu() {
     if (size != w) {
         Ui.mdc := CreateCompatibleDC(), hbm := CreateDIBSection(w, h, Ui.mdc), SelectObject(Ui.mdc, hbm), size := w
         Ui.gfx := Gdip_GraphicsFromHDC(Ui.mdc)
-        Gdip_SetSmoothingMode(Ui.gfx, 4), Gdip_SetTextRenderingHint(Ui.gfx, 4)
+        Gdip_SetSmoothingMode(Ui.gfx, 5), DllCall("gdiplus\GdipSetPixelOffsetMode", "ptr", Ui.gfx, "int", 2), Gdip_SetTextRenderingHint(Ui.gfx, 4)
         DllCall("gdiplus\GdipScaleWorldTransform", "ptr", Ui.gfx, "float", k, "float", k, "int", 0)
     }
     Ui.painting := true
@@ -582,13 +580,9 @@ PaintMenu(gfx, all := false) {
     static lastY := 0
     if (y != lastY)                     ; everything below moved: wipe where it was, or a slow frame leaves a ghost of the text
         redo.Push([Min(y, lastY) + 40, H1 + 4]), lastY := y
-    static lastH := 0, spot := [0, 0, 0]
-    if Theme.glass {
-        if (lastH != H1)                ; the edge goes all the way around
-            lastH := H1, redo := [[0, H1 + 6]]
-        if (spot[1] != Ui.mx || spot[2] != Ui.my || spot[3] != Ui.glow.v)       ; the light follows your mouse
-            redo.Push([spot[2] - 101, spot[2] + 101]), spot := [Ui.mx, Ui.my, Ui.glow.v], redo.Push([Ui.my - 101, Ui.my + 101])
-    }
+    static lastH := 0
+    if (Theme.glass && lastH != H1)     ; the edge goes all the way around
+        lastH := H1, redo := [[0, H1 + 6]]
     if sparked                          ; wipe the old sparks
         redo.Push(sparked)
     sparked := 0
@@ -720,7 +714,7 @@ PaintRow(gfx, row, y, open) {
     hot := row.pill.hot.v
     if row.list
         hot := Max(hot, row.left.hot.v, row.right.hot.v)
-    if (hot > 0.01)
+    if (hot > 0.01 && !Theme.flat)
         RoundBox(gfx, 0xFFFBC8, 8 + dx, y - 3, 344, 34, 14, 105 * hot * a / 255)
     Write_(gfx, row.d.label, 18 + dx + (Theme.flat ? 0 : 3 * hot), y, 110, 28, 15, Mix(0x1F2A30, 0x7A4A00, hot * 0.6), a, 0)
     ; the value: slides in from the side you clicked
