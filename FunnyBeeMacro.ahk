@@ -61,7 +61,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\OldWays.ahk
 #Include lib\Scene.ahk
 
-global VERSION := "0.47.126"
+global VERSION := "0.47.127"
 global NEWS := "New menu with tabs: click your zone, see all your quests with progress bars, and settings for your account. Quests: it works on one at a time, pins only that one, and the box on the side says what it does now, what's next and which mob it waits for."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Most optimal", "Figure 8", "Sweep", "Snake", "X snake", "Corner snake", "Squares", "Diamonds", "Lines"]
@@ -1897,9 +1897,17 @@ FocusRoblox() {
         Tell("I can't find Roblox. Open Bee Swarm Simulator first.")
         return false
     }
-    WinActivate S["Target"]
-    if WinWaitActive(S["Target"], , 3)
-        return true
+    ; Started again by itself, like after an update? Then nobody is there to click, so keep trying for ten minutes. F3 ends it.
+    ; It once gave up after 3 seconds, because another window was in front, and stood still from then on
+    static alone := A_Args.Length && A_Args[1] = "/start"
+    t0 := A_TickCount, long1 := alone ? 600000 : 3000, alone := false
+    loop {
+        try WinActivate S["Target"]
+        if WinWaitActive(S["Target"], , 3)
+            return true
+        if (A_Index = 1 && long1 > 3000)
+            Log("Another window is in front of Roblox, trying again until it works")
+    } until (A_TickCount - t0 >= long1 || StopAt >= BusySince || !WinExist(S["Target"]))
     Tell("I couldn't switch to Roblox. Click into it and try again.")
     return false
 }

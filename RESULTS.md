@@ -83,3 +83,4 @@ Only trips in the real game. A new way starts again at 0. "Lost" counts every ti
 - 17:34 Strawberry: behind the sign in front of the hives. Passes further right (0.47.121).
 - 18:03 Clover: into the statue behind Dandelion's gate. Now through the wide lane too, and Dandelion one tile further left (0.47.125).
 - 18:04 Pine Tree: "I don't know the way home", left over from being lost in the trip before. Erased after every reset and landing now (0.47.126).
+- 18:05: after loading new files it couldn't get Roblox in front, gave up after 3 seconds and stood still. Keeps trying for 10 minutes now (0.47.127). The ways from Clover and Dandelion (0.47.125) and the fixes in .126 and .127 are NOT tried in the game yet.
