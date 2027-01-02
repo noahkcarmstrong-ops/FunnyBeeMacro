@@ -62,7 +62,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\OldWays.ahk
 #Include lib\Scene.ahk
 
-global VERSION := "0.48.6"
+global VERSION := "0.48.7"
 global NEWS := "Much faster ways home: short cuts, the blue and yellow cannon, and straight to your own hive. Gets unstuck by itself way more often. New menu with tabs: click your zone and see all your quests with progress bars."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Most optimal", "Figure 8", "Sweep", "Snake", "X snake", "Corner snake", "Squares", "Diamonds", "Lines"]
@@ -1226,30 +1226,11 @@ Turn(clicks) {
         Cam := Mod(Cam + (clicks > 0 ? 1 : 7), 8)
     }
 }
-; Back up to the hives, then run right until the ramp stops you. That works from any hive slot,
-; because the extra steps just push against the ramp. Once a cannon trip has measured how far
-; your hive is, it only runs that far.
-; Runs right along the hives until the ramp stops us. The first run goes 52 tiles, enough from any
-; hive, and watches where the picture stops moving. Later runs go just that far plus a bit. The
-; distance is kept until Roblox restarts, because then you may have another hive.
-RunToWall() {
-    global TurnGoal := Mod(Heading("d") + RouteCam + 8, 8), HiveTiles
-    static was := ""
-    game := GameId()
-    if (was != game)                    ; another server, another hive
-        was := game, HiveTiles := 0
-    if (!HiveTiles && IniRead(INI, "Hive", "game", "") = game)
-        HiveTiles := Number(IniRead(INI, "Hive", "tiles", 0))
-    n := OwnsHive() ? IniRead(INI, "Hive", "slot", 0) : 0
-    if (HiveTiles && IsInteger(n) && n > 0 && Abs(HiveTiles - HIVE_GAP * (n - 1) - 5.5) > 7)      ; that distance can't be right
-        HiveTiles := 0
-    Steer("d")
-    if HiveTiles
-        return Walk(HiveTiles + 3)
-    ; We know how far it should be when we know which hive is yours
-    slot := OwnsHive() ? Integer("0" IniRead(INI, "Hive", "slot", 0)) : 0, guess := slot ? HIVE_GAP * (slot - 1) + 5.5 : 0
+; Runs right along the hives and watches where the picture stops moving: that's the ramp. Only a hint for which hive is yours, because a bump
+; on the way makes it too short
+RunAndWatch(far) {
     last := [], tiles := 0, moving := 0
-    while (tiles < (guess ? guess + 10 : 52)) {
+    while (tiles < far) {
         Walk(0.6), tiles += 0.6
         bmp := Grab(windowX + windowWidth // 5 "|" windowY + windowHeight // 5 "|" windowWidth * 3 // 5 "|" windowHeight // 2)
         now := [], moved := 0
@@ -1263,19 +1244,7 @@ RunToWall() {
             moving := tiles
         last := now
     }
-    if (moving > 4 && moving < 44 && (!guess || Abs(moving - guess) < 7)) {    ; it stood still for the whole rest, so that is the ramp
-        HiveTiles := moving
-        IniWrite game, INI, "Hive", "game"
-        IniWrite Round(moving, 1), INI, "Hive", "tiles"
-    }
-    static seen := 0                    ; no number? The ramp tells it, when two runs agree
-    if (!slot && OwnsHive() && moving > 3) {
-        if (SlotAt(moving - 5.5) = seen)
-            NoteHive(seen), Log("Your hive is number " seen ", the ramp says so twice")
-        seen := SlotAt(moving - 5.5)
-    }
-    ; A number we have comes from standing at your hive. A bump on the way to the ramp never changes that: it once forgot hive 6 that way and searched on the wrong side
-    Log("The ramp is " Round(moving, 1) " tiles away" (HiveTiles ? "" : ", not sure though" (guess ? ", it should be " Round(guess, 1) : "")))
+    return moving
 }
 ForgetHive() {
     global HiveTiles := 0
@@ -1289,7 +1258,15 @@ GoToRamp() {
     far := HIVE_GAP * ((IsInteger(n) && n >= 1 && n <= 6 ? n : 6) - 1)
     Move("w", 8), Move("s", 2.3)
     TurnGoal := Mod(Heading("d") + RouteCam + 8, 8)
-    Steer("d"), Walk(far * 1.25 + 6)
+    Steer("d")
+    if (IsInteger(n) && n >= 1 && n <= 6 || HiveHint.id = GameId())
+        Walk(far * 1.25 + 6)
+    else {
+        tiles := RunAndWatch(far * 1.25 + 6)
+        if (tiles > 3 && tiles < 54)
+            global HiveHint := {id: GameId(), n: SlotAt(tiles - 5.5), sure: 0}
+        Log("The ramp is " Round(tiles, 1) " tiles away" (HiveHint.n ? ", so your hive could be number " HiveHint.n : ""))
+    }
     Steer("w"), Walk(6), Steer("d"), Walk(5)
     FinishTurn()
     Zoom("zoomout")                     ; clear of the hives, so zoom out for a better view

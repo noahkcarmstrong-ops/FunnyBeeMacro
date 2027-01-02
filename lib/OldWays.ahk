@@ -82,7 +82,10 @@ HiveFrom(at) {
         return true
     ; The flight can land half a hive further left or right. So don't count on the distance: run that way until the button shows, and when it
     ; doesn't, go back over the whole stretch slowly. It once stood right between two hives, looked 3 tiles around and then wandered off
-    n := OwnsHive() ? IniRead(INI, "Hive", "slot", 0) : 0, known := IsInteger(n) && n >= 1 && n <= 6, way := known ? (Integer(n) > at ? "a" : "d") : at <= 3 ? "a" : "d", far := known ? Abs(n - at) * HIVE_GAP : 30, back := way = "a" ? "d" : "a"
+    n := OwnsHive() ? IniRead(INI, "Hive", "slot", 0) : 0, known := IsInteger(n) && n >= 1 && n <= 6, way := known && Integer(n) > at ? "a" : "d", far := known ? Abs(n - at) * HIVE_GAP : 0
+    if !known
+        return SearchHives(at)
+    back := way = "a" ? "d" : "a"
     if (known && n = at)
         far := 4
     ; We know which one is yours, so straight past everybody else's without a look, and only search where yours has to be
@@ -91,7 +94,7 @@ HiveFrom(at) {
         Move(way, skip)
     ; Short steps from here: with Haste and a bear it ran past the button before the game even showed it. Close by first, then further out.
     ; Never far to the right at once, behind hive 1 is the ramp
-    for pass in [[way, far - skip + 7, 2], [back, 18, 2], "wall", [way, 24, 2], [back, 40, 1.5]] {
+    for pass in [[way, far - skip + 7, 2], [back, 18, 2], "wall", [way, 24, 2], [back, 40, 1.5], "wall", ["d", 55, 2], ["a", 58, 2]] {
         if !IsObject(pass) {            ; nothing. Maybe it stood behind the sign in front of the hives, or in a gap. So up to the wall again
             if !UpToWall()
                 return false
@@ -101,6 +104,39 @@ HiveFrom(at) {
     }
     Log("Landed by the hives, but no button"), Snapshot("no-pad")
     return false                        ; no walking around: GoHome knows what to do when it's lost
+}
+; You claimed it yourself, so nobody told us which one it is. Where it was last time, or where the ramp says, comes first, and then every hive
+; on both sides. It once only looked to the left, with yours right next to it on the right, and threw a full bag away
+global HiveHint := {id: "", n: 0, sure: 0}
+SearchHives(at) {
+    n := HiveHint.id = GameId() ? HiveHint.n : 0
+    left := (6 - at) * HIVE_GAP + 8, right := (at - 1) * HIVE_GAP + 8       ; to both ends, and a bit for a landing that's off
+    move1 := n ? (WorldKnown && Abs(WX - HiveX(at)) < 14 ? HiveX(n) - WX : (at - n) * HIVE_GAP) : 0
+    way := move1 > 0 || !n && at > 3 ? "d" : "a", far := n ? Abs(move1) + 6 : 9, back := way = "a" ? "d" : "a"
+    Log("I don't know which hive is yours. " (n ? "It should be number " n ", so there first" : "Looking at all of them, the closest first"))
+    for pass in [[way, far], [back, far + (back = "d" ? right : left)], "wall", [way, left + right], "wall", [back, left + right + 6]] {
+        if !IsObject(pass) {
+            if !UpToWall()
+                return false
+            Move("s", 5), Steer("")
+        } else if SeekPad(pass[1], pass[2], 2) {
+            FoundHive(WorldKnown ? SlotAt(HIVE_X - WX) : 0)
+            return true
+        }
+    }
+    Log("Looked at all the hives, but no button"), Snapshot("no-pad")
+    return false
+}
+; Found it about here. Twice the same and it's sure, then it never has to look again
+FoundHive(n) {
+    global HiveHint
+    if !n
+        return
+    same := HiveHint.id = GameId() && HiveHint.n = n
+    HiveHint := {id: GameId(), n: n, sure: same ? HiveHint.sure + 1 : 1}
+    Log("Found your hive, by the map it's number " n)
+    if (HiveHint.sure >= 2 && OwnsHive())
+        NoteHive(n), Log("Your hive is number " n ", it was there twice")
 }
 ; Along the hives until your own button shows. Small steps run on, big ones stop every time to give the button a moment
 SeekPad(way, far, step) {
