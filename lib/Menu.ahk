@@ -179,9 +179,9 @@ ShapeMenu() {
     Menu1.GetPos(, , &w0, &h0)
     if (w0 != w || h0 != h)
         Menu1.Move(, , w, h)
-    if (SmoothCorners() && Theme.flat)
+    if Theme.flat
         return DllCall("SetWindowRgn", "ptr", Menu1.Hwnd, "ptr", 0, "int", 0)
-    rgn := DllCall("CreateRoundRectRgn", "int", 0, "int", 0, "int", w + 1, "int", h + 1, "int", round1 := P(Theme.glass ? 42 : 24), "int", round1, "ptr")
+    rgn := DllCall("CreateRoundRectRgn", "int", 0, "int", 0, "int", w + 1, "int", h + 1, "int", round1 := P(24), "int", round1, "ptr")
     DllCall("SetWindowRgn", "ptr", Menu1.Hwnd, "ptr", rgn, "int", 0)
 }
 

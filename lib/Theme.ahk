@@ -89,7 +89,7 @@ GlassWindow(on) {
         Ui.clear := DllCall("user32\SetWindowCompositionAttribute", "ptr", Menu1.Hwnd, "ptr", ask) && !hr && on
     }
     if on
-        Log("Liquid Glass: " (Ui.clear ? "Windows blurs the background" : "no blur on this PC, so a dark background"))
+        Log("Liquid Glass on Windows " A_OSVersion ": " (Ui.clear ? "Windows blurs the background" : "no blur on this PC, so a dark background"))
 }
 ; A gradient from top to bottom, or from corner to corner. Colors with how solid in front
 GlassFill(x, y, w, h, c1, c2, mode := 1) {
@@ -131,9 +131,9 @@ GlassBack(gfx, w, h) {
         b := GlassFill(0, 0, w, h, 0xFF2D4C70, 0xFF35294F, 2), Gdip_FillRectangle(gfx, b, 0, 0, w + 2, h + 6), Gdip_DeleteBrush(b)
     b := GlassFill(0, 0, w, 150, 0x1CFFFFFF, 0x00FFFFFF), Gdip_FillRectangle(gfx, b, 0, 0, w + 2, 149), Gdip_DeleteBrush(b)
 }
-; Windows 11 rounds the corners itself, and smoothly. Older ones get them cut out
+; Windows 11 rounds the corners itself, and smoothly. On older ones they stay straight, because cutting them out looks rough
 SmoothCorners() => VerCompare(A_OSVersion, "10.0.22000") >= 0
-Corner() => SmoothCorners() ? 8 : 21
+Corner() => SmoothCorners() ? 8 : 2
 ; The thick edge of the sheet, where glass bends the light: soft bands inside, a hint of color, and a sharp bright line
 GlassRim(gfx, w, h) {
     for band in [[9, 9], [5, 13], [2.5, 22]] {
