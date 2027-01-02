@@ -62,7 +62,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\OldWays.ahk
 #Include lib\Scene.ahk
 
-global VERSION := "0.48.17"
+global VERSION := "0.48.18"
 global NEWS := "Always starts in the right direction after a reset, also at hive 1. Sees every bear form. Updates arrive within seconds."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Most optimal", "Figure 8", "Sweep", "Snake", "X snake", "Corner snake", "Squares", "Diamonds", "Lines"]
@@ -2136,7 +2136,7 @@ FarmTrip() {
             return true
         if !PickJob()
             throw StopRun("The rest needs you: " Quest.tasks[1].text WhyNot(Quest.tasks[1]))
-        PinOnly(Quest.all ? Quest.active : Quest.title)        ; only this one on the screen. Its bars say exactly how far it is
+        PinOnly(Quest.all ? Quest.active : Quest.title) || PinOnly(Quest.all ? Quest.active : Quest.title)        ; only this one on the screen. Its bars say exactly how far it is
         if AntsDue() {
             AntTrip()
             return true

@@ -261,24 +261,31 @@ Nap(ms) {
     }
 }
 ; Opens the quest menu. False when it doesn't come up
+; Down and up in the same moment is something the game misses when it's busy. So a real press, and a little move first so it knows the mouse is there
+Press() {
+    MouseMove 2, 1, 0, "R"
+    Sleep 30
+    Click("Down"), Sleep(70), Click("Up")
+}
 OpenQuests() {
-    loop 3 {
+    loop 6 {
         if MenuShows()
             return true
-        PointAt(84, offsetY + 120), Nap(70), Click(), Nap(150), PointAt(350, offsetY + 100)
+        PointAt(84, offsetY + 120), Nap(70), Press(), Nap(150), PointAt(350, offsetY + 100)
         end := A_TickCount + 1300
         while (A_TickCount < end) {
             Nap(40)
             if MenuShows()
                 return (Nap(60), true)
         }
-        Log("The quest menu didn't show up, try " A_Index)
+        Log("The quest menu didn't show up, try " A_Index), Nap(A_Index * 200)
     }
+    Snapshot("no-quest-menu")
     return false
 }
 CloseQuests() {
     if MenuShows()
-        PointAt(84, offsetY + 120), Nap(70), Click(), Nap(150), PointAt(350, offsetY + 100), Nap(350)
+        PointAt(84, offsetY + 120), Nap(70), Press(), Nap(150), PointAt(350, offsetY + 100), Nap(350)
 }
 ; ---------------------------------------------------------------- pinning
 ; Ticks the box of this one quest and unticks all others, so the small list on the screen shows just what it's working on. "" unpins all
@@ -320,7 +327,7 @@ PinOnly(title) {
         }
         Gdip_DisposeImage(bmp)
         if click1 {
-            PointAt(290, click1), Nap(80), Click(), Nap(120), PointAt(150, offsetY + 300), Nap(250), before := ""
+            PointAt(290, click1), Nap(80), Press(), Nap(120), PointAt(150, offsetY + 300), Nap(250), before := ""
             continue                    ; the same page once more, to see if it worked
         }
         if (found && freed)             ; it knew what was pinned, so there's nothing more to look for

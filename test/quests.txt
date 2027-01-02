@@ -46,6 +46,12 @@ AntTrip() {
                 t.have := Min(t.need, t.have + 4)
 }
 Click(what := "", more*) {
+    if (what = "Down")
+        return
+    if (what = "Up")
+        what := "", missClick := Rnd(100) < 12
+    if (IsSet(missClick) && missClick)      ; the game was busy
+        return
     if InStr(what, "Wheel") {
         if (Sim.menu && Sim.mx < 306 && Sim.my > 170 && Rnd(100) >= 3)       ; now and then the game misses one
             Sim.at := Max(0, Min(Max(0, SimTall() - 720), Sim.at + (InStr(what, "Down") ? 100 : -100)))
