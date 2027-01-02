@@ -1,7 +1,7 @@
 ﻿; The menu. Everything is drawn by hand so it can move: buttons are little springs, values slide in
 ; from the side you clicked, rows drop in when it opens, and a bee flies loops in the corner.
 global Ui := {rows: [], btns: [], fonts: Map(), brushes: Map(), hover: 0, down: 0, edit: 0, t: 0, shown: 0
-    , h: 0, tab: "Farm", bee: {x: 60, y: 22, trail: []}, drops: [], sparks: [], tip: "", hook: 0, w: 360, busy: 0, anim: false, home: 0, icon: 0, mdc: 0, gfx: 0, now: 0, drew: 0, pump: 0, painting: false}
+    , h: 0, tab: "Farm", bee: {x: 60, y: 22, trail: []}, drops: [], sparks: [], tip: "", hook: 0, w: 360, busy: 0, anim: false, home: 0, icon: 0, mdc: 0, gfx: 0, now: 0, drew: 0, pump: 0, painting: false, clear: false, mx: -999, my: -999}
 global MENU_ROWS := []
 
 ; ---- small helpers
@@ -20,7 +20,7 @@ NextFrame() {                           ; wait until the monitor shows the next 
 }
 Spring(v := 0, k := 420, c := 26) => {v: v, to: v, s: 0, k: k, c: c}
 StepSpring(p, dt) {
-    if Theme.flat {                     ; plain themes: a short even fade, no bounce
+    if (Theme.flat && !Theme.glass) {   ; plain themes: a short even fade, no bounce
         p.v := Abs(p.to - p.v) < 0.01 ? p.to : p.v + (p.to - p.v) * (1 - Exp(-dt * 20)), p.s := 0
         return p.v != p.to
     }
@@ -36,10 +36,12 @@ Mix(a, b, t) {                          ; blend two colors
     t := Max(0, Min(1, t)), out := 0, a := T_(a), b := T_(b)
     for sh in [16, 8, 0]
         out |= Round((a >> sh & 255) + ((b >> sh & 255) - (a >> sh & 255)) * t) << sh
+    if (a >> 24 || b >> 24)             ; glass: how solid it is gets blended too
+        out |= Round((a >> 24 || 255) + ((b >> 24 || 255) - (a >> 24 || 255)) * t) << 24
     return out
 }
 Brush(rgb, alpha := 255) {
-    key := Round(alpha) << 24 | T_(rgb)
+    c := T_(rgb), key := Round(alpha * (c >> 24 ? (c >> 24) / 255 : 1)) << 24 | c & 0xFFFFFF
     if !Ui.brushes.Has(key) {
         if (Ui.brushes.Count > 600) {
             for k, b in Ui.brushes
@@ -53,6 +55,8 @@ Brush(rgb, alpha := 255) {
 RoundBox(gfx, rgb, x, y, w, h, r, alpha := 255) {
     if (w < 1 || h < 1)
         return
+    if (Theme.glass && (c := T_(rgb)) >> 24 && c >> 24 < 255)
+        return GlassBox(gfx, c, x, y, w, h, r, alpha)
     r := Min(r, w / 2, h / 2), d := r * 2, path := Gdip_CreatePath()
     for a in [[x, y, 180], [x + w - d, y, 270], [x + w - d, y + h - d, 0], [x, y + h - d, 90]]
         DllCall("gdiplus\GdipAddPathArc", "ptr", path, "float", a[1], "float", a[2], "float", d, "float", d, "float", a[3], "float", 90)
@@ -62,6 +66,8 @@ RoundBox(gfx, rgb, x, y, w, h, r, alpha := 255) {
 Write_(gfx, text, x, y, w, h, size, rgb, alpha := 255, align := 1) {
     if (alpha < 3 || text = "")
         return
+    if (Theme.glass && size < 12)       ; small letters on glass need a bit more
+        size++
     if !Ui.fonts.Has("family") {
         family := 0
         for name in ["Bahnschrift", "Segoe UI", "Arial", "Tahoma"]
@@ -82,6 +88,10 @@ Write_(gfx, text, x, y, w, h, size, rgb, alpha := 255, align := 1) {
         Ui.fonts["a" align] := fmt
     }
     rect := Buffer(16)
+    if (Theme.glass && (T_(rgb) >> 8 & 255) > 150) {     ; a soft shadow, so white stays readable on anything
+        NumPut("float", x + 0.3, "float", y + 1, "float", w, "float", h, rect)
+        DllCall("gdiplus\GdipDrawString", "ptr", gfx, "wstr", text, "int", -1, "ptr", Ui.fonts[size], "ptr", rect, "ptr", Ui.fonts["a" align], "ptr", Brush(0x000000, alpha * 0.7))
+    }
     NumPut("float", x, "float", y, "float", w, "float", h, rect)
     DllCall("gdiplus\GdipDrawString", "ptr", gfx, "wstr", text, "int", -1, "ptr", Ui.fonts[size], "ptr", rect, "ptr", Ui.fonts["a" align], "ptr", Brush(rgb, alpha))
 }
@@ -109,14 +119,13 @@ BuildMenu() {
     Ui.stop := AddBtn("Stop  F3", 0, 0, () => StopMacro("Stopped"), "big", 0xE8503C, 0x97291B, 0x3A0E0A)
     Ui.go := AddBtn("Go to field", 0, 0, () => TestRoute())
     Ui.here := AddBtn("Farm this zone  F2", 0, 0, () => StartMacro(true))
-    Ui.look := AddBtn("", 0, 0, () => NextTheme())
     Ui.min := AddBtn("–", 0, 0, () => ToggleMenu())
     Ui.close := AddBtn("×", 0, 0, () => ExitApp(), "", 0xFC4B3C, 0xA92E24)
     Ui.go.tool := Ui.here.tool := true
     Ui.tabBtns := []
     for name in SETTING_TABS
         b := AddBtn(name, 0, 0, OpenTab.Bind(name), "tab"), b.tab := name, Ui.tabBtns.Push(b)
-    Ui.fade := Spring(1, 300, 35), Ui.tabs := Spring(1, 300, 26), Ui.panel := Spring(0, 300, 26), ColorTabs(), BuildQuestTab(), Ui.zones := Spring(0, 300, 26), BuildZoneTab()
+    Ui.glow := Spring(0, 200, 28), Ui.drop := Spring(13, 320, 24), Ui.fade := Spring(1, 300, 35), Ui.tabs := Spring(1, 300, 26), Ui.panel := Spring(0, 300, 26), ColorTabs(), BuildQuestTab(), Ui.zones := Spring(0, 300, 26), BuildZoneTab()
     Ui.tools := Spring(NoQuest() ? 1 : 0, 300, 26)
     Ui.h := Spring(TargetHeight(), 300, 26)
     Menu1.OnEvent("Close", (*) => ExitApp())
@@ -144,7 +153,7 @@ OpenTab(name) {
 ColorTabs() {
     at := Ui.tab = "Pick" ? "Farm" : Ui.tab
     for b in Ui.tabBtns
-        b.face := b.tab = at ? 0xFF9D14 : 0xF7E98A, b.lip := b.tab = at ? 0xB07515 : 0xC9B43A
+        b.face := b.tab = at ? 0xFF9D14 : 0xF7E98A, b.lip := b.tab = at ? 0xB07515 : 0xC9B43A, b.tab = at && (Ui.drop.to := 13 + (A_Index - 1) * 56.2)
 }
 ShowRows() {
     static shown := "Farm"
@@ -170,7 +179,7 @@ ShapeMenu() {
     Menu1.GetPos(, , &w0, &h0)
     if (w0 != w || h0 != h)
         Menu1.Move(, , w, h)
-    rgn := DllCall("CreateRoundRectRgn", "int", 0, "int", 0, "int", w + 1, "int", h + 1, "int", P(24), "int", P(24), "ptr")
+    rgn := DllCall("CreateRoundRectRgn", "int", 0, "int", 0, "int", w + 1, "int", h + 1, "int", round1 := P(Theme.glass ? 42 : 24), "int", round1, "ptr")
     DllCall("SetWindowRgn", "ptr", Menu1.Hwnd, "ptr", rgn, "int", 0)
 }
 
@@ -204,6 +213,8 @@ RowText(row) {
     text := String(S[row.d.key])
     if (row.d.key = "Server")
         return text = "" ? "Paste link" : "Saved"
+    if (row.d.key = "Quest" && Picked().Length > 1)
+        return Picked().Length " quests"
     if (row.d.key = "Bees" && text = "" && Ui.edit != row)
         return "?"
     if (row.d.key = "GoalAmount" && S["Goal"] = HoneyGoal && Ui.edit != row && IsNumber(text))
@@ -283,7 +294,7 @@ ShowMenu() {
     WinSetTransparent "Off", Menu1
     Ui.anim := false
     ShapeMenu(), Wake(), StreamCheck()
-    for b in Theme.flat ? [] : Ui.btns                    ; the landing makes every button jiggle a little
+    for b in Theme.flat && !Theme.glass ? [] : Ui.btns                    ; the landing makes every button jiggle a little
         b.wob.s := 7
 }
 Swoop(x, y, w, h, opening) {
@@ -291,6 +302,11 @@ Swoop(x, y, w, h, opening) {
     MonitorGet(, &left, , &right, &bottom)
     tx := Ui.icon ? Ui.icon : (left + right) / 2, t0 := Tick(), long := opening ? 420 : 260
     PaintMenu(Ui.gfx, true)
+    if Theme.glass {                    ; see-through windows can't fade, so it's just there
+        if opening
+            Menu1.Move(x, y, w, h), ShapeMenu(), Blit()
+        return
+    }
     if Theme.flat {                     ; plain themes only fade
         if opening
             Menu1.Move(x, y, w, h), ShapeMenu(), Blit()
@@ -357,6 +373,8 @@ MenuMove(w, l, msg, hwnd) {
             b.hot.to := 1
         Wake()
     }
+    if Theme.glass
+        Ui.glow.to := 1, Wake()
 }
 MenuDown(w, l, msg, hwnd) {
     if (hwnd != Menu1.Hwnd)
@@ -379,7 +397,7 @@ MenuUp(w, l, msg, hwnd) {
     DllCall("ReleaseCapture")
     Ui.down := 0, b.press.to := 0, p1 := At(l)
     if (BtnAt(p1[1], p1[2]) = b) {
-        b.press.v := Max(b.press.v, 0.8), b.wob.s := Theme.flat ? 0 : 14     ; even a quick tap gives a full squash
+        b.press.v := Max(b.press.v, 0.8), b.wob.s := Theme.flat && !Theme.glass ? 0 : 14     ; even a quick tap gives a full squash
         loop Theme.flat ? 0 : 7
             Ui.sparks.Push({x: p1[1], y: p1[2], vx: Random(-90, 90), vy: Random(-150, -30), t: Tick(), c: b.face})
         SetTimer b.act, -1
@@ -442,6 +460,8 @@ OneFrame(lazy := false) {
     MouseGetPos , , &over
     if (Ui.hover && over != Menu1.Hwnd && !Ui.down)
         Ui.hover.hot.to := 0, Ui.hover := 0
+    if (over != Menu1.Hwnd)
+        Ui.glow.to := 0
     if (Ui.edit && !WinActive(Menu1))
         StopEdit()                      ; clicked somewhere else, so stop taking keys
     for i, row in Ui.rows {
@@ -455,7 +475,7 @@ OneFrame(lazy := false) {
         for sp in [b.hot, b.press, b.wob]
             if (sp.v != sp.to || sp.s)
                 moving := StepSpring(sp, dt) || moving
-    for sp in [Ui.fade, Ui.tools, Ui.tabs, Ui.panel, Ui.zones, QTab.move]
+    for sp in [Ui.glow, Ui.drop, Ui.fade, Ui.tools, Ui.tabs, Ui.panel, Ui.zones, QTab.move]
         if (sp.v != sp.to || sp.s)
             moving := StepSpring(sp, dt) || moving
     if StepSpring(Ui.h, dt)
@@ -516,7 +536,7 @@ PaintMenu(gfx, all := false) {
     if (look != Theme.name)
         look := Theme.name, all := true
     t := Ui.t, H1 := Ui.h.v, Ui.now := Tick(), parts := []
-    tabs := Max(0, Min(1, Ui.tabs.v)), y := 64.0 + 42 * Ui.tabs.v, looks1 := tabs " " Ui.tab " "
+    tabs := Max(0, Min(1, Ui.tabs.v)), y := 64.0 + 42 * Ui.tabs.v, looks1 := tabs " " Ui.tab " " (Theme.glass ? Ui.drop.v : "") " "
     for b in Ui.tabBtns
         looks1 .= Looks(b)
     parts.Push({id: "tabs", a: 58, b: 104, sig: looks1, draw: PaintTabs.Bind(gfx, tabs)})
@@ -552,7 +572,7 @@ PaintMenu(gfx, all := false) {
     }
     y -= 84 - 42 * open
     parts.Push({id: "foot", a: y + 134, b: H1 + 4, sig: base H1 Ui.tab S["Field"] S["BarY"] SpeedText() Upd.state Sight.state, draw: PaintFoot.Bind(gfx, y, alpha)})
-    parts.Push({id: "top", a: 0, b: 61, sig: Theme.flat ? Theme.name Looks(Ui.look) Looks(Ui.min) Looks(Ui.close) : t, draw: Honey.Bind(gfx, t)})     ; last, the honey hangs over the rows
+    parts.Push({id: "top", a: 0, b: 61, sig: Theme.flat ? Theme.name Looks(Ui.min) Looks(Ui.close) : t, draw: Honey.Bind(gfx, t)})     ; last, the honey hangs over the rows
     redo := []
     for part in parts {
         if (all || !seen.Has(part.id) || seen[part.id] != part.sig)
@@ -562,6 +582,13 @@ PaintMenu(gfx, all := false) {
     static lastY := 0
     if (y != lastY)                     ; everything below moved: wipe where it was, or a slow frame leaves a ghost of the text
         redo.Push([Min(y, lastY) + 40, H1 + 4]), lastY := y
+    static lastH := 0, spot := [0, 0, 0]
+    if Theme.glass {
+        if (lastH != H1)                ; the edge goes all the way around
+            lastH := H1, redo := [[0, H1 + 6]]
+        if (spot[1] != Ui.mx || spot[2] != Ui.my || spot[3] != Ui.glow.v)       ; the light follows your mouse
+            redo.Push([spot[2] - 101, spot[2] + 101]), spot := [Ui.mx, Ui.my, Ui.glow.v], redo.Push([Ui.my - 101, Ui.my + 101])
+    }
     if sparked                          ; wipe the old sparks
         redo.Push(sparked)
     sparked := 0
@@ -572,7 +599,10 @@ PaintMenu(gfx, all := false) {
     Gdip_SetClipRect(gfx, 0, 0, 0, 0)
     for band in redo
         Gdip_SetClipRect(gfx, 0, band[1], Ui.w + 2, band[2] - band[1], 2)
-    Gdip_FillRectangle(gfx, Brush(0xEFDC4A), 0, 0, Ui.w + 2, H1 + 6)
+    if Theme.glass
+        GlassBack(gfx, Ui.w, H1)
+    else
+        Gdip_FillRectangle(gfx, Brush(0xEFDC4A), 0, 0, Ui.w + 2, H1 + 6)
     loop Theme.flat ? 0 : 5 {           ; soft light bands across the yellow
         x := A_Index * 110 - 100
         Gdip_FillPolygon(gfx, Brush(0xFFF27A, 38), [[x, 0], [x + 46, 0], [x - 90, 640], [x - 136, 640]])
@@ -588,9 +618,13 @@ PaintMenu(gfx, all := false) {
         if (a > 0)
             Gdip_FillEllipse(gfx, Brush(sp.c, 230 * a), sp.x - 3 * a, sp.y - 3 * a, 6 * a, 6 * a)
     }
+    if Theme.glass
+        GlassRim(gfx, Ui.w, H1)
     Gdip_ResetClip(gfx)
 }
 PaintTabs(gfx, open) {
+    if Theme.glass
+        return GlassTabs(gfx, open)
     for b in Ui.tabBtns
         if (open > 0.03)
             PaintBtn(gfx, b, 13 + (A_Index - 1) * 56.2, 66 - 14 * (1 - open), 53, 26, 10, 255 * open ** 2)
@@ -637,8 +671,7 @@ Honey(gfx, t) {
         Gdip_FillEllipse(gfx, Brush(0xFFFFFF, 60), x, y, 9 + A_Index, 7)
     }
     pop := Min(1, (Tick() - Ui.shown) / 260)
-    Write_(gfx, "Funny Bee Macro", 52 - 16 * (1 - pop), 3, 182, 46, 18, 0x1F2A30, 255 * pop, 0)
-    PaintBtn(gfx, Ui.look, 236, 9, 32, 28, 11, 255), ThemeIcon(gfx, 252, 23 - 2 * Ui.look.hot.v + 5 * Ui.look.press.v)
+    Write_(gfx, "Funny Bee Macro", 54 - 16 * (1 - pop), 3, 216, 46, 21, 0x1F2A30, 255 * pop, 0)
     PaintBtn(gfx, Ui.min, 274, 9, 34, 28, 11, 255), PaintBtn(gfx, Ui.close, 314, 9, 34, 28, 11, 255)
     ; the left corner bee flies loops and looks where it's going
     Bee(gfx, 25 + 9 * Sin(t * 1.5), 27 + 5 * Sin(t * 3), t, 0.85 * Cos(t * 1.5), 8, Running)
@@ -722,6 +755,8 @@ PaintRow(gfx, row, y, open) {
 PaintBtn(gfx, b, x, y, w, h, r, a, arrow := 0) {
     b.x := x, b.y := y, b.w := w, b.h := h
     hot := b.hot.v, down := b.press.v, wob := b.wob.v
+    if Theme.glass
+        return GlassBtn(gfx, b, x, y, w, h, a, arrow)
     if Theme.flat {                     ; no lip and no shine: a clean shape that gets a little lighter and gives in when pressed
         dip := 0, fx := x + dip, fy := y + dip, fw := w - 2 * dip, h -= 2 * dip, r := Min(r, 9), off := b.face = 0xF7E98A
         RoundBox(gfx, Mix(b.face, Theme.name = "White" && off ? 0x000000 : 0xFFFFFF, 0.12 * hot + 0.14 * down), fx, fy, fw, h, r, a)
