@@ -130,3 +130,5 @@ for good; up to 5 tries. Didn't fire? Then it says so and starts the way home ov
 ## Jan 1, 21:56: update came 2 minutes late (fixed in 0.48.15)
 It looked once a minute, and every second look was at a page that can be 5 minutes old. Now every 15 seconds at the page that is never old, and the
 other ways only after trouble. Three real updates against a pretend GitHub: 12.0, 12.4 and 8.6 s from push to running (the last with the first way broken).
+- 0.48.16: on Noah's PC the page it asked first answered 404 at every start (17 of 17, reason unknown), so it was on slower ways all along. Five ways
+  now, tested with the ones before broken: 12 to 16 seconds from push to running.
