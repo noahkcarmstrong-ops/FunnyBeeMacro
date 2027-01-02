@@ -84,7 +84,7 @@ AlignCamera() {
 ; Which way the camera faces in this field after coming from the hive. 0 = the hives.
 FieldCam(field) {
     sum := 0
-    for step in HOMES[field]
+    for step in HomeWay(field)
         if RegExMatch(step, "^turn (-?\d+)$", &m)
             sum += Integer(m[1])
     return Mod(16 - sum, 8)
@@ -139,6 +139,7 @@ KnownView(field) {
 }
 SaveView(field) => IniWrite(ViewNow(), A_ScriptDir "\views.ini", "Views", field)
 ; Looks in all four directions and turns to the one it knows. False if it isn't sure.
+global ViewHint := 0
 FaceKnownWay(field, halfOnly, least := 0.33) {
     if ((want := KnownView(field)) = "")
         return false
@@ -162,6 +163,7 @@ FaceKnownWay(field, halfOnly, least := 0.33) {
         if (A_Index != best)
             next := Max(next, scores[A_Index])
     Log(Format("Looking around {}: {:.2f} {:.2f} {:.2f} {:.2f}", field, scores*))
+    global ViewHint := scores[best] >= 0.25 && scores[best] - next >= 0.13 ? best : 0
     if (scores[best] < least || scores[best] - next < (scores[best] < 0.45 ? 0.2 : 0.12) || (halfOnly && Mod(best, 2) = 0))
         return false
     global FacedWas := best = 1         ; it was right all along
@@ -174,7 +176,8 @@ Straight() {
     return y1.sure < 2.8 || Abs(y1.angle) < 8
 }
 ; Works out the zone, the camera and your spot. Returns the zone's name, or throws with what's wrong.
-FindZone(&guessed) {
+; mine: you pressed F2 here, so this is the zone to farm. Otherwise it only wants to know where it is, and that never changes where it farms
+FindZone(&guessed, mine := false) {
     global Here := 0, Cam := 0, RouteCam := 0, Tracks := [], Target := 0, PosX, PosY, FixCount, SpeedFix, ViewKnown, NoWayHome, Foes := [], CamTime
     Status("Looking at this zone")
     Steer("")
@@ -202,8 +205,9 @@ FindZone(&guessed) {
         throw StopRun("I can't read the flowers here. Move to a spot with more flowers and press F2 again.")
     Status("Finding out which zone this is")
     HoldMouse()
-    name := KnowZone(&sure), guessed := !sure
-    global ZoneField := name, ZoneSure := sure
+    name := KnowZone(&sure, mine), guessed := !sure
+    if mine
+        global ZoneField := name, ZoneSure := sure
     if guessed
         Log("Most likely " name ", waiting for the game to say it")
     return SettleZone(name)
@@ -219,7 +223,10 @@ SettleZone(name) {
     if known {
         FixCount := -1, PosX := PosY := 0, Settle()
     }
-    Cam := RouteCam := FieldCam(name), ViewKnown := true, NoWayHome := !known, CamTime := A_TickCount
+    Cam := RouteCam := FieldCam(name)
+    if EnvPlace("Looking around")
+        known := true
+    ViewKnown := true, NoWayHome := !known, CamTime := A_TickCount
     Log("This is " name (known ? ", and I know the way home" : ", but I don't know the way home from here yet"))
     return name
 }
@@ -309,7 +316,7 @@ SpanVote(place, a, b) {
 }
 ; The first trip after F2: no hive, no cannon, just this field.
 HereTrip() {
-    name := FindZone(&guessed)
+    name := FindZone(&guessed, true)
     if (S["SprinklerKey"] != "" && S["SprinklerKey"] != "0" && S["Sprinkler"] != "None")
         PlaceSprinklers(Here)
     UpdateBoosts()
@@ -333,9 +340,9 @@ WaitAtHive() {
             throw StopRun("stopped")
         if (WinActive(S["Target"]) && AtHive())
             break
-        if (S["Night"] != "Off" && A_TickCount - t0 > 180000 && GiveUpBag("don't know the way home from " Stat.field)) {
+        if (S["Night"] != "Off" && A_TickCount - t0 > (A_TimeIdlePhysical > 60000 ? 4000 : 60000) && Running) {
             PausedMs += A_TickCount - t0
-            return true
+            return SafeHome("don't know the way home from " Stat.field)
         }
         if (A_TickCount - t0 > 1200000)
             throw StopRun("I stopped so you keep your pollen. Your bag is still full.")
@@ -344,6 +351,121 @@ WaitAtHive() {
     return AtHome := true
 }
 ; Somebody bumped the camera while farming? Straighten it and find the right way again.
+; ---- somebody spins the camera: then everything around the field jumps at once. We still have the picture from right before that,
+; so turn until it looks like that again. Nothing else knows the way as surely, and we never lose our spot.
+global Spun := 0, KnowSpot := -99999, DirAt := -99999
+; The way the camera looks was proven a moment ago, and a new spin would have shown. So no doubts because of some odd edges
+DirSure() => A_TickCount - DirAt < 60000
+Band(scan0, stride) {                   ; the surroundings as 20 x 5 colors, pattern only
+    k := windowHeight / 1009, x0 := windowWidth / 2 - 680 * k, y0 := 66 * k, cw := 68 * k, ch := 50 * k, out := [], sums := [0, 0, 0], squares := [0, 0, 0]
+    loop 5 {
+        row := A_Index - 1
+        loop 20 {
+            col := A_Index - 1, r := g := b := 0
+            loop 6
+                c := NumGet(scan0 + Round(y0 + (row + (Mod(A_Index, 2) ? 0.3 : 0.7)) * ch) * stride + Round(x0 + (col + (A_Index - 0.5) / 6) * cw) * 4, "uint")
+                    , r += c >> 16 & 255, g += c >> 8 & 255, b += c & 255
+            for i, v in [r, g, b]
+                out.Push(v), sums[i] += v, squares[i] += v * v
+        }
+    }
+    means := [], widths := []
+    loop 3
+        means.Push(sums[A_Index] / 100), widths.Push(Sqrt(Max(0, squares[A_Index] / 100 - means[A_Index] ** 2)) + 0.01)
+    for i, v in out
+        c := Mod(i - 1, 3) + 1, out[i] := (v - means[c]) / widths[c]
+    return out
+}
+BandNow() {
+    bmp := Grab(windowX "|" windowY "|" windowWidth "|" windowHeight)
+    Gdip_LockBits(bmp, 0, 0, windowWidth, windowHeight, &stride, &scan0, &data)
+    out := Band(scan0, stride)
+    Gdip_UnlockBits(bmp, &data), Gdip_DisposeImage(bmp)
+    return out
+}
+SameBand(a, b) {
+    sum := 0
+    for i, v in a
+        sum += v * b[i]
+    return sum / a.Length
+}
+; the same, but we may have moved a few flowers in between, so the picture may have slid a bit
+SlidBand(a, b) {
+    best := -1
+    for up in [0, -1, 1]
+        loop 11 {
+            slide := A_Index - 6, ab := aa := bb := 0
+            loop 5 {
+                row := A_Index - 1
+                if (row + up < 0 || row + up > 4)
+                    continue
+                loop 20 - Abs(slide) {
+                    col := A_Index - 1 + Max(0, -slide), i := (row * 20 + col) * 3, j := ((row + up) * 20 + col + slide) * 3
+                    loop 3
+                        p := a[i + A_Index], q := b[j + A_Index], ab += p * q, aa += p * p, bb += q * q
+                }
+            }
+            best := Max(best, ab / Sqrt(aa * bb + 0.01) - Abs(slide) * 0.01 - Abs(up) * 0.02)
+        }
+    return best
+}
+WatchSpin(scan0, stride) {
+    global Spun, CamTime
+    static was := 0, at := 0, cam0 := -1, odd := 0
+    now := A_TickCount
+    if FlowersRule()
+        return was := 0
+    if (Checking || Hopping || Spun || Cam != RouteCam || was && now - at < 110)
+        return                          ; the picture from before stays. We always turn back to where we were ourselves
+    if OnMap()                          ; the flowers still fit, so nobody spun it. A mob in front of the camera looks like that too
+        return (was := Band(scan0, stride), at := now, cam0 := Cam, odd := 0)
+    view := Band(scan0, stride)
+    if (was && cam0 = Cam && now - at < 6000) {
+        same := SameBand(was, view)
+        if (same < 0.45 && (now - at < 900 || SlidBand(was, view) < 0.45)) {
+            if (++odd < 2 && same > 0.15)
+                return                  ; one odd look can be a popup or a bee in front of us. Keep the old picture and look again
+            Spun := was, was := 0, odd := 0, CamTime := 0
+            return
+        }
+    }
+    was := view, at := now, cam0 := Cam, odd := 0
+}
+Unspin() {                              ; true when it's sorted out
+    global Spun, CamTime, CamChecked, Tracks, Target, Bump, KnowSpot, Quarter, DirAt
+    want := Spun, Spun := 0, Status("Checking the direction"), Steer(""), Wait(120)
+    fits := SlidBand(BandNow(), want)
+    if (fits > 0.6)
+        return (Quarter := false, CamTime := CamChecked := A_TickCount, true)
+    y1 := ReadYaw()
+    if (y1.sure >= 2.8 && Abs(y1.angle) >= 3)
+        AlignCamera(), Wait(100)
+    if FlowerFace()
+        return (CamTime := CamChecked := A_TickCount, HoldMouse(), true)
+    scores := [], best := 1, next := -9
+    loop 4 {
+        scores.Push(SlidBand(BandNow(), want))
+        Turn(2), Wait(180)
+    }
+    for i, v in scores
+        if (v > scores[best])
+            best := i
+    for i, v in scores
+        if (i != best)
+            next := Max(next, v)
+    Log(Format("The view jumped. Looking around: {:.2f} {:.2f} {:.2f} {:.2f}", scores*))
+    Target := 0, Tracks := [], Bump := 0, cam1 := Cam
+    if (best = 1 && scores[1] >= 0.35 && scores[1] - next >= 0.1 && Abs(y1.angle) < 3)      ; a shove looks like that, no spin
+        return (KnowSpot := CamTime := CamChecked := A_TickCount, HoldMouse(), true)
+    if (scores[best] < 0.55 || scores[best] - next < 0.15)
+        return (HoldMouse(), false)
+    Turn(best = 4 ? -2 : (best - 1) * 2), Wait(150)
+    Quarter := false, DirAt := A_TickCount
+    global Cam := cam1                  ; our count never saw that spin
+    KnowSpot := CamTime := CamChecked := A_TickCount, HoldMouse()
+    Log("The camera got spun" (best > 1 || Abs(y1.angle) >= 3 ? ", turned it back" : ", but it's fine"))
+    return true
+}
 CheckCamera(place) {
     global Checking := true
     try CheckCam(place)
@@ -360,7 +482,7 @@ WatchView() {
     global OddView, CamTime
     static strange := 0, looked := 0, oddTime := 0, field := "", want := ""
     out := Max(Abs(PosX), Abs(PosY))
-    if (Checking || !CamTime || out > 3 || A_TickCount - looked < 300 || A_TickCount < ViewRest)
+    if (FlowersRule() || Here.HasProp("blind") || Checking || !CamTime || out > 3 || A_TickCount - looked < 300 || A_TickCount < ViewRest)
         return
     looked := A_TickCount
     if (field != Stat.field)
@@ -370,7 +492,7 @@ WatchView() {
     ; the known look is from the exact middle. The closer, the better it has to fit (turned around it still fits 0.36, the right way 0.56)
     fits := Alike(ViewNow(), want), odd := fits < (out < 2.2 ? 0.42 : 0.2)
     if (fits > 0.5)
-        strange := 0
+        strange := 0, Garden().dir := true
     else if (odd && A_TickCount - oddTime > 1200)       ; two odd looks with a second between them. Right after a push one look proves nothing
         strange := oddTime && A_TickCount - oddTime < 30000 ? strange + 1 : 1, oddTime := A_TickCount
     if (strange >= 2)
@@ -382,19 +504,23 @@ WatchEdges() {
     global BigOff, CamTime, Quarter
     static swaps := 0, swapTime := 0
     static n := 0, events := [], rest := 0, pause := 12000
-    if (Checking || !CamTime || A_TickCount < rest)
+    if (FlowersRule() || Here.HasProp("blind") || Checking || !CamTime || OnMap() || A_TickCount < rest)
         return n := 0
     ; Both ends in sight, and together they make the width where the length should be (or the other way around): a quarter turn
-    ends := LastSee[1].lines >= 8 && LastSee[2].lines >= 8 && Max(LastSee[1].off, LastSee[2].off) <= 0.5 ? LastSee[1].far + LastSee[2].far : 0
-    tall := LastSee[3].lines >= 8 && LastSee[4].lines >= 8 && Max(LastSee[3].off, LastSee[4].off) <= 0.5 ? LastSee[3].far + LastSee[4].far : 0
+    ends := LastSee[1].lines >= 6 && LastSee[2].lines >= 6 && Max(LastSee[1].off, LastSee[2].off) <= 0.5 ? LastSee[1].far + LastSee[2].far : 0
+    tall := LastSee[3].lines >= 6 && LastSee[4].lines >= 6 && Max(LastSee[3].off, LastSee[4].off) <= 0.5 ? LastSee[3].far + LastSee[4].far : 0
     if (Abs(Here.long - Here.wide) >= 2.5) {
         swapped := ends && Abs(ends - 2 * Here.long) < 2.5 && Abs(ends - 2 * Here.wide) > 3.5 || tall && Abs(tall - 2 * Here.wide) < 2.5 && Abs(tall - 2 * Here.long) > 3.5
         right := ends && Abs(ends - 2 * Here.wide) < 2 || tall && Abs(tall - 2 * Here.long) < 2
-        if (right || A_TickCount - swapTime > 8000)
+        static rightAt := 0
+        if right
+            rightAt := A_TickCount
+        if (right || A_TickCount - swapTime > 4000)
             swaps := 0
-        if (swapped && !right && ++swaps) {
+        swapped := swapped && A_TickCount - rightAt > 3000      ; just saw it lie the right way around? Then it still does
+        if (swapped && !right && !DirSure() && ++swaps) {
             swapTime := A_TickCount
-            if (swaps >= 6)
+            if (swaps >= 14)
                 return (swaps := 0, Quarter := true, CamTime := 0, Log("Length and width are swapped, so the camera got turned"))
         }
     }
@@ -412,20 +538,53 @@ WatchEdges() {
         events := [], BigOff := 99, CamTime := 0, rest := A_TickCount + pause, pause := Min(600000, pause * 2), Log("The edges aren't where they should be")
 }
 CheckCam(place) {
-    global CamTime, Cam, RouteCam, PosX, PosY, FixCount, NoWayHome, Tracks, Target, Bump
+    global CamTime, Cam, RouteCam, PosX, PosY, FixCount, NoWayHome, Tracks, Target, Bump, CamChecked, BigOff, Quarter
+    if Flower.turn
+        return FlowerUnturn()
+    if (OnMap() && (Garden().dir || !OddView)) {      ; the flowers fit, so the camera can't be turned
+        global Spun := 0, OddView := false
+        CamTime := CamChecked := A_TickCount, BigOff := 0, Quarter := false
+        return
+    }
+    if FlowersRule() {
+        global Spun := 0, OddView := false
+        Quarter := false, BigOff := 0
+        if (A_TickCount - CamTime < 2500)
+            return
+        CamTime := CamChecked := A_TickCount
+        if (A_TickCount - Flower.at < 4000 || A_TickCount - GridAt < 400 && GridFit > 45)     ; rows still straight: then it could only be turned by a quarter, and the flowers see that themselves
+            return
+        loop 2 {                        ; really crooked, like when the mouse got dragged? Straighten it, then the flowers say which way it is
+            y2 := ReadYaw()
+            if (y2.sure < 3.4 || Abs(y2.angle) < 4 || A_Index = 2 && Abs(y2.angle - first2) > 3)
+                return
+            first2 := y2.angle, Steer(""), Wait(120)
+        }
+        Log("The camera got turned (" first2 " degrees). Straightening it")
+        AlignCamera(), FlowerFace(), HoldMouse()
+        return
+    }
+    if (Spun && Unspin())
+        return
     if (A_TickCount - CamTime < 2500)
         return
-    global OddView
     if Quarter
         return (CamTime := A_TickCount, Orient(place))
     if OddView
         return (OddView := false, CamTime := A_TickCount, RightWay(place, false, true))
+    ; the flowers line up with us, so the camera can only be straight or turned by exactly a quarter
+    ; or half way round. Then the edges are off by a lot. Where things hide the edges that says less, so not too often there
+    static blindAt := 0
+    if (A_TickCount - GridAt < 400 && GridFit > 45 && (BigOff <= 6 || place.HasProp("blind") && A_TickCount - blindAt < 20000))
+        return (CamTime := CamChecked := A_TickCount, BigOff := 0)
+    if place.HasProp("blind")
+        blindAt := A_TickCount
     asked := !CamTime, CamTime := A_TickCount, was := 999
     global CamChecked := A_TickCount
     loop 2 {                            ; two looks that say the same, so a bubble or a bee can't fool it
         y1 := ReadYaw()
         if (y1.sure >= 2.8 && Abs(y1.angle) < 4 && asked)
-            return BigOff > 6 || Quarter ? RightWay(place, true) : 0       ; a few flowers off is just a push
+            return !DirSure() && (BigOff > 6 || Quarter) ? RightWay(place, true) : BigOff := 0       ; a few flowers off is just a push
         if (y1.sure < (asked ? 2.8 : 3.4) || Abs(y1.angle) < 4 || was != 999 && Abs(y1.angle - was) > 3)
             return
         was := y1.angle, Steer(""), Wait(120)
@@ -465,7 +624,7 @@ RightWay(place, proof := false, odd := false) {        ; proof: the edges say so
     if (!odd && Alike(ViewNow(), want) > 0.25)
         return true
     if (Abs(place.long - place.wide) >= 2)     ; the shape tells the most here. With length and width swapped, the middle isn't the middle
-        return (Orient(place, false) ? 0 : RestView(), tried := unsure := A_TickCount, true)
+        return (Orient(place, false, proof) ? 0 : RestView(), tried := unsure := A_TickCount, true)
     Status("Checking the direction"), ToMiddle(place)
     if Quarter
         return Orient(place)
@@ -473,7 +632,7 @@ RightWay(place, proof := false, odd := false) {        ; proof: the edges say so
         return (RestView(), CamTime := CamChecked := A_TickCount, HoldMouse(), true)
     if !FaceKnownWay(Stat.field, false, 0.45) {
         if proof
-            Orient(place, false), tried := A_TickCount
+            Orient(place, false, true), tried := A_TickCount
         else
             unsure := A_TickCount, RestView()
         CamTime := CamChecked := A_TickCount, HoldMouse()
@@ -511,7 +670,7 @@ StraightEdge() {
     loop 4 {
         LookAround()
         for i, e in LastSee
-            if (e.lines >= (i = 4 ? 4 : 6) && e.off <= 0.5) {
+            if (e.lines >= [8, 8, 7, 6][i]) {       ; nearly all lines of sight end in one straight row. Slanted, hardly two of them do
                 good++
                 break
             }
@@ -520,9 +679,19 @@ StraightEdge() {
     return good >= 3
 }
 ; The camera is straight, but which of the four ways? First the shape of the field, then the look from the middle.
-Orient(place, turned := true) {          ; turned: do we know that it was?
-    global CamTime, CamChecked, PosX, PosY, FixCount, NoWayHome, Tracks, Target, Bump, Cam, RouteCam, Quarter, BigOff
+OtherWay(place) {
+    other := {}
+    for name, value in place.OwnProps()
+        if (name != "blind" && name != "shade")
+            other.%name% := value
+    other.long := place.wide, other.wide := place.long
+    return other
+}
+Orient(place, turned := true, proof := false) {          ; turned: do we know that it was? proof: the edges say something is wrong
+    global CamTime, CamChecked, PosX, PosY, FixCount, NoWayHome, Tracks, Target, Bump, Cam, RouteCam, Quarter, BigOff, Here
     Status("Checking the direction"), Steer("")
+    if (Garden().dir && FlowerFace())
+        return (CamTime := CamChecked := A_TickCount, HoldMouse(), true)
     want := KnownView(Stat.field), known := false, long := Abs(place.long - place.wide) >= 2, turned := turned || Quarter
     if (!Quarter && !StraightEdge()) {      ; lined up with the diagonals instead of the rows?
         Turn(1), Wait(200)
@@ -536,30 +705,60 @@ Orient(place, turned := true) {          ; turned: do we know that it was?
     if (Quarter || long && (Sideways(place) || huge && !SideVote))
         Turn(2), Wait(200), turned := true
     Quarter := false
-    Reset() => (FixCount := -1, PosX := PosY := 0, Tracks := [], Target := 0, Bump := 0, Settle())
+    ; nothing was turned: then we still know where we are, and looking around once is enough
+    Reset() => turned ? (FixCount := -1, PosX := PosY := 0, Tracks := [], Target := 0, Bump := 0, Settle()) : 0
     Reset()
+    ; From the real middle the right way looks familiar. With length and width swapped, what we take for the middle is somewhere else
+    ; and nothing looks familiar. So then once more with the field lying the other way
+    flip := hinted := false
     if (want != "")
-        loop 3 {
-            ToMiddle(place)             ; turned halfway or not, the middle stays the middle
-            if Quarter {
+        loop 5 {
+            lying := flip ? OtherWay(place) : place
+            if (A_Index > 1 && !turned || flip)
+                FixCount := -1, PosX := PosY := 0, Tracks := [], Target := 0, Bump := 0, Here := lying, Settle()
+            try ToMiddle(lying)         ; turned halfway or not, the middle stays the middle
+            finally Here := place
+            if (Quarter && !flip) {
                 Quarter := false, Log("Length and width are swapped, so the camera is a quarter turn off")
-                Turn(2), Wait(200), Reset(), turned := true
+                Turn(2), Wait(200), turned := true, Reset()
                 continue
             }
-            if known := Alike(ViewNow(), want) > 0.45
+            Quarter := false
+            if known := Alike(ViewNow(), want) > 0.45 {
+                turned := turned || flip
+                if flip
+                    Reset()
                 break
-            known := FaceKnownWay(Stat.field, false, 0.45), Reset()
-            if known
+            }
+            known := FaceKnownWay(Stat.field, false, 0.45)
+            if known {
+                turned := turned || flip || !FacedWas, Reset()
                 break
-            if (long && Sideways(place))        ; from this spot it may see more of it
-                Turn(2), Wait(200), Reset(), turned := true
+            }
+            if (!turned && !proof)
+                break
+            if (ViewHint > 1 && !hinted) {      ; one way looks a bit like it, the others not at all
+                hinted := true, flip := false, Turn(ViewHint = 4 ? -2 : (ViewHint - 1) * 2), Wait(200), turned := true, Reset()
+                continue
+            }
+            if (!flip && long && Sideways(place))        ; from this spot it may see more of it
+                Turn(2), Wait(200), turned := true, Reset()
+            else
+                flip := !flip
         }
+    if (flip && !known)
+        FixCount := -1, PosX := PosY := 0, Settle()
     if !turned
         RestView()                      ; nothing was wrong
     else if known
         global ViewPause := 30000
     if (known || turned)
         NoWayHome := !known
+    global DirAt := known ? A_TickCount : -99999
+    if turned
+        ForgetGarden()                  ; it was made the wrong way round
+    if known
+        Garden().dir := true
     Cam := RouteCam := FieldCam(Stat.field), CamTime := CamChecked := A_TickCount
     HoldMouse()
     return known

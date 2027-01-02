@@ -1,21 +1,21 @@
-ab0d0672d9147d8be1b754726845191745748e33478d08f7cf6e2b715a42ebad
-Sunflower           pass  tokens=57 missed=27 outside=0 late=0.77 max=6.7 yaw=0 bumps=4 fps=10 still=0.4 live=1 walls=
-Dandelion           pass  tokens=38 missed=24 outside=0 late=0.77 max=15.7 yaw=0 bumps=11 fps=10 still=3.6 live=0 walls=
-Mushroom            pass  tokens=45 missed=22 outside=0 late=0.92 max=9.6 yaw=0 bumps=7 fps=9 still=3.5 live=0 walls=
-Blue Flower         pass  tokens=45 missed=30 outside=0 late=0.82 max=24.3 yaw=0 bumps=0 fps=10 still=0.2 live=1 walls=
-Clover              pass  tokens=44 missed=26 outside=0 late=0.82 max=7.3 yaw=360 bumps=17 fps=9 still=2.7 live=0 walls=
-Strawberry          pass  tokens=60 missed=24 outside=0 late=0.76 max=9.2 yaw=0 bumps=9 fps=10 still=2.6 live=0 walls=
-Spider              pass  tokens=65 missed=22 outside=0 late=0.79 max=7.9 yaw=0 bumps=21 fps=10 still=0.8 live=1 walls=
-Bamboo              pass  tokens=41 missed=24 outside=0 late=0.99 max=5.8 yaw=0 bumps=8 fps=10 still=3.5 live=0 walls=
-Pineapple           pass  tokens=47 missed=21 outside=0 late=1.12 max=18.9 yaw=0 bumps=10 fps=9 still=3.4 live=0 walls=
-Stump               pass  tokens=69 missed=17 outside=0 late=0.60 max=11.4 yaw=0 bumps=33 fps=11 still=0.2 live=1 walls=
-Cactus              pass  tokens=63 missed=17 outside=0 late=0.86 max=8.5 yaw=360 bumps=14 fps=10 still=4.1 live=0 walls=
-Pumpkin             pass  tokens=64 missed=22 outside=0 late=0.78 max=7.6 yaw=0 bumps=16 fps=10 still=0.4 live=0 walls=
-Pine Tree           pass  tokens=63 missed=24 outside=0 late=0.79 max=5.6 yaw=0 bumps=4 fps=10 still=0.2 live=1 walls=
-Rose                pass  tokens=39 missed=24 outside=0 late=0.77 max=24.4 yaw=0 bumps=14 fps=11 still=3.5 live=0 walls=
-Mountain Top        pass  tokens=69 missed=17 outside=0 late=0.76 max=4.2 yaw=0 bumps=3 fps=10 still=3.1 live=0 walls=
-Coconut             pass  tokens=52 missed=25 outside=0 late=0.61 max=15.3 yaw=0 bumps=11 fps=10 still=0.8 live=1 walls=
-Pepper              pass  tokens=64 missed=21 outside=0 late=0.70 max=4.4 yaw=360 bumps=21 fps=11 still=3.8 live=0 walls=
-quiet Mountain Top  pass  tokens=80 missed=15 outside=0 late=0.69 max=1.9 yaw=0 bumps=0 fps=10 still=0.0 live=0 walls=
-quiet Blue Flower   pass  tokens=78 missed=11 outside=0 late=0.59 max=2.3 yaw=0 bumps=0 fps=10 still=0.0 live=0 walls=
-quiet Sunflower     pass  tokens=92 missed=15 outside=0 late=0.68 max=2.2 yaw=0 bumps=0 fps=10 still=0.2 live=0 walls=
+c4621ad8edf31cab117143d047ea34c7c0294d06b1fbab20d71e927d1b658cb9
+Sunflower           pass  tokens=57 missed=28 outside=0 late=0.74 max=7.1 yaw=0 bumps=13 fps=9 still=0.6 live=1 walls=
+Dandelion           pass  tokens=45 missed=22 outside=0 late=0.63 max=12.6 yaw=0 bumps=25 fps=10 still=3.6 live=0 walls=
+Mushroom            pass  tokens=41 missed=24 outside=0 late=0.97 max=8.8 yaw=0 bumps=15 fps=9 still=3.4 live=0 walls=
+Blue Flower         pass  tokens=74 missed=20 outside=0 late=0.79 max=27.2 yaw=0 bumps=5 fps=10 still=0.2 live=1 walls=
+Clover              pass  tokens=50 missed=18 outside=0 late=0.71 max=6.9 yaw=360 bumps=9 fps=9 still=2.7 live=0 walls=
+Strawberry          pass  tokens=58 missed=19 outside=0 late=0.71 max=8.0 yaw=0 bumps=22 fps=10 still=4.0 live=0 walls=
+Spider              pass  tokens=59 missed=21 outside=0 late=0.82 max=11.7 yaw=0 bumps=30 fps=9 still=0.4 live=1 walls=
+Bamboo              pass  tokens=59 missed=18 outside=0 late=0.87 max=19.1 yaw=0 bumps=12 fps=10 still=3.7 live=0 walls=
+Pineapple           pass  tokens=54 missed=18 outside=0 late=0.86 max=10.5 yaw=0 bumps=11 fps=9 still=3.9 live=0 walls=
+Stump               pass  tokens=78 missed=16 outside=0 late=0.59 max=20.0 yaw=0 bumps=17 fps=10 still=1.8 live=1 walls=
+Cactus              pass  tokens=59 missed=19 outside=0 late=0.57 max=3.9 yaw=360 bumps=24 fps=10 still=5.3 live=0 walls=
+Pumpkin             pass  tokens=61 missed=20 outside=0 late=0.85 max=7.6 yaw=0 bumps=22 fps=10 still=0.4 live=0 walls=
+Pine Tree           pass  tokens=75 missed=23 outside=0 late=0.66 max=3.5 yaw=0 bumps=0 fps=9 still=0.2 live=1 walls=
+Rose                pass  tokens=48 missed=21 outside=0 late=0.64 max=17.2 yaw=0 bumps=22 fps=9 still=3.7 live=0 walls=
+Mountain Top        pass  tokens=41 missed=20 outside=0 late=0.76 max=6.9 yaw=0 bumps=8 fps=9 still=3.5 live=0 walls=
+Coconut             pass  tokens=48 missed=22 outside=0 late=0.88 max=16.2 yaw=0 bumps=14 fps=9 still=0.8 live=1 walls=
+Pepper              pass  tokens=67 missed=16 outside=0 late=0.76 max=3.7 yaw=360 bumps=10 fps=9 still=3.0 live=0 walls=
+quiet Mountain Top  pass  tokens=76 missed=9 outside=0 late=0.86 max=2.2 yaw=0 bumps=0 fps=9 still=0.2 live=0 walls=
+quiet Blue Flower   pass  tokens=73 missed=11 outside=0 late=0.62 max=2.8 yaw=0 bumps=0 fps=10 still=0.2 live=0 walls=
+quiet Sunflower     pass  tokens=72 missed=14 outside=0 late=0.54 max=2.4 yaw=0 bumps=0 fps=10 still=0.2 live=0 walls=

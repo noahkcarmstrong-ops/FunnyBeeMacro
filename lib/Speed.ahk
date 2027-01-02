@@ -1,16 +1,19 @@
-; Your real movespeed, read from the game's own System page (the cog). Boots, amulets, Hasty Bee:
+﻿; Your real movespeed, read from the game's own System page (the cog). Boots, amulets, Hasty Bee:
 ; whatever you wear is already in that number. The rest is math, redone many times a second from the icons at
 ; the top: +10% for each Haste, +4 for bear form, +24 for Gummy, x2 for Haste+, x1.2 for Oil, x1.25 for Smoothie.
 ; The field edges measure how far you really got. Only when that doesn't fit the math any more it reads the page again.
+global BoostSeen := -99999            ; when Haste, a bear or anything else that makes you faster was last at the top
 global TabOff := 0, SpeedTime := 0, SpeedTries := 0  ; when it was last read, and how often that failed
 
-global SpeedDoubt := "", DoubtAt := 1, SpeedNow := 0, SpeedWhy := ""
+global SpeedSame := false, SpeedDoubt := "", DoubtAt := 1, SpeedNow := 0, SpeedWhy := ""
 LiveSpeed(v, why) {
     global SpeedNow := v, SpeedWhy := why
 }
 ; Does what we measure in the field still fit the math? New boots or a new Hasty Bee show up here.
 DoubtSpeed(why := "") {
     global SpeedDoubt
+    if SpeedSame                        ; read it again once already, and it was still the same number. Opening that page every time only costs 10 seconds
+        return
     if (why = "" && !OnBear && FixCount >= 12 && Abs(SpeedFix - DoubtAt) > 0.07)
         why := "you move " Round(SpeedFix * 100) "% of what the math says"
     if (why != "")
@@ -20,9 +23,19 @@ DoubtSpeed(why := "") {
 ; It remembers how far down the page the movespeed was, so it's quick.
 CheckSpeed() {
     static row := Integer(IniRead(INI, "Speed", "row", 0)), tried := 0
-    global SpeedDoubt, DoubtAt, SpeedTries
+    global SpeedDoubt, DoubtAt, SpeedTries, SpeedTime
+    ; The last number the game itself confirmed wins from whatever ended up in the settings
+    sure1 := IniRead(INI, "Speed", "was", "")
+    if (S["SpeedMode"] = "Auto" && IsNumber(sure1) && sure1 != S["Speed"])
+        Log("Movespeed back to " sure1 ", the last one the game confirmed"), S["Speed"] := sure1, SaveSettings(), SetSpeed(), ForgetFixes()
+    ; Read not long ago, like before an update? Then that still counts. If it changed, the field edges notice
+    if (!SpeedTime && IniRead(INI, "Speed", "game", "") = GameId() && IniRead(INI, "Speed", "was", "") = S["Speed"])
+        try if (DateDiff(A_NowUTC, IniRead(INI, "Speed", "at"), "Hours") < 6)
+            SpeedTime := A_TickCount
+    if (S["SpeedMode"] != "Auto")
+        return
     DoubtSpeed()
-    if (SpeedTime && SpeedDoubt = "" && A_TickCount - SpeedTime < 1800000 || SpeedTries >= 2 && A_TickCount - tried < 300000 || SpeedBoosted())    ; Haste would be in the number too
+    if (SpeedTime && SpeedDoubt = "" && A_TickCount - SpeedTime < 1800000 || SpeedTries >= 2 && A_TickCount - tried < 300000 || SpeedBoosted() || A_TickCount - BoostSeen < 9000)    ; Haste would be in the number too, and the page keeps the old number for a while
         return
     if (SpeedDoubt != "")
         Log("Checking your base speed again: " SpeedDoubt)
@@ -30,6 +43,7 @@ CheckSpeed() {
     loop 3 {
         if ReadSpeed(&row, A_Index = 1) {
             IniWrite row, INI, "Speed", "row"
+            global SpeedSame := SpeedDoubt != "" && Abs(S["Speed"] - was) < 1
             SpeedDoubt := "", DoubtAt := OnBear || S["Speed"] != was ? 1 : SpeedFix     ; a new speed: the old correction is gone
             return
         }
@@ -37,7 +51,7 @@ CheckSpeed() {
             return
         row := 0, Wait(300)
     }
-    SpeedTries++, tried := A_TickCount   ; it never gives up, but after two misses it waits 5 minutes between tries
+    SpeedDoubt := "", SpeedTries++, tried := A_TickCount   ; it never gives up, but after two misses it waits 5 minutes between tries
 }
 ReadSpeed(&row, quick) {
     global SpeedTime, SpeedTries
@@ -84,6 +98,8 @@ ReadSpeed(&row, quick) {
             if (v || (A_Index = 2 && !reads.Length))
                 break
         }
+        if (S["Debug"] && !v && !quick && at <= 26 && Mod(at, 4) = 1)
+            Gdip_SaveBitmapToFile(bmp, A_ScriptDir "\logs\speed-miss-" Format("{:02}", at) ".jpg")
         if (v || page ~= "i)sp[ec]{2}d")
             Gdip_SaveBitmapToFile(bmp, A_ScriptDir "\logs\speed-page.jpg")
         Gdip_DisposeImage(bmp)
@@ -110,11 +126,26 @@ ReadSpeed(&row, quick) {
         Log("Couldn't find the movespeed on the System page. Using " S["Speed"] " (saw: " SubStr(about, 1, 300) ")")
         return false
     }
+    ; Another number than last time? Once it read 33.8, and that was 26 with three Haste that had just run out: then every way is 30% off.
+    ; So a new one only counts when it says the same again a minute later
+    if (Abs(v - Number(S["Speed"])) > 0.05 && IniRead(INI, "Speed", "was", "") != "") {
+        seen := StrSplit(IniRead(INI, "Speed", "maybe", ""), "|")
+        if !(seen.Length = 2 && Abs(Number(seen[1]) - v) < 0.05 && DateDiff(A_NowUTC, seen[2], "Seconds") >= 45) {
+            if !(seen.Length = 2 && Abs(Number(seen[1]) - v) < 0.05)
+                IniWrite Format("{:g}", v) "|" A_NowUTC, INI, "Speed", "maybe"
+            Log("The page says movespeed " Format("{:g}", v) ", last time it was " S["Speed"] ". Looking once more later before I believe it")
+            SpeedTime := A_TickCount - 1740000, SpeedTries := 0
+            return true
+        }
+        ForgetFixes()
+    }
+    IniDelete INI, "Speed", "maybe"
     if (v != S["Speed"])
         Log("Movespeed changed from " S["Speed"] " to " Format("{:g}", v))
     Log("Movespeed from the game: " Format("{:g}", v) ", read in " Round((A_TickCount - t0) / 1000, 1) " s")
     S["Speed"] := Format("{:g}", v), SpeedTime := A_TickCount, SpeedTries := 0
     SaveSettings(), SetSpeed()
+    IniWrite(A_NowUTC, INI, "Speed", "at"), IniWrite(S["Speed"], INI, "Speed", "was"), IniWrite(GameId(), INI, "Speed", "game")
     return true
 }
 ; Clicks the cog and checks that its page came up. If the button isn't exactly there, looks around a bit.
@@ -156,6 +187,36 @@ ClosePage() {
     }
     Log("The System page doesn't close"), Snapshot("page-stays-open")
 }
+; Is a page of the game's own menu open over the left of the field? All of them have the same blue-gray along their edges. Costs next to nothing
+PageThere() {
+    UpdateWindow(), hits := 0
+    bmp := Grab(windowX "|" windowY + offsetY + 225 "|300|640")
+    loop 13
+        for x in [6, 290]
+            v := Rgb(Gdip_GetPixel(bmp, x, A_Index * 48) & 0xFFFFFF), hits += Abs(v[1] - 203) < 9 && Abs(v[2] - 219) < 9 && Abs(v[3] - 242) < 9
+    Gdip_DisposeImage(bmp)
+    return hits >= 12
+}
+; The System page once stayed open for a whole trip: it hid the flowers, blocked the clicks, and then the way home went wrong too.
+; So whatever we think we closed, now and then it looks
+WatchPage(now := false) {
+    static last := 0
+    if (!now && A_TickCount - last < 2500)
+        return
+    last := A_TickCount
+    if (!PageThere() || (Wait(200), !PageThere()))
+        return
+    hold := WantHold, Steer(""), LetGo()
+    loop 3 {
+        if !PageThere()
+            break
+        Mistake("a page of the game was open"), Log("The System page is open, closing it"), MenuTab(252, A_Index = 2 ? 0 : TabOff, 500)
+    }
+    global PageOpen := false
+    Zoom("zoomout")                     ; the wheel can have zoomed in meanwhile
+    if hold
+        HoldMouse()
+}
 SystemPage() {
     UpdateWindow()
     bmp := Grab(windowX "|" windowY "|" Min(windowWidth, 420) "|" windowHeight), text := ""
@@ -167,6 +228,31 @@ SystemPage() {
     for word in ["System", "Promo", "Redeem", "Options", "Music", "Pollen Text", "Trade Req", "Auto-Jelly", "Character", "Movespeed", "Jump Power", "Attack", "Capacity", "Convert", "Instant", "Bomb Pollen", "Flame Pollen", "Per Pollen", "At Hive", "Unique", "Effective", "Critical", "Defense"]
         hits += InStr(text, word) > 0
     return hits >= 3
+}
+; Your inventory covers a sixth of the screen. Left open by accident it hides flowers, tokens and quests, so close it.
+InventoryOpen() {
+    UpdateWindow(), cells := 0, bar := 0, tall := Min(windowHeight - offsetY - 130, 760)
+    bmp := Grab(windowX "|" windowY + offsetY + 130 "|330|" tall)
+    loop 8 {                            ; light squares with darker gaps between them
+        y := 110 + A_Index * 75
+        if (y >= tall)
+            break
+        a := Rgb(Gdip_GetPixel(bmp, 87, y) & 0xFFFFFF), b := Rgb(Gdip_GetPixel(bmp, 78, y) & 0xFFFFFF), c := Rgb(Gdip_GetPixel(bmp, 11, y) & 0xFFFFFF)
+        cells += Min(a[1], a[2], a[3]) > 212 && Min(c[1], c[2], c[3]) > 205 && a[1] - b[1] > 35
+    }
+    loop 30 {                           ; and the gray bar with the search box above it
+        v := Rgb(Gdip_GetPixel(bmp, 4 + A_Index * 4, 32) & 0xFFFFFF)
+        bar += Min(v[1], v[2], v[3]) > 150 && Max(v[1], v[2], v[3]) < 225 && Max(v[1], v[2], v[3]) - Min(v[1], v[2], v[3]) < 24
+    }
+    Gdip_DisposeImage(bmp)
+    return cells >= 5 && bar >= 24
+}
+CloseInventory() {
+    loop 3 {
+        if (!InventoryOpen() || (Wait(250), !InventoryOpen()))
+            return
+        Log("Your inventory is open, closing it"), MenuTab(28, 0, 500)
+    }
 }
 SpeedBoosted() {
     now := DetectMovespeed(&a, &b)
@@ -218,7 +304,7 @@ SpeedNumber(text) {
 ; If the page can't be read, learn it from how fast the field really goes by.
 LearnSpeed() {
     global SpeedFix
-    if (SpeedTime || FixCount < 8 || Abs(SpeedFix - 1) < 0.04 || SpeedBoosted())
+    if (S["SpeedMode"] != "Auto" || SpeedTime || FixCount < 8 || Abs(SpeedFix - 1) < 0.04 || SpeedBoosted())
         return
     S["Speed"] := Format("{:.1f}", S["Speed"] * (1 + (SpeedFix - 1) / 2)), SpeedFix := 1 + (SpeedFix - 1) / 2
     Log("Learned movespeed: " S["Speed"])
@@ -246,6 +332,11 @@ BearForm(bonus, now := unset) {
     OnBear := on, SpeedFix := SpeedFixes[on], BearNew := 6
     Log(on ? "Bear form +" current ", correction x" Round(SpeedFix, 2) : "Back to normal form")
     return current
+}
+; A new base speed: what it learned with the old one is no good
+ForgetFixes() {
+    global SpeedFix := 1, SpeedFixes := Map(0, 1, 1, 1)
+    IniDelete INI, "Speed", "bearV2"
 }
 KeepFix() {
     if (!Here || FixCount < 6 || BearNew > 0)

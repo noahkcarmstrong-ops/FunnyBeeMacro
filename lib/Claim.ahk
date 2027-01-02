@@ -3,7 +3,7 @@
 ; means there's no hive. One can be lag, so it takes two in a row, and then the wall of hives has to be
 ; in sight too. From the spawn it walks to hive 1 (next to the ramp) and along all six until the game says
 ; "Claim Hive". It only ever presses E on those words. Route, distances and images from Natro Macro (GPL v3).
-global HIVE_GAP := 9.2                  ; tiles from one hive to the next
+global HIVE_GAP := 9.15                 ; tiles from one hive to the next
 global HiveMisses := 0                  ; respawns in a row without a hive prompt
 bitmaps["claimhive"] := Gdip_BitmapFromBase64("iVBORw0KGgoAAAANSUhEUgAAADMAAAAUCAMAAAFg0cUAAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAGUExURff/+QAAAJz6Ds8AAAACdFJOU/8A5bcwSgAAAAlwSFlzAAAOwgAADsIBFShKgAAAAGNJREFUKFPtj9sKgDAMQ+3//7TNZbYbok8KgoexLEk32BaBlVDzZA2QTmqBujlzMnnEcwN35tbZVspQ2EqIsseq3iAEw0jJRcPto82UzRMd/r1wShZbaPTAKVls0Yr/zlt3InZhnwMqg6pSYgAAAABJRU5ErkJggg==")
 
@@ -62,11 +62,15 @@ HomeByWall(sure := false) {              ; sure: we just walked a known way home
         }
         ; the cannon's platform looks the same as the wall from close by, so a step aside and once more
         near1 := OwnsHive() && IniRead(INI, "Hive", "slot", 0) = 1
-        Move("a", near1 ? 5 : 10), Steer("w")
-        loop 7 {
-            Walk(1.5)
-            if (AtHive() && OnPad())
-                return ViewKnown := true
+        for side in near1 ? [5, 6, 6] : [10, 8] {
+            if (A_Index > 1)
+                Move("s", 3)
+            Move("a", side), Steer("w")
+            loop 7 {
+                Walk(1.5)
+                if (AtHive() && OnPad())
+                    return ViewKnown := true
+            }
         }
         ; now up against the wall, behind the pads. The buttons only show on them, about 4 tiles back
         Move("s", 4.2), Steer("")
@@ -292,10 +296,37 @@ CloseFriendNote() {
 }
 
 ; ---------------------------------------------------------------- which hive is yours
-; Remembered until Roblox restarts. If it's wrong, everything still works, just a bit slower.
+; Remembered for this server only. Joining another one keeps the same window, and then the old number sent us to somebody else's hive.
 GameId() {
     hwnd := WinExist(S["Target"])
-    return hwnd ? WinGetPID(hwnd) "-" hwnd : ""
+    return hwnd ? WinGetPID(hwnd) "-" hwnd "-" ServerId() : ""
+}
+; Roblox writes down every server it joins in its own log. We only read the last one's name.
+global FullServer := ""                 ; the whole name, for joining the same one again
+ServerId() {
+    global FullServer
+    static id := "", file := "", at := 0, looked := -99999
+    if (A_TickCount - looked < 10000)
+        return id
+    looked := A_TickCount
+    try {
+        newest := "", when := ""
+        loop files EnvGet("LOCALAPPDATA") "\Roblox\logs\*Player*.log"
+            if (!InStr(A_LoopFileName, "CrashHandler") && RegExMatch(A_LoopFileName, "_(\d{8}T\d{6})Z_", &m) && StrCompare(m[1], when) > 0)     ; Windows is late with the time a file was changed, the name isn't
+                when := m[1], newest := A_LoopFileFullPath
+        if (newest = "")
+            return id
+        if (newest != file)
+            file := newest, at := 0
+        log1 := FileOpen(file, "r", "UTF-8-RAW")
+        if (log1.Length > at) {
+            log1.Pos := Max(0, at - 200), text := log1.Read(), at := log1.Length, pos := 1     ; only what's new, and a bit of overlap
+            while (pos := RegExMatch(text, "Joining game '([\w-]{8,})'", &m, pos))
+                pos += StrLen(m[0]), id := SubStr(m[1], 1, 13), FullServer := m[1]
+        }
+        log1.Close()
+    }
+    return id
 }
 OwnsHive() => GameId() != "" && IniRead(INI, "Hive", "mine", "") = GameId()
 NoteHive(slot := 0) {
@@ -308,12 +339,13 @@ NoteHive(slot := 0) {
     IniWrite id, INI, "Hive", "mine"
     last := id
 }
-; Your hive's number, 1 is next to the ramp, 0 when we don't know. The measured way to the ramp is the best clue.
+; Your hive's number, 1 is next to the ramp, 0 when we don't know. Counted while standing at it is best, the measured way to the ramp
+; comes up short when something bumped us on the way.
 HiveSlot() {
-    if (HiveTiles > 0)
-        return SlotAt(HiveTiles + 4 - HIVE_GAP)
     n := OwnsHive() ? IniRead(INI, "Hive", "slot", 0) : 0
-    return IsInteger(n) && n >= 1 && n <= 6 ? Integer(n) : 0
+    if (IsInteger(n) && n >= 1 && n <= 6)
+        return Integer(n)
+    return HiveTiles > 0 ? SlotAt(HiveTiles + 4 - HIVE_GAP) : 0
 }
 ; Walking left from the ramp, already heading that way: go straight past the hives that aren't yours.
 ; Returns how many tiles that was. It stops a whole hive early, in case the number is one off.

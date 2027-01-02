@@ -39,6 +39,23 @@ ChamPosition(&cx, &cy) {
     cy += step * (!!InStr(Dirs,"w") - !!InStr(Dirs,"s"))
 }
 
+; The size and shape of a zone come from the map, so the only thing that can make the outline jump is a new reading of where we stand.
+; We can't jump ourselves, so it follows our own steps exactly and takes in every correction little by little.
+SteadySpot(cx, cy, &sx, &sy) {
+    static field := 0, x := 0, y := 0, last := 0, off := 0
+    now := NowMs(), dt := now - last, last := now
+    if (field != Here || dt > 700)
+        return (field := Here, sx := x := cx, sy := y := cy, off := 0)
+    if (Dirs != "" && !Bump) {
+        step := LastSpeed * SpeedFix / 4 * dt / 1000 * (StrLen(Dirs) = 2 ? 0.70711 : 1)
+        x += step * (!!InStr(Dirs, "d") - !!InStr(Dirs, "a")), y += step * (!!InStr(Dirs, "w") - !!InStr(Dirs, "s"))
+    }
+    ex := cx - x, ey := cy - y, far := Sqrt(ex * ex + ey * ey)
+    off := far > 2.5 ? off + dt : 0                 ; really somewhere else, like after a push? Then hurry, but only when it stays that way
+    k := 1 - Exp(-dt / (off > 350 ? 60 : far > 2.5 ? 600 : 130))
+    x += ex * k, y += ey * k, sx := x, sy := y
+}
+
 DrawChams(spots, tween := false) {
     global ChamLayer
     SetTimer ChamTween, 0
@@ -69,20 +86,35 @@ DrawChams(spots, tween := false) {
         Lens.up += HopHeight(NowMs() - ScreenLag) - wasHop          ; a hop lifts the camera, so the marks have to follow it
         Gdip_GraphicsClear(gfx, 0)
         if Here {
-            left := -Here.wide - cx, right := Here.wide - cx
-            front := Here.long - cy, back := -Here.long - cy
+            SteadySpot(cx, cy, &sx, &sy)
+            left := -Here.wide - sx, right := Here.wide - sx, front := Here.long - sy, back := -Here.long - sy      ; exactly where the flowers end
             ; what lies behind the camera can't be drawn, that used to throw the outline all over the place. Stop at the bottom of the screen
-            back := Max(back, (Lens.up / (Lens.s + 0.72 * Lens.c) - Lens.up * Lens.s) / Lens.c - Lens.back)
-            corners := [ToScreen(left,front),ToScreen(right,front),ToScreen(right,back),ToScreen(left,back)]
-            ChamField(gfx, corners, Stat.field)
+            back0 := back, back := Max(back, (Lens.up / (Lens.s + 0.72 * Lens.c) - Lens.up * Lens.s) / Lens.c - Lens.back)
+            if Here.HasProp("round") {          ; its corners are cut off
+                corners := []               ; the Stump, tile by tile
+                for p in [[8, 0], [4, 2], [2, 4], [0, 8]]
+                    corners.InsertAt(1, ToScreen(left + p[1], Max(back, front - p[2])))
+                for p in [[8, 0], [4, 2], [2, 4], [0, 8]]
+                    corners.Push(ToScreen(right - p[1], Max(back, front - p[2])))
+                for p in [[0, 8], [2, 4], [4, 2], [8, 0]]
+                    corners.Push(ToScreen(right - p[1], Max(back, back0 + p[2])))
+                for p in [[8, 0], [4, 2], [2, 4], [0, 8]]
+                    corners.Push(ToScreen(left + p[1], Max(back, back0 + p[2])))
+            } else
+                corners := [ToScreen(left,front),ToScreen(right,front),ToScreen(right,back),ToScreen(left,back)]
+            if (S["ChamZone"] != "Off")
+                ChamField(gfx, corners, Stat.field)
             for foe in Foes {
+                if (S["ChamMobs"] = "Off")
+                    break
                 if (foe.ghost || !foe.HasProp("bar") || !foe.bar || (!foe.boss && foe.seen < 2))
                     continue
                 b := foe.bar
                 ChamMob(gfx, (b[1]+b[3])/2, b[2], b[3]-b[1], foe.boss ? "BOSS" : "MOB", Sqrt((foe.x-cx)**2 + (foe.y-cy)**2))
             }
         }
-        if layer.tokens.Length {
+        if (S["ChamTokens"] = "Off") {
+        } else if layer.tokens.Length {
             ; Invert ToField(x,y,0.7) so the box stays at token height.
             up := Lens.up - 0.7
             for t in layer.tokens {
@@ -147,8 +179,8 @@ ChamField(gfx, corners, name) {
     pts := []
     for c in corners
         pts.Push([c[1] * UiSize, c[2] * UiSize])
-    loop 4 {
-        a := pts[A_Index], b := pts[Mod(A_Index, 4) + 1], long1 := Sqrt((b[1]-a[1])**2 + (b[2]-a[2])**2)
+    loop pts.Length {
+        a := pts[A_Index], b := pts[Mod(A_Index, pts.Length) + 1], long1 := Sqrt((b[1]-a[1])**2 + (b[2]-a[2])**2)
         if (long1 < 4)
             continue
         Gdip_DrawLine(gfx, ChamPen(0x2467FF91, 7), a[1], a[2], b[1], b[2])

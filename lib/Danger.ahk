@@ -1,9 +1,78 @@
-; Staying alive. Every look at the field also looks for mobs (the HP bar over their head tells where
+﻿; Staying alive. Every look at the field also looks for mobs (the HP bar over their head tells where
 ; they are and how far) and at your own health bar in the top right corner. If something gets close,
 ; it hops: mobs freeze and don't hit you while you keep jumping, as long as your bees were already fighting them
 ; (the Bee Swarm wiki, Mobs). So it just goes on farming, and only steps around what stands right in front of it.
 ; It never resets to get away.
 global Hopping := 0, HopEnd := 0
+; Bosses that hopping doesn't stop (the Bee Swarm wiki, Mobs). Vicious Bee's spikes and Windy Bee's tornados come from the ground,
+; the bears and beetles kill with one hit. There's nothing to win here, so it leaves, sells and farms somewhere else for a while.
+; Reading the name over the health bar is an idea from Aurex (fenixJK, GPL-3.0).
+global DEADLY := ["Vicious Bee", "Windy Bee", "King Beetle", "Tunnel Bear", "Commando Chick", "Cave Monster"]
+global NORMAL := ["Ladybug", "Rhino Beetle", "Mantis", "Spider", "Scorpion", "Werewolf", "Aphid", "Fire Ant"]
+global BIG := ["Mondo Chick", "Coconut Crab", "Stump Snail"]        ; it farms around these
+global Fleeing := 0, Blooms := [], Placed := []      ; Placed: sprinklers standing since we got here
+; Who is that? Reads the name once for every new mob, and only when standing still or braked: reading takes a moment.
+NameFoes() {
+    static broken := 0
+    if broken                           ; an extra like this may never stop the farming
+        return
+    try ReadNames()
+    catch StopRun as e
+        throw e
+    catch Error as e
+        broken := 1, LogError(e)
+}
+ReadNames() {
+    static last := 0
+    if (A_TickCount - last < 500)
+        return
+    for foe in Foes {
+        if (foe.ghost || foe.name != "" || foe.asked >= 5 || foe.seen < 2 || !foe.bar)
+            continue
+        last := A_TickCount, foe.asked++
+        UpdateWindow()
+        w := foe.bar[3] - foe.bar[1] + 1, h := Max(16, w // 4), x := Max(0, foe.bar[1] - w // 3), y := Max(0, foe.bar[2] - h - 4)
+        wide := Min(windowWidth - x, w * 5 // 3), bmp := Grab(windowX + x "|" windowY + y "|" wide "|" h + 4), text := ""
+        large := Gdip_CreateBitmap(wide * 3, (h + 4) * 3), gfx := Gdip_GraphicsFromImage(large)       ; the letters are tiny
+        Gdip_SetInterpolationMode(gfx, 7), Gdip_DrawImage(gfx, bmp, 0, 0, wide * 3, (h + 4) * 3, 0, 0, wide, h + 4), Gdip_DeleteGraphics(gfx)
+        try for line in OcrLines(large, foe.asked = 2 ? 100 : 0)
+            text .= line.text " "
+        Gdip_DisposeImage(large), Gdip_DisposeImage(bmp)
+        ; the name that fits best, and it has to fit well: Rhino Beetle and King Beetle are only a few letters apart
+        best := 99
+        for list1 in [NORMAL, DEADLY, BIG]
+            for name in list1
+                if ((off := Near(text, name)) <= (StrLen(name) > 9 ? 2 : 1) && off < best)
+                    best := off, foe.name := name, foe.boss := list1 != NORMAL
+        if (Near(text, "Puffshroom") <= 3 || Near(text, "Planter") <= 1 || Near(text, "Sprout") <= 1 || Near(text, "Bloom") <= (InStr(text, "/") || InStr(text, "150") ? 2 : 1)) {       ; things with a bar that do nothing to you
+            Blooms.Push({x: foe.x, y: foe.y, at: A_TickCount}), foe.seen := -99
+            Log("Harmless (" Trim(text) ")")
+            return
+        }
+        if (S["Debug"] && foe.name = "")
+            Log("Can't read who that is: " Trim(text))
+        if (foe.name != "")
+            Log("That's a " foe.name " (" Trim(text) ")")
+        for name in DEADLY
+            if (foe.name = name && S["Deadly"] = "Leave")
+                Flee(name, 300000)
+        return
+    }
+}
+HasValue(list, what) {
+    for v in list
+        if (v = what)
+            return true
+    return false
+}
+; Leave this field now. Farm() sees it, walks home and sells, and FieldNow() picks a quiet field until it's over.
+Flee(why, ms) {
+    global Fleeing
+    if (Fleeing || !Here || Stat.field = SAFE_FIELD)
+        return
+    Fleeing := A_TickCount, AvoidUntil[Stat.field] := A_TickCount + ms
+    Tell(why "! Leaving " Stat.field " for a few minutes."), Snapshot("flee")
+}
 ; Called while walking and after every look, so it has to be quick.
 HopTick() {
     global Hopping, HopEnd, HopAt, HopDown
@@ -11,11 +80,13 @@ HopTick() {
     now := A_TickCount
     static pic := 0
     if (Tour.list.Length && Here && Running && now - pic > 25000)
-        pic := now, Snapshot("snapshot")
+        pic := now, Snapshot("esp-" StrReplace(Stat.field, " ")), Log("Outline at " Round(PosX, 2) ", " Round(PosY, 2) ", locked " (now - GridAt) " ms ago, fit " Round(GridFit) ", camera " Round(CamFar, 1))
     if (!Here || !Running) {
         HopOff(), near := 0
         return
     }
+    if (S["Mobs"] = "Ignore" || Stat.field = "Stump")      ; only the Stump Snail lives there. He's slow and far too strong to hop around: just stay away from him
+        return (HopOff(), near := 0)
     close := now - HurtTime < 2500
     for foe in Foes
         if (!foe.ghost && (foe.seen >= 2 || Hopping) && Sqrt((foe.x - PosX) ** 2 + (foe.y - PosY) ** 2) < (Hopping ? 17 : 9))
@@ -70,7 +141,12 @@ LookForMobs(scan0, stride) {
         z := 12.6 * 140 * windowHeight / 1009 / (x2 - x1 + 1)       ; how far from the camera, in tiles
         side := ((x1 + x2) / 2 - windowWidth / 2) / Lens.f * z
         ahead := z * (Lens.c + (windowHeight / 2 - y) / Lens.f * Lens.s) - Lens.back
-        seen.Push({x: PosX + side, y: PosY + ahead, boss: NumGet(found, o + 12, "int") && Stat.field ~= "^(Mountain Top|Coconut|Stump|Pepper)$", last: now, ghost: false, seen: 1})
+        bloom := false
+        for b in Blooms
+            bloom := bloom || now - b.at < 180000 && Abs(b.x - PosX - side) < 3 && Abs(b.y - PosY - ahead) < 3
+        if bloom
+            continue
+        seen.Push({x: PosX + side, y: PosY + ahead, boss: NumGet(found, o + 12, "int") && Stat.field ~= "^(Mountain Top|Coconut|Stump|Pepper)$", last: now, ghost: false, seen: 1, name: "", asked: 0})
         seen[seen.Length].bar := [x1, y, x2]
         FoeTime := now
         if (seen[seen.Length].boss && Stat.field = "Mountain Top")
@@ -84,8 +160,10 @@ LookForMobs(scan0, stride) {
                 best := i, bestFar := foe.ghost ? -1 : far
         }
         if best {
-            if !old[best].ghost
-                new1.seen := old[best].seen + 1
+            if !old[best].ghost {
+                new1.seen := old[best].seen + 1, new1.name := old[best].name, new1.asked := old[best].asked
+                new1.boss := new1.boss || HasValue(BIG, new1.name) || HasValue(DEADLY, new1.name)
+            }
             old.RemoveAt(best)
         }
     }
@@ -98,8 +176,13 @@ LookForMobs(scan0, stride) {
     if (hp < Health - 0.035) {
         HurtTime := now
         if !seen.Length                 ; hit by something we can't see: get away from this spot
-            seen.Push({x: PosX, y: PosY + 0.3, boss: 0, last: now, ghost: true, seen: 2})
+            seen.Push({x: PosX, y: PosY + 0.3, boss: 0, last: now, ghost: true, seen: 2, name: "", asked: 9})
         Log("Ouch! Health " Round(hp * 100) "%")
+        ; one spike takes 40 of 100 (the wiki), normal mobs here took 7 to 8. Two of those hits and it's over, so don't wait for the second
+        if (Health - hp >= 0.28)
+            Flee("Something hits really hard", 240000)
+        else if (hp < S["LeaveAt"] / 100 || hp < 0.7 && A_TickCount - GridAt > 3000)      ; sooner when we can't see well
+            Flee("Health is getting low", 120000)
     }
     Health := hp, Foes := seen
 }
@@ -116,20 +199,22 @@ MondoSeen() {
 Threats() {
     near := []
     for foe in Foes {
-        if (foe.seen < 2 && !foe.boss)  ; one look can be a flicker, a real mob is still there in the next
+        if (foe.seen < 2 && !Huge(foe))  ; one look can be a flicker, a real mob is still there in the next
             continue
         side := foe.x - PosX, ahead := foe.y - PosY
-        if (Sqrt(side ** 2 + ahead ** 2) < (foe.boss ? 9 + (1 - Health) * 4 : Hopping ? 3 : 5.2 + (1 - Health) * 6))
-            near.Push({side: side, ahead: ahead, boss: foe.boss, ghost: foe.ghost})
+        if (Sqrt(side ** 2 + ahead ** 2) < (Huge(foe) ? 9 + (1 - Health) * 4 : Hopping ? 3 : 5.2 + (1 - Health) * 6))
+            near.Push({side: side, ahead: ahead, boss: Huge(foe), ghost: foe.ghost})
     }
     return near
 }
+; In Stump it can only be the snail, also when his name is hard to read
+Huge(foe) => foe.boss || Stat.field = "Stump" && !foe.ghost
 ; Would this spot bring us next to a mob?
 Risky(x, y) {
     if (Health < 0.35 && Foes.Length && !Hopping)
         return true
     for foe in Foes
-        if (Sqrt((foe.x - x) ** 2 + (foe.y - y) ** 2) < (foe.boss ? 8.5 : Hopping ? 2.8 : 4.6))
+        if (Sqrt((foe.x - x) ** 2 + (foe.y - y) ** 2) < (Huge(foe) ? 8.5 : Hopping ? 2.8 : 4.6))
             return true
     return false
 }
@@ -137,6 +222,8 @@ Dodge(place) {
     global DangerShots
     dodged := false
     static shot := 0
+    if (S["Mobs"] = "Ignore")
+        return false
     loop 12 {
         HopTick()
         near := Threats()
@@ -146,6 +233,7 @@ Dodge(place) {
             shot := A_TickCount, DangerShots++, Snapshot("danger-" Format("{:02}", DangerShots))
         Status(near[1].boss ? "Boss! Going around him" : near[1].ghost ? "Got hit! Moving away" : "Mob! Keeping away")
         Brake(place, 0.35)              ; thinking takes a moment, don't run off the edge meanwhile
+        NameFoes()
         best := BestEscape(near, place)
         if (best = "") {
             Steer("")

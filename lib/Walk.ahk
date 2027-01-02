@@ -50,6 +50,8 @@ TrackNow(speed)
 	part := side && ahead ? 0.70711 : 1
 	PosX += side * gone * part, PosY += ahead * gone * part
 	OdoX += side * gone * part, OdoY += ahead * gone * part
+	if !Here
+		WorldStep(side * gone * part, ahead * gone * part)
 	Trail.Push([now * 1000 / freq, OdoX, OdoY])
 	if (Trail.Length > 60)
 		Trail.RemoveAt(1, 20)
@@ -187,6 +189,8 @@ ReadMoveIcons(pBMArea, hasteCap := 0)
 	; use movespeed formula on obtained values
 	v := ((base_movespeed + (coconut_haste ? 10 : 0) + bear) * (hasty_guard ? 1.1 : 1) * (gifted_hasty ? 1.15 : 1) * (1 + max(0, haste-hasteCap)*0.1) * (haste_plus ? 2 : 1) * (oil ? 1.2 : 1) * (smoothie ? 1.25 : 1))
 
+	if (haste || coconut_haste || bear || haste_plus || oil || smoothie)
+		global BoostSeen := A_TickCount
 	if !hasteCap
 		LiveSpeed(v, (haste ? " + Haste x" haste : "") (coconut_haste ? " + Coconut" : "") (bear ? bear = 24 ? " + Gummy" : " + Bear" : "") (haste_plus ? " + Haste+" : "") (oil ? " + Oil" : "") (smoothie ? " + Smoothie" : ""))
 	return v

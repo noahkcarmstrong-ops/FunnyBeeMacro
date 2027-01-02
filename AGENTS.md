@@ -1,7 +1,7 @@
 # Funny Bee Macro: read this first
 
 **Read LESSONS.md first, and add to it with every bug you fix.**
-A public Bee Swarm Simulator (Roblox) farming macro in AutoHotkey v2. Two owners work on it in turns with their own AI helper (Claude or ChatGPT Codex), never at the same time. **Everything on `main` goes to every player's PC by itself within a minute or two**, so only push what works.
+A public Bee Swarm Simulator (Roblox) farming macro in AutoHotkey v2. Two owners work on it in turns with their own AI helper (Claude or ChatGPT Codex), never both on `main` at the same time. Testing side by side goes on the branch `ways`: read TESTING.md. **Everything on `main` goes to every player's PC by itself within a minute or two**, so only push what works.
 
 ## Every session
 1. Clock in: `git pull --rebase origin main`. Read the last lines of WORKLOG.md.
@@ -17,7 +17,7 @@ A public Bee Swarm Simulator (Roblox) farming macro in AutoHotkey v2. Two owners
 4. `python3 test/zones.py`: a pretend field for all 17 zones with exactly that trouble (about 20 minutes). publish.sh refuses if not every zone passes. Never edit test/passed.txt by hand and never loosen the test to get a pass. A new kind of bug gets added to the test first.
 
 ## Hard rules
-- Resetting the character EMPTIES the pollen bag. Never reset with pollen in it.
+- Resetting the character EMPTIES the pollen bag. Never reset with pollen in it. One exception (Noah): lost, no flowers in sight and under 25% in the bag, see SafeHome().
 - Never spend tickets, royal jelly or items, and never replace an amulet, unless a setting that is off by default says so.
 - Never guess game facts. Check a wiki or Natro Macro's code.
 - It must work on every screen size: read the screen with Grab() and click with PointAt() (virtual 100% size, see lib/See.ahk).
@@ -46,3 +46,13 @@ A public Bee Swarm Simulator (Roblox) farming macro in AutoHotkey v2. Two owners
 - Players' logs and pictures are in the `logs` folder next to the macro. Look there first when something goes wrong.
 
 (CLAUDE.md and AGENTS.md are the same file for two different helpers. Change both together.)
+
+## Ways home and to the zones (Noah, 2027-01-01)
+- **As few steps as possible.** Every step is another spot to mess up. A jump, the glider or a cannon beats a long walk.
+- End a stretch against a wall or a corner. That takes out every mistake made before it.
+- Only real trips in the real game decide if a way is good: 99 of 100 is the minimum, 100 is the goal. The pretend game proves nothing about that.
+- Never swap a way that works for one that is only calculated.
+- Lost and no flowers in sight: no walking around. Small bag: reset. Fuller bag: join again, that keeps it.
+
+## Every mistake gets a fix
+Noah's rule: no miss goes under the radar. Read logs/mistakes.txt after every round, also the small ones. Find the cause, fix it, write it in RESULTS.md, and only cross it off after seeing it work in the real game. Never call something fixed that wasn't tried there.

@@ -18,6 +18,8 @@ SetKeyDelay -1, -1
 CoordMode "Pixel", "Client"
 CoordMode "Mouse", "Client"
 SetWorkingDir A_ScriptDir
+try TraySetIcon(A_ScriptDir "\FunnyBeeMacro.exe")      ; started from the .ahk file it would wear AutoHotkey's logo
+try DllCall("shell32\SetCurrentProcessExplicitAppUserModelID", "wstr", "FunnyBee.Macro")
 try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels on every monitor, also when they're scaled differently
 #Include lib\Gdip_All.ahk
 #Include lib\Gdip_ImageSearch.ahk
@@ -45,11 +47,24 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Update.ahk
 #Include lib\Sight.ahk
 #Include lib\Chams.ahk
+#Include lib\Flowers.ahk
+#Include lib\EnvMap.ahk
+#Include lib\Env.ahk
+#Include lib\Patterns.ahk
+#Include lib\Options.ahk
+#Include lib\QuestRead.ahk
+#Include lib\QuestMenu.ahk
+#Include lib\QuestBook.ahk
+#Include lib\QuestTab.ahk
+#Include lib\ZoneTab.ahk
+#Include lib\World.ahk
+#Include lib\OldWays.ahk
+#Include lib\Scene.ahk
 
-global VERSION := "0.47"
-global NEWS := "It hops so mobs can't hit you, has a new ESP with token timers, and finds the way home much better."    ; the popup after an update says this. Change it with every VERSION
+global VERSION := "0.48"
+global NEWS := "Much faster ways home: short cuts, the blue and yellow cannon, and straight to your own hive. Gets unstuck by itself way more often. New menu with tabs: click your zone and see all your quests with progress bars."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
-global PATTERNS := ["Figure 8", "Sweep"]
+global PATTERNS := ["Most optimal", "Figure 8", "Sweep", "Snake", "X snake", "Corner snake", "Squares", "Diamonds", "Lines"]
 global GOALS := ["Until I press Stop", "Honey", "Minutes", "Bags"]
 ; Scan codes, so it works on any keyboard layout
 global KEYMAP := Map("w", "sc011", "a", "sc01E", "s", "sc01F", "d", "sc020", "space", "sc039", "e", "sc012"
@@ -129,12 +144,17 @@ FileStamp() {
 
 ; ---------------------------------------------------------------- settings
 LoadSettings() {
-    defaults := Map("Field", "Strawberry", "Pattern", "Figure 8", "Speed", 28, "Goal", GOALS[1]
+    defaults := Map("Field", "Strawberry", "Pattern", "Most optimal", "Speed", 28, "Goal", GOALS[1]
         , "GoalAmount", 10, "Quest", "Off", "MaxHours", 8, "SprinklerKey", 1, "ResetWait", 8, "ConvertMinutes", 10
         , "Travel", "Smart", "Glider", "Glider", "Sprinkler", "Silver (2)", "StuckMinutes", 2, "Debug", 1, "BarLeft", "", "BarRight", "", "BarY", "", "HudCorner", "Bottom left", "Extras", "Off", "Chams", "Off", "Night", "On", "Server", "", "JoinTest", ""
         , "Target", "ahk_exe RobloxPlayerBeta.exe")
-    for key, def in defaults
-        S[key] := IniRead(INI, "Settings", key, def)
+    for group in [defaults, OPTION_DEFAULTS]
+        for key, def in group
+            S[key] := IniRead(INI, "Settings", key, def)
+    if (S["Bees"] = "" && Integer("0" IniRead(INI, "App", "bees", "0")) > 0)       ; it farmed in a zone that needs this many, so you have at least these
+        S["Bees"] := Integer(IniRead(INI, "App", "bees", "0"))
+    if !Tour.list.Length
+        global SELL_AT := SellAt()
 }
 SaveSettings() {
     static saved := Map()               ; only touch the disk for what changed
@@ -187,7 +207,11 @@ BuildHud() {
     H.width := 1
     H.info := Hud.AddText(Box(12, 78, 266, 20) "+0x200 Center", "")
     H.boost := Hud.AddText(Box(12, 98, 266, 20) "+0x200 Center", "")
-    H.shown := false
+    Font(Hud, 9)
+    H.plan := []
+    loop 3
+        H.plan.Push(Hud.AddText(Box(10, 122 + (A_Index - 1) * 19, 270, 18) "+0x200", ""))
+    H.shown := false, H.tall := 124
 }
 UpdateHud() {
     if (!Running || S["Chams"] != "On" || !WinActive(S["Target"]))
@@ -210,15 +234,23 @@ UpdateHud() {
     if (width != H.width)
         H.bar.Move(, , width), H.width := width, H.bar.Redraw(), WinRedraw(Hud)
     SetText(H.info, InfoLine())
+    tall := 124
+    if Quest.on {                       ; now, next, and what it's waiting for
+        try lines := [PlanNow(), PlanNext(), PlanLook()]
+        catch
+            lines := ["", "", ""]
+        for i, line in lines
+            SetText(H.plan[i], StrLen(line) > 40 ? SubStr(line, 1, 38) ".." : line), (line != "") && tall := 124 + i * 19 + 4
+    }
     try WinGetClientPos &x, &y, &w, &h2, hwnd
     catch
         return
     px := InStr(S["HudCorner"], "left") ? x + P(14) : x + w - P(304)
-    py := InStr(S["HudCorner"], "Top") ? y + P(90) : y + h2 - P(140)
-    if !H.shown {
-        Hud.Show("NoActivate w" P(290) " h" P(124) " x" px " y" py)
+    py := InStr(S["HudCorner"], "Top") ? y + P(90) : y + h2 - P(tall + 16)
+    if (!H.shown || tall != H.tall) {
+        H.tall := tall, Hud.Show("NoActivate w" P(290) " h" P(tall) " x" px " y" py)
         WinSetTransparent 245, Hud
-        WinSetRegion "0-0 w" P(290) " h" P(124) " r" P(18) "-" P(18), Hud
+        WinSetRegion "0-0 w" P(290) " h" P(tall) " r" P(18) "-" P(18), Hud
         H.shown := true
     } else
         Hud.Move(px, py)
@@ -311,7 +343,7 @@ Guard() {
         throw StopRun("Time limit reached")
     if !WinActive(S["Target"])
         PauseUntilBack()
-    WatchConnection()
+    WatchConnection(), WatchMenu()
     MouseTick()
 }
 ; You clicked something else: let go of everything, then carry on from the same spot when you return.
@@ -320,7 +352,7 @@ PauseUntilBack() {
     going := Dirs, keys := Held.Clone(), hold := WantHold, t0 := A_TickCount
     ReleaseAll()
     BackToGame()
-    Sleep 30
+    Sleep 10
     for k in keys {
         if (k = "comma" || k = "period" || k = "space")
             continue                    ; pressing these again would turn or jump twice
@@ -345,10 +377,11 @@ Wait(ms) {
 }
 KeyDown(k) {
     Guard()
-    Send "{" KEYMAP[k] " down}"
+    NoteKey(k " down"), Send("{" KEYMAP[k] " down}")
     Held[k] := true
 }
 KeyUp(k) {
+    NoteKey(k " up")
     Send "{" KEYMAP[k] " up}"
     if Held.Has(k)
         Held.Delete(k)
@@ -362,7 +395,7 @@ ReleaseAll() {
     Track(0)
     global Dirs := ""
     for k in Held.Clone()
-        Send "{" KEYMAP[k] " up}"
+        NoteKey(k " let go"), Send("{" KEYMAP[k] " up}")
     Held.Clear()
     LetGo()
 }
@@ -453,6 +486,7 @@ FlipTilt() => IniWrite(IniRead(INI, "Camera", "down", "lookdown") = "lookdown" ?
 ; The higher view for farming. If no grass shows, the keys work the other way around on this PC.
 LookFromAbove() {
     global Tilt
+    Zoom("zoomout")                     ; keys get lost when the game isn't in front for a moment, and zoomed in it can't see anything
     LookAround(), before := GrassTotal()
     if (Tilt != 50)
         SetTilt(50), Wait(150)
@@ -466,7 +500,7 @@ LookFromAbove() {
         LookAround()
     }
     if S["Debug"]
-        Snapshot("from-above")
+        Snapshot("from-above"), Tour.list.Length && Snapshot("above-" StrReplace(Stat.field, " "))
 }
 GrassTotal() {
     sum := 0
@@ -567,7 +601,7 @@ PromptBlue() {                          ; how much of the prompt area is that bl
         y := A_Index * 5 - 3
         loop 40 {
             v := Rgb(Gdip_GetPixel(bmp, A_Index * 10 - 5, y) & 0xFFFFFF)
-            if (v[3] > 165 && v[3] < 230 && v[3] - v[1] > 95 && v[2] > 95 && v[2] < 155)
+            if (v[3] > 160 && v[3] - v[1] > 95 && v[3] - v[2] > 55 && v[2] > 90 && v[2] < 172)     ; see-through: over snow it is a lot brighter
                 hits++
         }
     }
@@ -786,7 +820,7 @@ Snapshot(name) {
     if !UpdateWindow()
         return
     bmp := Grab(windowX "|" windowY "|" windowWidth "|" windowHeight)
-    if (name = "snapshot" && ChamLayer && ChamLayer.visible) {      ; F8 also shows the Chams, which the screen reader can't see
+    if (name ~= "^(snapshot|esp-)" && ChamLayer && ChamLayer.visible) {      ; F8 also shows the Chams, which the screen reader can't see
         g1 := Gdip_GraphicsFromImage(bmp), DllCall("gdiplus\GdipGetDC", "ptr", g1, "ptr*", &dc1 := 0)
         DllCall("msimg32\AlphaBlend", "ptr", dc1, "int", 0, "int", 0, "int", windowWidth, "int", windowHeight
             , "ptr", ChamLayer.dc, "int", 0, "int", 0, "int", ChamLayer.w, "int", ChamLayer.h, "uint", 0x01FF0000)
@@ -1017,6 +1051,8 @@ RecoverField(place) {
             Wait(200)
         }
         Here := 0, FieldLocked := false
+        SetWorld(want, PosX, PosY)
+        global RecoverIn := want        ; we never left this field, so don't go guessing which one it is
         try {
             found := FindMyself()
             if (!found && AtHive())
@@ -1024,7 +1060,7 @@ RecoverField(place) {
             if (!found || Stat.field != want)
                 throw Here && Stat.field != want && !Quest.on ? OtherZone(Stat.field) : StopRun("Can't confirm " want ". Keeping your pollen. Press F2 in the field.")
         } finally {
-            FieldLocked := true
+            FieldLocked := true, RecoverIn := ""
         }
     }
     Steer(""), Tracks := [], Target := 0
@@ -1041,7 +1077,7 @@ Lost() {
     for way, share in Grass
         most := Max(most, share)
     now := A_TickCount
-    if (!Grass.Count || most >= 0.12 || FieldSpanMatches(Here)) {
+    if (!Grass.Count || most >= 0.12 || OnMap() || MapSure() || Covered() && A_TickCount - Flower.at < 30000 || FieldSpanMatches(Here)) {
         count := 0
         return false
     }
@@ -1098,7 +1134,7 @@ GetTokens(place) {
         }
         Move(keys, Min(FieldStep(), Max(0.25, Abs(dx) > 0.3 && Abs(dy) > 0.3 ? Min(Abs(dx), Abs(dy)) * 1.414 : far)))
         LookAround()
-        if (Threats().Length || SellNow || PollenPct() >= SELL_AT) {
+        if (Threats().Length || SellNow || Fleeing || PollenPct() >= SELL_AT) {
             Steer("")
             break
         }
@@ -1110,8 +1146,8 @@ PlaceSprinklers(place) {                ; false only if this really isn't a fiel
     global SprinklersDue := false
     if !RegExMatch(S["Sprinkler"], "\((\d)\)", &m)
         return true
-    ; the game wants more than 8 flowers between two sprinklers, so they go 9.4 apart, along the longer side
-    a := 4.7, tall := place.long > place.wide
+    ; the game wants more than 8 flowers between two sprinklers, so they go 10.6 apart, along the longer side
+    a := 5.3, tall := place.long > place.wide
     if (m[1] = 1)
         spots := [[0, 0]]
     else if (m[1] = 2)
@@ -1120,7 +1156,9 @@ PlaceSprinklers(place) {                ; false only if this really isn't a fiel
         spots := tall ? [[-4.1, -a], [-4.1, a], [4.3, 0]] : [[-a, -4.1], [a, -4.1], [0, 4.3]]
     else
         spots := [[-a, -a], [a, -a], [a, a], [-a, a]]
-    for spot in spots {
+    for n, spot in spots {
+        if HasValue(Placed, n)          ; stands there already, a mob only interrupted the rest
+            continue
         if (Hopping || Threats().Length || Foes.Length && Risky(spot[1], spot[2])) {      ; not now, there's a mob. Farm() does it when it's quiet
             SprinklersDue := true
             return true
@@ -1133,16 +1171,21 @@ PlaceSprinklers(place) {                ; false only if this really isn't a fiel
         LookAround()                    ; make sure we really stand there, and didn't slide past it
         if (Abs(PosX - spot[1]) > 0.8 || Abs(PosY - spot[2]) > 0.8)
             GoToSpot(spot[1], spot[2], place), Steer(""), Wait(60)
+        if (Threats().Length && (Abs(PosX - spot[1]) > 1.5 || Abs(PosY - spot[2]) > 1.5)) {     ; a mob kept us away from the spot. Later then
+            SprinklersDue := true
+            return true
+        }
         Send S["SprinklerKey"]
         Wait(A_Index < spots.Length ? 700 : 450)
-        if (RedMessage() && A_Index > 1) {      ; still too close: a bit further away from the middle, once more
-            Log("Sprinkler " A_Index " was too close at x=" Round(PosX, 1) " y=" Round(PosY, 1) ", moving over")
+        if (RedMessage() && n > 1) {      ; still too close: a bit further away from the middle, once more
+            Log("Sprinkler " A_Index " was too close at x=" Round(PosX, 1) " y=" Round(PosY, 1) ", moving over"), S["Debug"] && Snapshot("too-close")
             GoToSpot(spot[1] * 1.35, spot[2] * 1.35, place), Steer("")
             Wait(700)
             Send S["SprinklerKey"]
             Wait(450)
         } else
             Log("Sprinkler " A_Index " at x=" Round(PosX, 1) " y=" Round(PosY, 1))
+        Placed.Push(n)
         Fakes.Push({x: PosX, y: PosY, field: Here, at: A_TickCount})        ; a sprinkler looks a bit like a token
     }
     return !RedMessage() || OnGrass() || FixCount >= 2      ; its edges fit, so it is the field
@@ -1157,7 +1200,7 @@ FieldNow() {
         return SAFE_FIELD
     return field
 }
-MyField() => Tour.list.Length ? Tour.list[Tour.at] : ZoneField != "" ? ZoneField : S["Field"]
+MyField() => Tour.list.Length ? Tour.list[Tour.at] : ZoneField != "" ? ZoneField : TurnField()
 class Died extends Error {              ; woke up at the hive: just go again
 }
 NoteDeath(field) {
@@ -1165,7 +1208,7 @@ NoteDeath(field) {
     if !Deaths.Has(field)
         Deaths[field] := []
     Deaths[field].Push(A_TickCount)
-    Log("Died in " field), Snapshot("died")
+    Mistake("died"), Log("Died in " field), Snapshot("died")
     n := Deaths[field].Length
     if (n >= 2 && A_TickCount - Deaths[field][n - 1] < 600000) {
         AvoidUntil[field] := A_TickCount + 600000
@@ -1189,7 +1232,10 @@ Turn(clicks) {
 ; distance is kept until Roblox restarts, because then you may have another hive.
 RunToWall() {
     global TurnGoal := Mod(Heading("d") + RouteCam + 8, 8), HiveTiles
-    game := WinGetPID(S["Target"])
+    static was := ""
+    game := GameId()
+    if (was != game)                    ; another server, another hive
+        was := game, HiveTiles := 0
     if (!HiveTiles && IniRead(INI, "Hive", "game", "") = game)
         HiveTiles := Number(IniRead(INI, "Hive", "tiles", 0))
     n := OwnsHive() ? IniRead(INI, "Hive", "slot", 0) : 0
@@ -1220,6 +1266,13 @@ RunToWall() {
         IniWrite game, INI, "Hive", "game"
         IniWrite Round(moving, 1), INI, "Hive", "tiles"
     }
+    static seen := 0                    ; no number? The ramp tells it, when two runs agree
+    if (!slot && OwnsHive() && moving > 3) {
+        if (SlotAt(moving - 5.5) = seen)
+            NoteHive(seen), Log("Your hive is number " seen ", the ramp says so twice")
+        seen := SlotAt(moving - 5.5)
+    }
+    ; A number we have comes from standing at your hive. A bump on the way to the ramp never changes that: it once forgot hive 6 that way and searched on the wrong side
     Log("The ramp is " Round(moving, 1) " tiles away" (HiveTiles ? "" : ", not sure though" (guess ? ", it should be " Round(guess, 1) : "")))
 }
 ForgetHive() {
@@ -1227,9 +1280,15 @@ ForgetHive() {
     IniWrite "", INI, "Hive", "game"
 }
 GoToRamp() {
-    global RouteCam := 0
-    Move("w", 5)
-    RunToWall()
+    global RouteCam := 0, TurnGoal
+    n := OwnsHive() ? IniRead(INI, "Hive", "slot", 0) : 0
+    ; Up to the wall at your own hive, a bit back, and then right until the ramp stops it. That far out it runs past the gaps between the hives,
+    ; and it doesn't matter how far it is. Along the wall, or going to the wall too early, it got wedged in a gap next to somebody's hive
+    far := HIVE_GAP * ((IsInteger(n) && n >= 1 && n <= 6 ? n : 6) - 1)
+    Move("w", 8), Move("s", 2.3)
+    TurnGoal := Mod(Heading("d") + RouteCam + 8, 8)
+    Steer("d"), Walk(far * 1.25 + 6)
+    Steer("w"), Walk(6), Steer("d"), Walk(5)
     FinishTurn()
     Zoom("zoomout")                     ; clear of the hives, so zoom out for a better view
     Steer("")
@@ -1256,6 +1315,10 @@ FollowRoute(field, way := "") {
     fly := way = "fly"
     if fly {
         GoToRamp(), fly := GetInCannon()
+        if !fly {                       ; once more, out of whatever it's stuck in
+            Log("Backing out and trying the cannon again")
+            Move("s", 6), Move("a", 5), GoToRamp(), fly := GetInCannon()
+        }
         if (!fly) {
             Snapshot("no-cannon")
             return false
@@ -1363,19 +1426,22 @@ FieldFromMessages() {
 }
 ; Checks the arrival, puts the sprinklers down, and remembers a way that missed so it isn't used again.
 Arrive(way) {
-    global Here := 0, FixCount := -1, SpeedFix := SpeedFixes[OnBear], PosX, PosY, NameTime
-    ok := SeesField(), walked := false
+    global Here := 0, FixCount := -1, SpeedFix := SpeedFixes[OnBear], PosX, PosY, NameTime, Fleeing := 0, Blooms := [], Placed := []
+    WatchPage(true), ok := SeesField(), walked := false
     loop 3                              ; a flash or a cloud of honey can cover the whole screen for a few seconds
         if !ok
             Wait(600), ok := SeesField()
+    if (!ok && PageOpen)                ; the speed page is still open and the wheel zoomed the camera in instead. That's no miss
+        ClosePage(), LookFromAbove(), ok := SeesField()
     if !ok {                            ; landed next to it: walk over instead of starting again
-        Snapshot("landed-" StrReplace(Stat.field, " ", "-") "-" way)
+        Mistake("no flowers after " way), Snapshot("landed-" StrReplace(Stat.field, " ", "-") "-" way)
         ok := !LeaveShop() && WalkToGrass(), walked := ok
     }
     if ok {
         global Tracks := [], Target := 0
         if PageOpen
             ClosePage()
+        CloseInventory()
         LookFromAbove()
         PosX := PosY := 0, Here := PLACES[Stat.field]
         loop 4
@@ -1383,7 +1449,9 @@ Arrive(way) {
         loop 25                         ; no edge in sight, like in fog: don't walk off on a guess
             if (FixCount < 1)
                 LookAround(), Wait(60)
+        global DirAt := -99999, NoWayHome := false
         Log("Landed at x=" Round(PosX, 1) " y=" Round(PosY, 1) ", " FixCount " edge readings" (walked ? ", after walking over" : ""))
+        EnvPlace("Landed")
         Dodge(Here)
         loop 3
             if GoToSpot(0, 0, Here)
@@ -1406,22 +1474,37 @@ Arrive(way) {
     }
     return ok
 }
-; Finds the nearest patch of grass on screen and walks into it.
+; Right next to a field: walks over into it. Only when it really sees flowers, and only for a few seconds. Otherwise a reset or joining again is
+; quicker than walking around (Noah's rule)
 WalkToGrass() {
-    Status("Landed close by. Walking over")
-    loop 12 {
+    LookAround()
+    if SeesField()
+        return true
+    if !FlowersInSight() {
+        found := false
+        loop 3 {                        ; maybe they're to the side or behind
+            Turn(2), Wait(200)
+            global RouteCam := Cam
+            if (found := FlowersInSight())
+                break
+        }
+        if !found
+            return (Log("No flowers in sight, so no walking around"), false)
+    }
+    Status("Flowers right here. Walking over")
+    t0 := A_TickCount
+    loop 8 {
         LookAround()
         if SeesField()
             return true
-        if !Patch
+        if (!Patch || A_TickCount - t0 > 6000 || !FlowersInSight())
             break
-        keys := TowardKeys(Patch.side, Patch.ahead)
-        Steer(keys)
-        Tap("space", 60)                ; small steps and logs are in the way sometimes
-        Walk(Min(3, Patch.dist + 1))
-        Steer("")
+        Steer(TowardKeys(Patch.side, Patch.ahead))
+        if (A_Index > 2)                ; not there yet: a small step or a log is in the way
+            Tap("space", 60)
+        Walk(Min(4, Patch.dist + 1)), Steer("")
     }
-    return false
+    return SeesField()
 }
 ; The flight times are for the Glider. The Parachute is slower and would land short.
 CanFly(field) {
@@ -1468,14 +1551,21 @@ WaitUntil(due) {
 }
 RunSteps(list) {
     static floor1 := 0
-    global RouteCam, FlyDue
+    global RouteCam, FlyDue, InAir, TurnLost
     FlyDue := 0
     for i, step in list {
-        part := StrSplit(step, " "), n := part.Length > 1 ? part[2] : 0
-        if (!FlyDue && part[1] ~= "^(down|jump|wait|fire|glide)$")
+        part := StrSplit(step, " "), n := part.Length > 1 ? part[2] : 0, NoteStep(step)
+        if (!FlyDue && part[1] ~= "^(down|jump|wait|fire|glide|fly)$")
             FinishTurn()
+        if (InAir && !(part[1] ~= "^(fly|steer)$"))     ; close the glider. Landed already? Then it's only a little hop
+            Tap("space", 30), InAir := false
         switch part[1] {
-            case "turn": RouteCam := Mod(RouteCam + Integer(n) + 8, 8)
+            case "turn":
+                RouteCam := Mod(RouteCam + Integer(n) + 8, 8)
+                if (list[list.Length] ~= "^(s 2\.7|hive \d)$")        ; the way home: look at the hives the whole way. Turning while running costs ground every time
+                    hits := MenuHits, LookToward(RouteCam), WatchMenu(true)
+                if (i = 1 && MenuHits != (hits ?? MenuHits))
+                    return TurnLost := true
             case "down": Steer(Dirs n)
             case "up": Steer(RegExReplace(Dirs, "[" n "]"))
             case "go": Walk(Number(n))
@@ -1489,6 +1579,18 @@ RunSteps(list) {
                 KeyDown("e"), FlyDue := Clock() + 100
                 Steer(n ? n : ""), WaitUntil(FlyDue), KeyUp("e")
             case "wall", "row": continue
+            case "slide": Steer(part[2]), Walk(Number(part[3])), Steer("")       ; pushing along a wall on purpose
+            case "hopto": Steer(part[2]), Tap("space", 60), Walk(Number(part[3])), Steer("")
+            case "hive":
+                if !HiveFrom(Integer(n)) {
+                    global RouteMissed := true
+                    return
+                }
+            case "blue", "yellow":
+                if !ShotHome(part[1]) {
+                    global RouteMissed := true
+                    return
+                }
             case "floor":               ; two looks, a snowman or a bee can hide a lot of it
                 FinishTurn(), Wait(250), floor1 := RedFloor(), Wait(400), floor1 := Max(floor1, RedFloor())
                 Log("Red floor " floor1 "%" (floor1 >= 18 ? ", so through the arch" : ""))
@@ -1498,17 +1600,224 @@ RunSteps(list) {
                     RunSteps(StrSplit(SubStr(step, StrLen(part[1]) + 2), ","))
                 continue
             case "via": return ViaField(part[2], Number(part[3]), Number(part[4]))
-            case "portal": Steer(""), Wait(200), Tap("e", 60), Wait(1500)
+            case "cannon":              ; the yellow one by Pineapple and Stump. Only fires when its button shows, so look for the spot
+                if !YellowCannon() {
+                    global RouteMissed := true
+                    return
+                }
+            case "cannonfly":
+                if !YellowCannon(true) {
+                    global RouteMissed := true
+                    return
+                }
+                Steer("w")
+                loop 2
+                    KeyDown("space"), Sleep(190), KeyUp("space"), Sleep(190)
+                Wait(Integer(n)), Tap("space", 90), Wait(500), Steer("")
+            case "run": Move(part[2], Number(part[3]))      ; on foot. Gliding would go too far or up on a ledge
+            case "portal":
+                if !UsePortal() {
+                    global RouteMissed := true
+                    return
+                }
             case "glide": KeyDown("space"), Sleep(1), KeyUp("space"), Sleep(1), KeyDown("space"), Sleep(1), KeyUp("space")
+            case "ramp": UpTheRamp(part[2], Number(part[3]))    ; uphill you walk slower, so not by counting but until the red floor ends
+            case "fly": TakeOff(part[2], Integer(part[3]))      ; jump off, open the glider and hold that way, in ms
+            case "steer": Airborne(part[2], Integer(part[3]))
             case "drop": KeyDown("space"), Sleep(1), KeyUp("space")
             default:
                 if (step = "s 2.7" && i = list.Length && AtHive() && OnPad())      ; already standing on our own pad
                     continue
-                Move(part[1], Number(n), i = 1 && part[1] = "sa" ? "hop" : true)    ; hop only across the open plaza
+                if (i = list.Length - 2 && step = "s 1.5" && !UpToWall()) {
+                    global RouteMissed := true
+                    return
+                }
+                if (i = list.Length - 1 && step = "d 35" && list[i + 1] = "s 2.7") {
+                    if AlongHives(35)
+                        return
+                    continue
+                }
+                Move(part[1], Number(n), list[list.Length] ~= "^(s 2\.7|hive \d)$" && !HopAll ? false : i = 1 && part[1] = "sa" && list[list.Length] != "s 2.7" ? "hop" : true)    ; hop only across the open plaza
         }
         if (Tour.list.Length && !FlyDue && Dirs != "")
             Snapshot("step-" StrReplace(Stat.field, " ") "-" Format("{:02}", i) "-" StrReplace(step, " "))
     }
+}
+; Up the red ramp from Rose, with the camera toward the hives. The floor we're walking onto shows right below the bear: red until the top.
+UpTheRamp(keys, most) {
+    seen := 0, gone := 0, none := 0
+    Steer(keys)
+    while (gone < most) {
+        Walk(0.5), gone += 0.5, red := RedAhead()
+        if (red >= 45)
+            seen++, none := 0
+        else if (gone > 30 && seen >= 6 && red < 15 && ++none >= 2)
+            break
+    }
+    Log("The red ramp ended after " Round(gone, 1) " tiles by my count" (gone >= most ? ", but I never saw the end" : ""))
+}
+RedAhead() {
+    UpdateWindow(), w := windowWidth * 12 // 100, h := Max(8, windowHeight * 5 // 100), hits := 0
+    bmp := Grab(windowX + windowWidth * 44 // 100 "|" windowY + windowHeight * 56 // 100 "|" w "|" h)
+    loop 120 {
+        v := Rgb(Gdip_GetPixel(bmp, Mod(A_Index * 37, w), Mod(A_Index * 13, h)) & 0xFFFFFF)
+        hits += v[1] > 35 && v[1] > v[2] * 2.2 && v[1] > v[3] * 2.2
+    }
+    Gdip_DisposeImage(bmp)
+    return Round(hits / 1.2)
+}
+; Gliding home. The map says where to jump off, which way to fly and for how long, so this runs on the exact clock.
+TakeOff(keys, ms) {
+    global InAir := true
+    Steer(keys), t0 := Clock(), KeyDown("space"), run := LastSpeed ? LastSpeed : 30
+    for due in [60, 360, 400] {
+        while (Clock() - t0 < due)
+            Guard(), Track(run), Sleep(1)
+        if (due = 360)
+            KeyDown("space")
+        else
+            KeyUp("space")
+    }
+    Airborne(keys, ms, t0), LastSpeed1(run)
+}
+Airborne(keys, ms, t0 := 0) {
+    if !t0
+        t0 := Clock()
+    if (keys != Dirs)
+        Steer(keys)
+    run := LastSpeed
+    while (Clock() - t0 < ms)
+        Guard(), Track(GLIDESPEED), Sleep(1)
+    Track(GLIDESPEED)
+}
+LastSpeed1(speed) {
+    global LastSpeed := speed
+}
+; The portal shows a blue button when you're at it. No button means we aren't there, and walking on blind would only get us lost
+UsePortal() {
+    for way in ["", "a 1.5", "d 3", "d 1.5", "a 3", "w 2", "s 4"] {
+        if (way != "")
+            part := StrSplit(way, " "), Move(part[1], Number(part[2]))
+        Steer("")
+        loop A_Index = 1 ? 5 : 2 {
+            Wait(180)
+            if (PromptBlue() >= 20)
+                continue
+            text := PromptText() PromptText(100)
+            if !(text ~= "i)port|enter|rta|ter the")       ; in a blue room everything looks like a button
+                break
+            Tap("e", 60), Wait(1500)
+            return true
+        }
+    }
+    Log("Not at the portal"), Snapshot("no-portal")
+    return false
+}
+EndsAtRamp() => HOMES.Has(Stat.field) && (home := HomeWay(Stat.field))[home.Length] = "s 2.7" && home[home.Length - 1] ~= "^d \d"
+; The way home ends up against the wall of hives. A bump on the way can leave you short of it, so go on until nothing moves anymore
+UpToWall() {
+    FinishTurn(), was := ViewPoints(), more := 0
+    while (more < 45) {
+        Steer("w"), Walk(3), more += 3, now := ViewPoints()
+        if (ViewChange(was, now) < 38)
+            break
+        was := now
+    }
+    Steer("")
+    if (more > 3)
+        Log("The hives were " more - 3 " tiles further")
+    Log("On the map: " Round(WX) ", " Round(WZ) ". The hives are at " HIVE_Z)
+    if HivesInSight()
+        return true
+    Move("s", 5), Steer(""), Wait(300)  ; tight against the wall the camera gets pushed in and sees nothing at all
+    if HivesInSight()
+        return (Move("w", 5), Steer(""), true)
+    Log("No hives here, so I'm somewhere else"), Snapshot("no-hives")
+    return false
+}
+; The wall of hives is gold, and close by it fills the picture. Fields stay under 10
+HivesInSight() {
+    loop 3 {
+        if (WallShare() >= 9 || PromptBlue() > 20)
+            return true
+        Wait(200)
+    }
+    return false
+}
+; To the right along the hives until the ramp stops you. Walking up to the wall can end in the gap between two hives, and then
+; you run against the side of one. So look every few tiles: nothing moved means step back and go on. Returns true when it already stepped back.
+AlongHives(far) {
+    FinishTurn(), was := ViewPoints(), gone := 0, out := false
+    while (gone < far) {
+        Steer("d"), Walk(3), gone += 3, now := ViewPoints()
+        if (ViewChange(was, now) < 38) {
+            if out
+                break
+            Log("Stopped after " gone " tiles along the hives. Stepping back")
+            Move("s", 2.7), out := true, now := ViewPoints()
+        }
+        was := now
+    }
+    Steer("")
+    if Tour.list.Length
+        Snapshot("step-" StrReplace(Stat.field, " ") "-along")
+    return out
+}
+; The picture as 300 points, and how many percent of them are different in another one
+ViewPoints() {
+    UpdateWindow(), points := []
+    bmp := Grab(windowX + windowWidth // 5 "|" windowY + windowHeight // 6 "|" windowWidth * 7 // 10 "|" windowHeight // 2)
+    w := windowWidth * 7 // 10, h := windowHeight // 2
+    loop 300
+        points.Push(Gdip_GetPixel(bmp, Mod(A_Index * 97, w), Mod(A_Index * 61, h)) & 0xFFFFFF)
+    Gdip_DisposeImage(bmp)
+    return points
+}
+ViewChange(was, now) {
+    hits := 0
+    for i, c in was
+        a := Rgb(c), b := Rgb(now[i]), hits += Abs(a[1] - b[1]) + Abs(a[2] - b[2]) + Abs(a[3] - b[3]) > 42
+    return hits // 3
+}
+YellowCannon(quick := false) {
+    Steer(""), Wait(1200)
+    for way in ["", "a 0.8", "a 0.8", "d 2.4", "d 0.8", "a 1.6", "w 0.8", "w 0.8", "s 2.4", "s 0.8"] {
+        if (way != "")
+            part := StrSplit(way, " "), Move(part[1], Number(part[2])), Steer(""), Wait(250)
+        if Tour.list.Length
+            Snapshot("cannon-" Format("{:02}", A_Index)), Log("Cannon spot " A_Index ": blue " PromptBlue())
+        if (PromptBlue() < 20)
+            continue
+        text := PromptText() PromptText(100)
+        Log("The button here says: " SubStr(text, 1, 60) " (try " A_Index ")")
+        if (text ~= "i)shop|enter|leave|open|hive|honey|talk|claim|donate|collect")
+            continue
+        IniWrite Round(WX, 1) "," Round(WZ, 1), INI, "Map", "yellow cannon"
+        Log("Yellow cannon at " Round(WX) ", " Round(WZ) " on the map")
+        Tap("e", quick ? 15 : 100)
+        if !quick
+            Wait(3000)
+        return true
+    }
+    ; The map knows where it was last time
+    static tried := 0
+    at := StrSplit(IniRead(INI, "Map", "yellow cannon", ""), ",")
+    if (at.Length = 2 && WorldKnown && A_TickCount - tried > 20000) {
+        tried := A_TickCount, dx := Number(at[1]) - WX, dz := Number(at[2]) - WZ
+        Log("The cannon should be " Round(dx) ", " Round(dz) " from here")
+        if (Abs(dx) + Abs(dz) > 1 && Abs(dx) + Abs(dz) < 30) {
+            LookToward(0), was := RouteCam
+            global RouteCam := 0
+            if (Abs(dx) > 0.5)
+                Move(dx > 0 ? "d" : "a", Abs(dx))
+            if (Abs(dz) > 0.5)
+                Move(dz > 0 ? "w" : "s", Abs(dz))
+            RouteCam := was
+            return YellowCannon(quick)
+        }
+    }
+    Log("Didn't find the yellow cannon's button"), Snapshot("no-yellow-cannon")
+    return false
 }
 ; How much of the ground around you is that dark red floor?
 RedFloor() {
@@ -1588,18 +1897,27 @@ FocusRoblox() {
         Tell("I can't find Roblox. Open Bee Swarm Simulator first.")
         return false
     }
-    WinActivate S["Target"]
-    if WinWaitActive(S["Target"], , 3)
-        return true
+    ; Started again by itself, like after an update? Then nobody is there to click, so keep trying for ten minutes. F3 ends it.
+    ; It once gave up after 3 seconds, because another window was in front, and stood still from then on
+    static alone := A_Args.Length && A_Args[1] = "/start"
+    t0 := A_TickCount, long1 := alone ? 600000 : 3000, alone := false
+    loop {
+        try WinActivate S["Target"]
+        if WinWaitActive(S["Target"], , 3)
+            return true
+        if (A_Index = 1 && long1 > 3000)
+            Log("Another window is in front of Roblox, trying again until it works")
+    } until (A_TickCount - t0 >= long1 || StopAt >= BusySince || !WinExist(S["Target"]))
     Tell("I couldn't switch to Roblox. Click into it and try again.")
     return false
 }
 Speed_OK() => IsNumber(S["Speed"]) && S["Speed"] >= 10 && S["Speed"] <= 150
 StartMacro(here1 := false) {             ; here1: start in the zone you're standing in
+    global Starting, BusySince
     static busy := false                ; a second press while it's still starting would make two runs on top of each other
     if busy
         return
-    busy := true
+    busy := true, Starting := true, BusySince := A_TickCount
     try StartRun(here1)
     catch Error as e {                  ; outside of the farming loop, so nothing caught it there
         LogError(e)
@@ -1609,7 +1927,7 @@ StartMacro(here1 := false) {             ; here1: start in the zone you're stand
         else if Running
             StopMacro("Something went wrong. " e.Message)
     } finally
-        busy := false
+        busy := Starting := false
 }
 ; An error in a timer or a key. It gets written down, that one timer ends, and the run goes on. No window, nothing to click.
 NoPopup(e, mode) {
@@ -1634,7 +1952,7 @@ MayRestart() {
     return recent < 5
 }
 StartRun(here1) {
-    global Running
+    global Running, Starting
     if Running
         return
     StopEdit()
@@ -1649,17 +1967,23 @@ StartRun(here1) {
     Sleep 300
     if (problem := StartHoney())
         return (ShowMenu(), Tell(problem))
-    if (problem := SetupQuest(here1))
+    try problem := SetupQuest(here1)
+    catch StopRun
+        return ShowMenu()
+    if (problem)
         return (ShowMenu(), Tell(problem))
+    if (StopAt >= BusySince)
+        return ShowMenu()
     global SellNow := false, BoostText := "", SpeedNow := 0, SpeedTries := 0
     if (SpeedTime && A_TickCount - SpeedTime > 120000)
         DoubtSpeed("new start, maybe new gear")
-    Running := true
+    Running := true, Starting := false
     Stat.start := A_TickCount, Stat.bags := 0, Stat.tokens := 0, Stat.field := here1 ? "Finding your zone" : S["Field"], Stat.pct := PollenPct()
     global ZoneField := "", ZoneSure := true
-    global StatusTime := A_TickCount
+    global StatusTime := A_TickCount, GoodAt := StatusTime
     Resume(), TourStart()
     HideMenu()
+    try CloseInventory()
     try ClosePage()                     ; an open page covers a part of the field
     catch Error as e
         LogError(e)
@@ -1698,6 +2022,7 @@ StartRun(here1) {
         } catch Error as e {            ; never leave keys held and "Running" on after a crash
             LogError(e)
             ReleaseAll()
+            TourFresh()
             crashes := A_TickCount - crashTime > 600000 ? 0 : crashes, crashTime := A_TickCount
             if (S["Night"] = "On" && Running && ++crashes <= 8) {
                 Sleep 2000
@@ -1713,10 +2038,15 @@ StartRun(here1) {
     DllCall("SetThreadExecutionState", "uint", 0x80000000)
 }
 StopMacro(why) {
-    global Running
-    if !Running
+    global Running, StopAt := A_TickCount      ; also stops what's still getting ready or reading your quests
+    if !Running {
+        if (Starting || QTab.busy)
+            ReleaseAll(), ShowMenu(), Log("Stopped while getting ready")
         return
+    }
     Running := false
+    if (TypeEar && TypeEar.InProgress)
+        TypeEar.Stop()
     ReleaseAll()
     Status(why)
     Tell(why " - " Stat.bags " bags in " Dur((A_TickCount - Stat.start) / 60000))
@@ -1760,6 +2090,11 @@ ReadyToSell() {
 }
 FarmTrip() {
     global SellNow, AtHome, ViewKnown
+    if JoinFirst {
+        global JoinFirst := false
+        if !Rejoin("asked to go to your own server")
+            throw StopRun("stopped")
+    }
     bag := PollenPct()
     if (bag < 0)
         throw StopRun("Can't read the pollen bar. Stopped safely.")
@@ -1798,6 +2133,7 @@ FarmTrip() {
             return true
         if !PickJob()
             throw StopRun("The rest needs you: " Quest.tasks[1].text WhyNot(Quest.tasks[1]))
+        PinOnly(Quest.all ? Quest.active : Quest.title)        ; only this one on the screen. Its bars say exactly how far it is
         if AntsDue() {
             AntTrip()
             return true
@@ -1806,7 +2142,7 @@ FarmTrip() {
     Stat.field := FieldNow()
     want := Quest.on ? Quest.field : MyField()
     if (Stat.field != want)
-        Tell("You died in " want " twice! I'll farm " Stat.field " for a few minutes, then go back.")
+        Tell(want " is too dangerous right now. I'll farm " Stat.field " for a few minutes, then go back.")
     if (Stat.field = Quest.field)
         Quest.until := 0
     Status("Running to " Stat.field)
@@ -1835,8 +2171,8 @@ FarmAndSell() {
     return Convert()
 }
 ; Resetting empties your bag, so with pollen in it we walk home instead. Returns true if we got there.
-GoHome() {
-    global ViewKnown, AtHome := false
+GoHome(tries := 0, t0 := A_TickCount) {
+    global ViewKnown, TurnLost, AtHome := false
     if (PollenPct() = 0) {
         global NoWayHome := false
         ResetToHive()
@@ -1848,21 +2184,19 @@ GoHome() {
         return WaitAtHive()
     if (!ViewKnown && ClaimHere())      ; standing at a free hive
         return AtHome := true
-    if (!ViewKnown && S["Night"] = "On" && (A_Args.Length || Rescues.Length) && OnGrass())
-        Log("Pollen in the bag and standing in a field. Working out which one"), FindZone(&guessed)
+    if (!ViewKnown && S["Night"] = "On" && OnGrass())
+        Log("Pollen in the bag and standing in a field. Working out which one"), FindZone(&guessed), ViewKnown := ViewKnown && !guessed
     if (!ViewKnown && !OnGrass() && HomeByWall())
         return AtHome := true
     if !ViewKnown
-        throw StopRun("There's pollen in your bag. Press F2 if you're standing in a zone, or walk to your hive and press Start.")
+        return SafeHome("There's pollen in your bag. Press F2 if you're standing in a zone, or walk to your hive and press Start.")
     if (!Here && Rescues.Length && HomeByWall())
         return AtHome := true
-    if (!Here && !FindMyself()) {
-        Snapshot("lost-with-pollen")
-        throw StopRun("Lost with pollen in your bag. I stopped so you don't lose it. Walk home and sell, then press Start")
-    }
-    Status("Walking home to sell")
-    t0 := A_TickCount
-    while (A_TickCount - t0 < 12000) {  ; every way home starts in the middle, and one try can get cut off by a mob or the edge
+    if (!Here && !FindMyself())
+        return SafeHome(LOSTBAG)
+    Status("Walking home to sell"), WatchPage(true)
+    t1 := A_TickCount
+    while (A_TickCount - t1 < 12000) {  ; every way home starts in the middle, and one try can get cut off by a mob or the edge
         if (GoToSpot(0, 0, Here) && Abs(PosX) < 1 && Abs(PosY) < 1)
             break
         if (A_Index > 3 && Threats().Length)
@@ -1873,20 +2207,64 @@ GoHome() {
         loop 3                          ; it did look another way, so the middle was somewhere else too
             if GoToSpot(0, 0, Here)
                 break
+    if (!tries && IniRead(INI, "Test", "know", "0") = "1")
+        Steer(""), TestEyes()
     Steer(""), LetGo()
     Log("Leaving from " Round(PosX, 1) ", " Round(PosY, 1) " in " Stat.field)
     field := Stat.field
     global Here := 0
-    RunSteps(HOMES[field])
+    global RouteMissed := false
+    SetWorld(field, PosX, PosY)
+    global TripPath := []
+    global HopAll := false, InAir := false
+    ; the planned flight with the Glider. The Parachute is too slow for those, so with that one, or without, it walks
+    flies := !UsesOld(field) && !UsesBlue(field) && S["GoHome"] != "Walk only" && S["Glider"] = "Glider" && GLIDES.Has(field) && IniRead(INI, "Test", "glide", "1") != "0"
+    WatchMenu(true), hits := MenuHits
+    try RunSteps(flies ? GLIDES[field] : HomeWay(field))
+    finally HopAll := false
+    if (MenuHits != hits && TurnLost) { ; the menu ate the camera turn. We haven't walked a step yet: look which way we face and start over
+        Log("The menu swallowed the turn, checking the direction"), TurnLost := false
+        SettleZone(field), ViewKnown := true
+        return GoHome(tries, t0)
+    }
+    if InAir
+        Tap("space", 30), InAir := false
     FinishTurn(), Steer("")
+    if RouteMissed                      ; that way didn't work, but there's another field close by to go home from
+        return MissedHome(tries, t0, LOSTBAG)
     LookToward(RouteCam)
-    last := HOMES[field][HOMES[field].Length]
-    if (last = "wall" ? HomeByWall(true) : last = "row" ? FindHive(false, "d") : FindHive())
+    last := HomeWay(field)[HomeWay(field).Length]
+    if (last = "wall" ? HomeByWall(true) : last = "row" ? FindHive(false, "d") : last ~= "^hive" ? FindHive(false) : FindHive())
         return AtHome := ViewKnown := true
     Snapshot("no-hive-walking")
-    if HomeByWall(HOMES[field][HOMES[field].Length] != "wall")
+    if (HivesInSight() && HomeByWall(last != "wall"))       ; only when it sees them. Walking around without that ended at the Ant Challenge
         return AtHome := true
-    throw StopRun("Couldn't find the hive on foot. I stopped so you keep your pollen. Walk to your hive and press Start")
+    return MissedHome(tries, t0, "Couldn't find the hive on foot. I stopped so you keep your pollen. Walk to your hive and press Start")
+}
+; The way home missed. One more try, only when it's sure which zone this is. After that, or after a minute and a half: join again. That works from
+; anywhere and keeps the bag, and walking around lost never got anybody home
+MissedHome(tries, t0, why) {
+    global MissedAt := A_TickCount
+    Mistake("missed the way home"), Log("Missed the way home from " Stat.field), TellSteps(), Snapshot("missed-home")
+    if (tries < 1 && A_TickCount - t0 < 90000 && FindMyself(true)) {
+        Log("I know where I am again: " Stat.field ". Once more from here")
+        return GoHome(tries + 1, t0)
+    }
+    return SafeHome(why)
+}
+; Lost for real
+SafeHome(why) {
+    global AtHome, ViewKnown, RouteMissed := false
+    Snapshot("lost-with-pollen")
+    if (S["Night"] = "Off" || !Running)
+        throw StopRun(why)
+    ; Without a link to your server joining again could end in somebody else's, so then it never leaves the game just because it's lost
+    if ((PollenPct() < 25 || S["Server"] = "") && GiveUpBag(why))         ; joining again takes about half a minute, and filling this little bit again takes less
+        return ViewKnown := true
+    Log("Lost with " Round(PollenPct()) "% in the bag. Joining again brings it home")
+    if (Rejoin("I got lost") && Running)
+        return AtHome := ViewKnown := true
+    throw StopRun("stopped")
 }
 ; Along the hives, left from the ramp first, until your own hive's prompt shows.
 FindHive(fromRamp := true, first := "") {            ; fromRamp: the way home ended against the ramp, so it knows how far your hive is
@@ -1894,23 +2272,54 @@ FindHive(fromRamp := true, first := "") {            ; fromRamp: the way home en
     if AtHive()
         return true
     ; Coming from the plaza we could stand at any hive. Yours is on the right with a low number, so look there first
-    n := OwnsHive() ? IniRead(INI, "Hive", "slot", 0) : 0, right := !fromRamp && IsInteger(n) && n >= 1 && n <= 3
-    for way in right || first = "d" ? ["d", "a"] : ["a", "d"] {
+    n := HiveSlot(), right := !fromRamp && IsInteger(n) && n >= 1 && n <= 3
+    first0 := right || first = "d" ? "d" : "a"
+    for way in first0 = "d" ? ["d", "a"] : ["a", "d"] {
         if (A_Index = 2)                ; at the end of the row, behind the last pillar. Back out of that corner and up to the wall again
-            Move("s", 6), Move(way, 7), Move("w", 9), Move("s", 4.2)
-        Steer(way), tiles := fromRamp && way = "a" && HOMES.Has(Stat.field) ? SkipHives(HOMES[Stat.field]) : 0
+            Move("s", 6), Move(way, 7), UpToWall(), Move("s", 4.2)
+        Steer(way), tiles := fromRamp && way = "a" && HOMES.Has(Stat.field) ? SkipHives(HomeWay(Stat.field)) : 0
+        ; We know which one is yours, so go over that spot slowly. The button needs a moment, and running past it was a miss sometimes
+        if (fromRamp && way = "a" && n && EndsAtRamp()) {
+            ; Some hives are thicker, and then we stand too far from the wall. So back and forth over it, a bit closer every time
+            for row in ["a", "d", "a"] {
+                if (A_Index > 1)
+                    Move("w", 2)
+                loop 14 {                   ; wide enough for the hive before and after it too
+                    Steer(""), Wait(280)
+                    if AtHive() {
+                        if (row = "a" && SlotAt(tiles - 4.5) != n)
+                            Log("Your hive is number " SlotAt(tiles - 4.5) ", not " n), NoteHive(SlotAt(tiles - 4.5))
+                        return true
+                    }
+                    if (Tour.list.Length && A_Index <= 6)
+                        Snapshot("step-hive-" A_Index)
+                    Move(row, 1.2), tiles += row = "a" ? 1.2 : -1.2
+                }
+            }
+            Move("s", 3)
+            Log("Stepped over your hive's spot, but no button (blue " PromptBlue() ")")
+            Steer("a")
+        }
         while (tiles < 62) {
-            Walk(0.5), tiles += 0.5
+            if (!n || way != first0) {      ; we don't know which one it is, or missed it the first time: give the button time at every step
+                Move(way, 1.8), Steer(""), Wait(260), tiles += 1.8
+                if (way != first0 && Mod(A_Index, 9) = 0)       ; and stay close to the wall
+                    Move("s", 2), Move("w", 8), Move("s", 4.2), Steer("")
+            } else
+                Walk(0.5), tiles += 0.5
             if ((PromptBlue() < 20 && !MakingHoney()) || !AtHive())
                 continue
             Steer("")
             loop 6 {                    ; make sure we didn't run past it
                 Wait(300)
                 if AtHive() {
+                    if (fromRamp && way = "a" && EndsAtRamp() && SlotAt(tiles - 4.5) != n)
+                        NoteHive(SlotAt(tiles - 4.5)), Log("Your hive is number " SlotAt(tiles - 4.5))
                     return true
                 }
                 Move(way = "a" ? "d" : "a", 1.2), Steer("")
             }
+            Steer(way)
         }
         Steer("")
     }
@@ -1918,12 +2327,31 @@ FindHive(fromRamp := true, first := "") {            ; fromRamp: the way home en
 }
 ; Off the route, but maybe in some other field: go to the grass, collect a little, and read which
 ; field the game says it is.
-FindMyself() {
+FindMyself(lost := false) {
     Status("Finding out where I am")
     if !WalkToGrass()
         return false
     HoldMouse()
-    was := Stat.field, recent := A_TickCount - FarmedAt < 90000 && PLACES.Has(was)
+    ; A route went wrong: then this can be any field, so never assume it's the one we came from. Look at the flowers and the size
+    if !lost
+        global TripPath := []
+    else if WorldKnown
+        TripPath.Push([WX, WZ])
+    if (RecoverIn = "" && (lost || RouteMissed || A_TickCount - FarmedAt > 12000)) {
+        global RouteMissed := false
+        try {
+            name := FindZone(&guessed)
+            ; What it sees always wins. Counting steps is what just went wrong, so it never overrules the eyes, and a guess isn't good enough
+            Log("By its looks this is " name (guessed ? ", but that's only a guess" : ""))
+            return !guessed && !NoWayHome
+        } catch StopRun as e {
+            if !Running
+                throw e
+            Log("Can't tell where this is: " e.Message)
+            return false
+        }
+    }
+    was := Stat.field, recent := (RecoverIn != "" || A_TickCount - FarmedAt < 90000) && PLACES.Has(was)
     loop 8 {
         Wait(recent ? 700 : 1200)
         name := FieldFromMessages()
@@ -1946,19 +2374,89 @@ NowIn(name) {
     global PosX := 0, PosY := 0, FixCount := -1, SpeedFix := SpeedFixes[OnBear], Here := PLACES[name], Tracks := [], Target := 0
     loop 4
         LookAround(), Wait(40)
+    EnvPlace("Back in the flowers")
+}
+; Is Roblox's own menu open by accident? With it open no key walks anymore, they jump between Leave and Add Friend instead.
+; Its blue Resume button gives it away. Press that and go on.
+; While it's open it eats every key, also the ones that turn the camera. MenuHits tells the ways home that this happened.
+WatchMenu(now := false) {
+    static last := 0
+    if (!now && A_TickCount - last < 1200 || A_TickCount - MenuWanted < 4000)
+        return
+    last := A_TickCount
+    if !(y := MenuOpen())
+        return
+    global MenuHits += 1
+    Mistake("the Roblox menu was open"), Log("The Roblox menu was open, closing it. " (A_TickCount - EscAt < 5000 ? "Someone pressed Esc " (A_TickCount - EscAt) " ms ago" : "Nobody pressed Esc") ". Sent: " SentKeys()), Snapshot("menu-open")
+    global PausedMs, TrackTime, Dirs, StatusTime
+    going := Dirs, keys := Held.Clone(), hold := WantHold, t0 := A_TickCount
+    ReleaseAll()
+    PointAt(windowWidth // 2 + 268, y), Sleep(350), Click("Down"), Sleep(90), Click("Up"), Sleep(600)
+    PointAt(350, offsetY + 100)
+    if MenuOpen()
+        Send("{" KEYMAP["esc"] " down}"), Sleep(60), Send("{" KEYMAP["esc"] " up}"), Sleep(600)
+    for k in keys {                     ; and on the way it was going
+        if (k = "comma" || k = "period" || k = "space")
+            continue
+        Send "{" KEYMAP[k] " down}"
+        Held[k] := true
+    }
+    if hold
+        HoldMouse()
+    TrackTime := 0, Dirs := going, PausedMs += A_TickCount - t0, StatusTime := A_TickCount
+}
+MenuOpen() {                            ; how far down the Resume button is, 0 when there's no menu
+    UpdateWindow()
+    if (windowWidth < 700 || windowHeight < 400)
+        return 0
+    top := windowHeight // 2, h := windowHeight - top - 20, rows := 0, y := 0
+    bmp := Grab(windowX + windowWidth // 2 + 118 "|" windowY + top "|" 304 "|" h)
+    IsBlue(x, y) => (v := Rgb(Gdip_GetPixel(bmp, x, y) & 0xFFFFFF), v[1] < 62 && v[2] > 34 && v[2] < 82 && v[3] > 88 && v[3] < 150 && v[3] - v[1] > 55 && v[3] - v[2] > 38)
+    loop h // 9 {
+        at := A_Index * 9 - 5, hits := 0
+        loop 12
+            hits += IsBlue(A_Index * 20 + 22, at)
+        if (hits >= 7 && !IsBlue(4, at) && !IsBlue(299, at)) {      ; as wide as the button, not a blue floor
+            rows++
+            continue
+        }
+        if (hits <= 2 && rows >= 3 && rows <= 6) {
+            y := top + at - 9 - rows * 9 // 2
+            break
+        }
+        rows := 0
+    }
+    Gdip_DisposeImage(bmp)
+    return y
+}
+OpenGameMenu() {
+    global MenuWanted := A_TickCount
+    loop 3 {                            ; look whether it's really there. A click on the button in the corner often did nothing, and then there was no reset at all
+        if (A_Index = 2)
+            PointAt(39, offsetY + 24), Wait(200), Click("Down"), Wait(100), Click("Up"), Wait(100), PointAt(350, offsetY + 100)
+        else
+            Tap("esc")
+        t0 := A_TickCount
+        while (A_TickCount - t0 < 900) {
+            Wait(60)
+            if MenuOpen()
+                return Wait(120)
+        }
+    }
+    Log("The Roblox menu didn't open"), Snapshot("no-menu")
 }
 ResetToHive() {
     ReleaseAll()
-    global Here := 0, Foes := [], Health := 1
+    global Here := 0, Foes := [], Health := 1, NoWayHome := false       ; that was about the place we were lost in, not about the next zone
     UpdateWindow(), LeaveShop()
     PointAt(350, offsetY + 100)
     loop 3 {
-        if (!LetBagGo && (!FindBar(true) || PollenPct() >= 1))      ; bees can still drop off a last bit
+        if (!LetBagGo && (!FindBar(true) || (left := PollenPct()) < 0 || left >= 1))      ; bees can still drop off a last bit
             throw StopRun("Can't confirm an empty bag. No reset.")
-        Wait(150)
-        if (!LetBagGo && PollenPct() >= 1)
+        Wait(150), left := PollenPct()
+        if (!LetBagGo && (left < 0 || left >= 1))       ; -1: can't read it, and that's not the same as empty
             throw StopRun("Can't confirm an empty bag. No reset.")
-        Tap("esc"), Wait(220)
+        OpenGameMenu()
         Tap("r"), Wait(220)
         Tap("enter")
         t0 := A_TickCount
@@ -2013,6 +2511,12 @@ FaceAway() {
         Log("Hive wall by direction:" line " -> " best)
         if best
             break
+        if AtHive() {                   ; your own button is right there, so it's only about the direction: the middle of where the gold is
+            loop 8
+                sum := scores[Mod(A_Index + 6, 8) + 1] + scores[A_Index] * 1.5 + scores[Mod(A_Index, 8) + 1], best := A_Index = 1 || sum > top ? (top := sum, A_Index) : best
+            Log("Standing at your hive, so the wall is at " best)
+            break
+        }
     }
     if !best
         return false
@@ -2032,6 +2536,8 @@ StillFarming(place, why) {
     loop {
         if (A_TickCount - FedAt < 4000)
             sign := "the bag is filling up"
+        else if MapSure()
+            sign := "I know where I am on the map"
         else if OnGrass()
             sign := "flowers all around"
         else if FieldSpanMatches(place)
@@ -2061,7 +2567,7 @@ FarmLoop(guessed) {
     global ZoneSure
     global Here, FixCount
     Status("Farming")
-    place := PLACES[Stat.field], steps := PatternSteps(S["Pattern"], place)
+    place := PLACES[Stat.field], pattern := Quest.on || Tour.list.Length ? PATTERNS[1] : S["Pattern"], steps := PatternSteps(pattern, place)
     best := start := PollenPct(), bestTime := A_TickCount, pausedAt := PausedMs
     full := 0, wrongName := 0, candidate := "", recoveries := []
     global NameTime := A_TickCount
@@ -2076,12 +2582,22 @@ FarmLoop(guessed) {
         px += side * step[2] * part, py += up * step[2] * part
         path.Push([px, py])
     }
+    if WAYS.Has(pattern) {
+        path := []
+        for p in WAYS[pattern]
+            path.Push([p[1] * Min(10, place.wide * 0.78), p[2] * Min(10, place.long * 0.78)])
+    }
     loop {
         for spot in path {
+            if (pattern = PATTERNS[1])
+                spot := SmartSpot(place)
             if (Foes.Length && Risky(spot[1], spot[2]))     ; a mob is standing there, so farm the other side
                 spot := [-spot[1], -spot[2]]
             global FarmedAt := A_TickCount
-            if !evading && !GetTokens(place) {
+            if Foes.Length
+                Brake(place, 0.4), NameFoes()
+            LeaveDark(place)
+            if !evading && !Fleeing && !GetTokens(place) {
                 Status(Foes.Length && Foes[1].boss ? "Farming around the boss" : "Farming")
                 if (Foes.Length && Risky(spot[1], spot[2]))
                     Steer(""), Wait(120), LookAround()
@@ -2097,7 +2613,7 @@ FarmLoop(guessed) {
                     return false
                 }
                 if !StillFarming(place, "a button prompt") {
-                    Here := 0, Snapshot("left-field"), Log("Next to something you can use, so this isn't the field")
+                    Here := 0, Mistake("standing next to something that is not in the zone"), Snapshot("left-field"), Log("Next to something you can use, so this isn't the field")
                     Status("Left the field. Going back")
                     ReleaseAll()
                     return false
@@ -2115,8 +2631,8 @@ FarmLoop(guessed) {
                 if (guessed && said != "" && said != Stat.field && !Quest.on)     ; we weren't sure, and now the game says it
                     throw OtherZone(said)
                 if (wrongName >= 3) {
-                    Snapshot("wrong-field"), Log("The game says this is " said ", not " Stat.field)
-                    if (ZoneField != "" && !Quest.on)
+                    Mistake("farming in the wrong zone: " said), Snapshot("wrong-field"), Log("The game says this is " said ", not " Stat.field)
+                    if (ZoneField != "" && !ZoneSure && !Quest.on)       ; only when F2 never knew for sure where you started
                         throw OtherZone(said)
                     NowIn(said)         ; now we know the way home from here
                     Status("This is " said ". Going home from here")
@@ -2125,7 +2641,7 @@ FarmLoop(guessed) {
                 }
             }
             if (WrongField() && !StillFarming(place, "no red flowers")) {
-                Snapshot("left-field"), Here := 0
+                Mistake("fell out of the zone"), Snapshot("left-field"), Here := 0
                 Status("Fell off the mountain. Going back")
                 ReleaseAll()
                 return false
@@ -2141,13 +2657,17 @@ FarmLoop(guessed) {
                 return true
             }
             if (FieldNow() != Stat.field) {
-                Status(Stat.field = SAFE_FIELD ? "Going back to " FieldNow() : "Danger coming. Leaving")
+                Status(Stat.field = SAFE_FIELD ? "Going back to " FieldNow() : !Fleeing ? "Time for " FieldNow() : "Danger coming. Leaving")
                 ReleaseAll()
                 return true
             }
             Brake(place, 0.6)           ; looking for mobs takes a moment
+            WatchPage()
             if (Dirs = "" || A_TickCount - BoostTime > 8000)
                 Steer(""), UpdateBoosts()
+            static zoomed := 0
+            if (A_TickCount - GridAt > 5000 && A_TickCount - zoomed > 12000)     ; no flowers readable for a while: then the camera may be too close
+                zoomed := A_TickCount, Zoom("zoomout")
             evading := Dodge(place)
             if (!evading || !CamTime)
                 CheckCamera(place)
@@ -2163,7 +2683,7 @@ FarmLoop(guessed) {
             }
             was := Stat.pct, Stat.pct := p := PollenPct()
             if (p > was && was >= 0)
-                global FedAt := A_TickCount
+                global FedAt := A_TickCount, GoodAt := FedAt
             RecordField(p)
             if (p > best)
                 best := p, bestTime := A_TickCount, pausedAt := PausedMs
@@ -2181,7 +2701,7 @@ FarmLoop(guessed) {
                     Missed(Stat.field, CameBy)
                 ForgetHive()            ; maybe you changed hives, so measure again
                 Status("Left the field. Going back")
-                Snapshot("not-filling")
+                Mistake("the bag stopped filling"), Snapshot("not-filling")
                 ReleaseAll()
                 return false
             }
@@ -2223,7 +2743,8 @@ Convert(again := false) {
         if (empty >= 2) {               ; empty, and the prompt is back to normal
             if counts
                 Stat.bags++
-            Log("Converted. Bags: " Stat.bags)
+            global GoodAt := A_TickCount
+            Log("Converted. Bags: " Stat.bags), NextTurn()
             return true
         }
         if (p < low)

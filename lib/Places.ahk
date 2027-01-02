@@ -1,4 +1,4 @@
-; What every kind of quest task needs, and the free places to visit for some of them: the Wealth Clock,
+﻿; What every kind of quest task needs, and the free places to visit for some of them: the Wealth Clock,
 ; the dispensers and the field boosters. Routes come from Natro Macro (GPL-3.0; path author: noobyguy).
 ; Kinds checked on the Bee Swarm wiki in December 2026, see each part.
 
@@ -32,7 +32,7 @@ SpotRest(name, seconds) => IniWrite(UnixNow() + Round(seconds), INI, "Places", n
 ; Why the macro can't use a place, or "" if it can.
 SpotProblem(name) {
     if !Extras()
-        return "turn on New stuff and I'll try it"
+        return "press Do my quests and I'll try it"
     spot := SPOTS[name]
     if (spot.HasProp("club") && IniRead(INI, "Settings", "Club", 0) != "1")
         return "only for members of the Bee Swarm Club group. If you're in it, put Club=1 under [Settings] in settings.ini"
@@ -187,6 +187,14 @@ SortTask(t, text) {
     t.why := RegExMatch(text, "i)^\W*\w+ \d+ \w{0,3}\W*$") ? "I couldn't read all of it" : "I don't know this kind of task"
     mine := (why) => (t.why := why, true)               ; the player has to
     farm := (where*) => (t.kind := "pollen", t.fields := where, true)
+    if RegExMatch(text, "i)stacks? of")     ; they come by themselves while farming
+        return farm()
+    if RegExMatch(text, "i)bees? to level")
+        return mine("feed your bees for this")
+    if RegExMatch(text, "i)anomal|lobs?\b|beams")
+        return mine("do this yourself")
+    if RegExMatch(text, "i)retro|hive combo|\bround \d|robo.{0,6}challenge")
+        return mine("only in a challenge you play yourself")
     verb := RegExReplace(StrSplit(Trim(text), " ")[1], "[^A-Za-z]")
     first := (word) => verb = word || (StrLen(word) > 4 && Near(verb, word) <= 1 && Abs(StrLen(verb) - StrLen(word)) <= 1)
 

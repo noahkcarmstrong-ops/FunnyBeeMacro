@@ -55,3 +55,10 @@ Read this before changing anything, and add to it with every fix: what went wron
 ## Working
 - **Find out which copy is running** before reading a log. There can be more than one on a PC.
 - **A test that passes once can hide a saved setting.** Also run it with the setting wrong.
+
+- Flowers look the same from all four sides. Never turn the camera only because the flowers say so: what stands around the zone has to agree (Env.ahk).
+- After a push the spot is wrong for a moment and the flowers fix it. Anything else that corrects the spot has to wait until the flowers are locked on, or it gets corrected twice.
+- A picture in memory can be upside down (CreateDIBSection starts at the bottom). Look at a saved picture before believing a failing test.
+- Everything that waits before the run has really started uses Nap(), not Sleep(), or Stop can't get through (QuestMenu.ahk).
+- Measure on a real picture before writing a reader. The quest menu reader looked for the name where the bear's face is, and called an open menu closed.
+- Two global names that are the same break each other without an error: SPOTS was both the places and the walking patterns.

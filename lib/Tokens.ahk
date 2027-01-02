@@ -1,7 +1,7 @@
 ; Eyes for the field: finds tokens and measures how far the edges of the field are. The scans run as
 ; compiled C so a look takes a few milliseconds. The source is at the bottom of this file (gcc -O2, 64-bit).
 global ScanCode := 0, EdgeCode := 0, TokenBrain := 0
-global Tilt := 20, Geo := Buffer(24, 0), Lens := {}
+global Tilt := 20, Geo := Buffer(32, 0), Lens := {}
 LoadCode(text) {
     size := 0
     DllCall("crypt32\CryptStringToBinary", "str", text, "uint", 0, "uint", 1, "ptr", 0, "uint*", &size, "ptr", 0, "ptr", 0)
@@ -93,32 +93,52 @@ LoadTokenCode() {
     text .= "AIP/Tw+P+v7//0iLtCQ4BQAAjQS/SJhIjQSGi7Qk4AAAAIlQDIkwi7Qk5AAAAESJSBCJcASLtCToAAAAjQz2RI0EjYgTAABJY8hBwfgfSGnJrYvbaEjB"
     text .= "+SxEKcGJSAiNRwGJhCTUAAAA6Zb+//8="
     ScanCode := LoadCode(text), text := ""
-    text .= "QVdEichBVkFVQVRVV4nXVlNBjVgDSIHs6AAAAEWFwEEPSdiDwANIiYwkMAEAAEyLrCRQAQAARImEJEABAABMi7wkYAEAAMH7AkWFyUSJjCRIAQAAQQ9J"
-    text .= "wcH4AkGJxo1DAYlEJBxJY8FIiUQkSEGD+P18T4naQcdFAAAAAAC4AQAAAIPiAYP7AXw4hdJ0GkHHRIUAAAAAALgCAAAAg/sCfCEPH4AAAAAAQcdEhQAA"
-    text .= "AAAAQcdEhQQAAAAASIPAAjnDfeaDvCRIAQAAAw+O7gAAAEhjRCQcTIm8JGABAABFMeQx7USNBL0AAAAAAf9IweACRInCSIkEJE2NXAUASIuEJDABAAAP"
-    text .= "H0AAi3QkHIPFAUljzEHHAwAAAABBAfSDvCRAAQAAA35+TGPHTY18jQAxyYlsJAhOjRSAMfZJicjrHZCDxgFDi0yHBEmDwhAB8UOJTIMESYPAAUQ5w35E"
-    text .= "QYtKCEGJyQ+27Q+2yUHB6RBFD7bJQTnJQQ9NyUSNSRJBOel9woP9cHe6QYnpa+0qQSnJMclFa8lkQTnpD5/BAc7rpJCLbCQISIs0JAHXSQHzRDn1D4xS"
-    text .= "////TIu8JGABAACLjCRAAQAAx0QkDAAAAABJvs/3U+Olm8QgTIm8JGABAABNie9Mi6wkYAEAAMHpHwOMJEABAADR+UhjwUiJBCSLhCRIAQAAwegfA4Qk"
-    text .= "SAEAANH4SJhIiUQkeEiLRCRISYnAScHgBEkpwEi4wwDNWMIi54FJweACSffojYHy/v//gcGGAQAASJhIiUQkMEhjwUiLjCRYAQAASIlEJFCLhCRAAQAA"
-    text .= "TAHCScH4P0jB+gmD6ARMKcJImEiJVCQoSIlEJBCLhCRIAQAAg+gESJhIiUQkIIuEJEABAAAtvgAAAEiYSIlEJDiLRCQMRTHbx0QkCJDo//+D+ANBD5XD"
-    text .= "QYPDAoP4AUEPn8Ix2w8fAItEJAg9Mfj//w+MKQQAAEWE0g+EIAQAAD3PBwAAD449BQAAi4QkSAEAAMdEJBgAAAAAMf/HRCRg/////0yLZCR4LZUAAACJ"
-    text .= "XCRkSJhIiUwkaEiJRCRAi4QkSAEAAESIVCRzg+htRIlcJHRImEiJRCRY6SUBAABmkEhjhCRAAQAATDnAfktIgfp8AQAAfg1Jgfo5AgAAD45dBAAAi4Qk"
-    text .= "QAEAAC1oAQAASJhJOcF+IouEJEgBAACD6E9ImEg50H0RTDlUJEgPjy4EAABmDx9EAABJwfgCSY1JA0mNQgNNhclJD0nJRY1YAUjB+QJNhdJJD0nCTI1S"
-    text .= "A0GJyUjB+AJIhdJMD0nSScH6AkSJ0kE5yw+MzAIAAEWNSAIx27kCAAAARDnQD42oAgAAQSnCQQ+vykGD+gVBD5/DQSHbi3QkHA+v1g+vxkaNFApEAcJB"
-    text .= "AcFEAcBNY9JIY9JImE1jyUeLFJdHKxSPRSsUl0UDFIdrwVxFa9JkQTnCfglFhNsPhVIEAACNBEmNBIFBOcIPj2gCAACDRCQYAYHH9AEAAItEJAyD+AEP"
-    text .= "jmgCAACD+AIPhC8DAACB/ygjAAAPjzsDAACJ+YtcJAj32U1jVQRIY8lNidBMD6/RTInQScH6P0n37kljRQBIwfoHTCnSRYnCQcHqH0yNDAJFAcJMic5B"
-    text .= "0fpNY9JMKdZNAcpIgf7PBwAAD47mAgAATWNdEIHr9AEAAEiBwfQBAABIY9tJD6/bSInYSJlJ9/lIicVJ9+5JacPoAwAASMH9P0jB+gdIAdhJidBImUkp"
-    text .= "6EljbQhJ9/lIicNJ9+5IiwQkSMH7P0jB+gdIKdpJY10MTI0MAkgPr8tIadvoAwAASInISffuSInISCnZSMH4P0jB+gdIKdBIAehJD6/DSJlJ9/pJicJJ"
-    text .= "9+5IichJwfo/SMH6B0wp0k6NFCJJ9+5Iwfk/SMH6B0gp0UgB6UkPr8tIichImUj3/kiJwUn37kiLBCRIwfk/SMH6B0gpykwB4kkBwA+I/gEAAEw5TCQQ"
-    text .= "D47zAQAASDlUJCAPjugBAABMOVQkKA+P3QEAAE2FyQ+fwEmB+AUBAAAPj4oAAACEwA+EggAAAEiF0n4NSYH6AgIAAA+OsAEAAEg5VCRAfQtMOVQkSA+P"
-    text .= "ngEAAEw5TCQwfR9MOUQkUH4YSDlUJFh9EUw5VCRID49+AQAAZg8fRAAATDlMJDgPjO38//+LhCRAAQAALWgBAABImEw5yA+NLv3//0hjhCRAAQAATDnA"
-    text .= "D4/7/P//6Rj9//9Jgfg1AQAAf5mEwHSV6X7///9mDx9EAACNUAFFMdvpX/3//w8fRAAARCnBg/kFD5/D6TH9//9mLg8fhAAAAAAAiXwkYMdEJBgAAAAA"
-    text .= "6Yz9//8PH4AAAAAAgf9oQgAAD4/cAAAAi1QkDIn7i0wkCPfbhdIPRN/pk/3//2YPH0QAAIN8JAwBD4/g+///gXwkCIgTAAAPjtL7//9BidmF2w+E7AAA"
-    text .= "AInYjRRbiVkEwegfAdjR+IXSSJiLhISAAAAAiQGNQgMPScKNU//B+AI52A9M0IXbjUMDD0nDSGPSwfgCi5SUgAAAAEiYK5SEgAAAAEGJ0YNEJAwBi0Qk"
-    text .= "DEiDwQxEiUn8g/gED4UW+///SIHE6AAAADHAW15fXUFcQV1BXkFfw2YPH0QAAIH/wF0AAH8Qi1wkCIn56dL8//8PH0QAAItcJGRIi0wkaEQPtlQkc0SL"
-    text .= "XCR0i0QkYIXAeAxEOVwkGHwFg/sXflCBRCQI6AMAAItEJAg9WBsAAA+Fyfr//0GJ2YXbD4Ua////Zg8fRAAAxwEAAAAAx0EEAAAAAOlQ////Zg8fRAAA"
-    text .= "gUQkCOgDAADpk/r//w8fAESNSwGF2358SGPDi3QkYEiNhISAAAAA6xEPH4AAAAAAiRBIg+gEhdt0IotQ/Exjw0GNWP858n/oi0QkYESJy0KJhISAAAAA"
-    text .= "6WT///+LRCRgRTHARInLQomEhIAAAADpTf///8dEJBgJAAAAi1wkZEiLTCRoRA+2VCRzRItcJHTpGP///0xjw+uv"
+    text .= "8w8e+kFXidBBjVEDQVZBVUmJzUFUVVdWQY1wA1NIgexIBQAARYXAQQ9J8ESJhCSgBQAATIu8JLAFAABEiYwkqAUAAMH+AkWFyUEPSdGNXgGJXCRASWPZ"
+    text .= "wfoCSImcJIAAAABBidZBg/j9fE6J8UHHBwAAAAC6AQAAAIPhAYP+AXw4hcl0G0HHBJcAAAAAugIAAACD/gJ8ImYPH4QAAAAAAEHHBJcAAAAAQcdElwQA"
+    text .= "AAAASIPCAjnWfeeDvCSoBQAAAw+OIwEAAEhjVCRAMe1FMeRNielEjQSFAAAAAAHASMHiAkmNHBdIidFEicIPH0AAi3wkQEGDxAFMY8XHAwAAAAAB/YO8"
+    text .= "JKAFAAADD47LAAAATGPQT40sh0SJJCRFMcCJbCQIT40UkUUx24lEJBDrI4P9cHR7QYPDAUOLRIUESYPCEEQB2EKJRIMESYPAAUQ5xn59QYtCCInHD7bs"
+    text .= "D7bAwe8QQA+2/zn4D0zHRI1gEkE57Hy8RI1l0kGD/EF3u0SNYAdBOex9skGJ7EEpxEFrxGREa+UORDngfp+Dxw4xwDnvD5zAQQHD65APH4AAAAAAKcUx"
+    text .= "wGvtZIH9YBIAAA+fwEEBw+lx////Dx+EAAAAAABEiyQki2wkCItEJBBIAcsB0EU59A+MBv///0jHRCQwAAAAAIuMJKAFAABJvs/3U+Olm8QgSMeEJKgA"
+    text .= "AAAAAAAAwekfA4wkoAUAANH5SGPBSIlEJAiLhCSoBQAAwegfA4QkqAUAANH4SJhIiUQkEEiLhCSAAAAASYnAScHgBEkpwEi4wwDNWMIi54FJweACSffo"
+    text .= "jYHy/v//gcGGAQAASJhIiUQkYEhjwUiJhCSIAAAAi4QkoAUAAEwBwknB+D9IwfoJg+gETCnCSJhIiVQkUEiJRCQ4i4QkqAUAAIPoBEiYSIlEJEiLhCSg"
+    text .= "BQAALb4AAABImEiJRCRoSItEJDAx28cEJJDo///HhCSkAAAAAAAAAIP4A4lEJCiJwceEJJgAAAAAAAAAD5XDg8MCg/gBiVwkcEEPn8APHwCLBCQ9Mfj/"
+    text .= "/w+MEgUAAEWEwA+ECQUAAD3PBwAAD44OCQAAg4QkpAAAAAEx7UUx7YuEJKgFAADHRCQYAAAAAEiLnCTABQAALZUAAADHRCQgAAAAAEiYx0QkXAAAAABI"
+    text .= "iUQkeIuEJKgFAADHRCR0/////4PobYmMJJwAAABImESIhCSjAAAASImEJJAAAADpiQEAAGYPH0QAAEhjhCSgBQAATDnAfktJgft8AQAAfg1Jgfo5AgAA"
+    text .= "D441CAAAi4QkoAUAAC1oAQAASJhMOch9IouEJKgFAACD6E9ImEw52H0RTDmUJIAAAAAPjwMIAAAPHwBJwfgCSY1JA0mNUgNNhclJD0nJSMH5Ak2F0kkP"
+    text .= "SdJNjVMDichIwfoCTYXbTQ9J00WNWAFJwfoCRYnRQTnLD4y1AwAAQY1AAjH2uQIAAABEOdIPjZEDAABBKdJBD6/KQYP6BUEPn8NBIfOLdCRARA+vzg+v"
+    text .= "1kWNFAFFAcEB0EQBwk1j0k1jyUhj0kiYR4sUl0UrFIdHKxSPRQMUl2vRXEVr0mRBOdJ+CUWE2w+FYQgAAESJ0It8JCCZ9/m5DQAAAEGJwoP/A34ki0Qk"
+    text .= "XJn3/2vALT13BQAAfhNIY8jB+B9IackfhetRSMH5JSnBRDnRD410AgAAQYP9AX4Sg0QkGAGLRCQYg/gCD4VkAgAARAFUJFxFMe2DRCQgAYlsJHTHRCQY"
+    text .= "AAAAAIHF9AEAAIN8JCgBD47SAgAASIN8JDACD4SmBgAAgf0oIwAAD4+yBgAAiemLNCT32UxjUwRIY8lNidBMD6/RTInQScH6P0n37khjA0jB+gdMKdJF"
+    text .= "icJBweofTI0MAkUBwkyJz0HR+k1j0kwp100BykiB/88HAAAPjl8GAABMY1sQge70AQAASIHB9AEAAEhj9kkPr/NIifBImUn3+UmJxEn37klpw+gDAABJ"
+    text .= "wfw/SMH6B0gB8EmJ0EiZTSngTGNjCEn3+UiJxkn37kiLRCQISMH+P0jB+gdIKfJIY3MMTI0MAkgPr85IafboAwAASInISffuSInISMH4P0jB+gdIKdBM"
+    text .= "AeBJD6/DSJlJ9/pJicJJ9+5Jwfo/SMH6B0wp0kyLVCQQSQHSSCnxSIt0JBBIichIwfk/SffuSMH6B0gp0UwB4UkPr8tIichImUj3/0iJwUn37kiLRCQI"
+    text .= "SMH5P0jB+gdIKcpMjRwySQHAD4hrBQAATDlMJDgPjmAFAABMOVwkSA+OVQUAAEw5VCRQD49KBQAATYXJD5/ASYH4BQEAAA+P/wAAAITAD4T3AAAATYXb"
+    text .= "fg1JgfoCAgAAD44dBQAATDlcJHh9Dkw5lCSAAAAAD48IBQAATDlMJGB9KUw5hCSIAAAAfh9MOZwkkAAAAH0VTDmUJIAAAAAPj98EAAAPH4AAAAAATDlM"
+    text .= "JGgPjHX8//+LhCSgBQAALWgBAABImEw5yA+Ntvz//0hjhCSgBQAATDnAD4+D/P//6aD8//8PH4QAAAAAAMdEJBgAAAAAQYPFAUQ5bCRwD4Wm/f//i3Qk"
+    text .= "dIX2D4ia/f//i7wkmAAAAIP/Rw+Piv3//0hjx4m0hMAAAACLtCSkAAAAibSE4AEAAI1HAYmEJJgAAADpY/3//2YPH0QAAEmB+DUBAAAPjyP///+EwA+E"
+    text .= "G////+kB////Zg8fRAAARI1KAUUx2+l1/P//Dx9AAEQpwYP5BUAPn8bpR/z//5CB/WhCAAAPj+wDAACJ7osMJPfeSIN8JDAAD0T16Sz9//8PH4AAAAAA"
+    text .= "g3wkKAEPj/f6//+BPCSIEwAAD47q+v//i4QkmAAAAIXAD47dAwAASGPYSGPBTIm8JLAFAABFMeRIjQTASI20JMAAAABIweMCTIu8JKgAAABIweAETI0s"
+    text .= "HkiJRCQYDx8Aiz4x0jHAMclBup+GAQC9/////0UxyWaQRIucFMAAAABFidhBKfhBgcD0AQAAQYH46AMAAHclRIuEFOABAABBOeh0GEGDwQFEAdhFOdpE"
+    text .= "icVFD0/TRDnZQQ9My0iDwgRIOdN1tJlB9/lFheR+donKTWPEMe1EKdJPjQRAidfB7x8B10iNlCQAAwAA0f9MAfqJPCROjRyCZpBEiwJEiccpx4H/vAIA"
+    text .= "AH8oicdEKceB/7wCAAB/G0Q5SgR9DIs8JIkCRIlKBIl6CL0BAAAADx9AAEiDwgxJOdN1v4XtdUVBg/wLfz+LfCRwQTn5fDZJY9RIi3wkGEQp0UGDxAFI"
+    text .= "jRRSSI0Ul4mEFAADAACJyMHoH0SJjBQEAwAAAcjR+ImEFAgDAABIg8YESTn1D4XR/v//TIu8JLAFAABIi0QkMEiBhCSoAAAAkAAAAESJpISwAAAASIPA"
+    text .= "AUiJRCQwSIuEJKgAAABIPUACAAAPhdL4//9IjYQkkAMAAEiNjCQAAwAASMdEJBAAAAAASIusJLgFAABIiQQkSMfAcP///0iNnCSwAAAASCnISIlMJEBI"
+    text .= "iUQkOEiJXCQwSItcJBBIi7QkwAUAAEG+/////0G//////4nZidhIi5wkwAUAANH5jVEGSGPSixyTugcAAAApykhj0olcJBiLFJaF2w+F6QIAAItMJBgp"
+    text .= "0YH5uAsAAH4IhdIPhZ4EAABFMdtIixwkRI0MQEiLRCQ4i3wkGESJdCQYSI0MGEiLRCQQRIn7hf8PlEQkIEmJwkiDwAJIiUQkCE1j4kWF2w+FZgEAAEaL"
+    text .= "rJSwAAAASWPBRYXtD44DAgAASI2EJAADAABFMcBEjb/cBQAASI0UCEljxUiNBEBMjTSCSInQ6xsPH4QAAAAAAItwBEE58EQPTMZIg8AMSTnGdBKF/3Tp"
+    text .= "RDk4fuRIg8AMSTnGdfKAfCQgAUiJTCRIvv////9Ejb/cBQAARRn2McBBg+b+QYPGB0UPr/BNY8RPjQTAScHgBEyJRCQo6ylIi0wkKExjxk+NBEBOjQSB"
+    text .= "QouMBAADAAA5Cg9P8IPAAUiDwgxEOeh0K4X/dAVEOTp/60SLQgRHjQSARQHARTnGf9uF9nm6icaDwAFIg8IMRDnoddVIi0wkSOt3Dx+AAAAAAIH9wF0A"
+    text .= "AH8QizQkienpW/n//2YPH0QAAEQPtoQkowAAAIuMJJwAAACBBCToAwAAiwQkPVgbAAAPhev2//+LhCSYAAAAhcAPjyP8//9FMeTpi/3//w8fQACBBCTo"
+    text .= "AwAA6cT2//+LdCQYRDlUJBAPRPNJY8FMjUSFAEiNVIUEhfYPiJAAAABIY/ZPjSTkScHkBEiNNHZJjTS0RIukNAADAABFiSBEi4Q0BAMAAESJAouUNAgD"
+    text .= "AACJVIUISYPCAUGDwQNIgcGQAAAATDlUJAgPhR/+//9Ig0QkMAhIgUQkQCABAABIgQQkIAEAAEiDfCQIBEjHRCQQAgAAAA+FXP3//0iBxEgFAAAxwFte"
+    text .= "X11BXEFdQV5BX8PHRIUAAAAAADHSx0SFBAAAAADrjItcJHSLtCSYAAAARA+2hCSjAAAAi4wknAAAAInY99DB6B+D/kcPnsKEwg+Ez/7//4tEJHBBOcUP"
+    text .= "jcL+//9IY8aJnITAAAAAi5wkpAAAAImchOABAACNRgGJhCSYAAAA6Zv+//9Ii1wkMIsbiVwkCIXbD47QAQAAg3wkEAFIi1wkMIlEJChFGe2JVCRIRTHk"
+    text .= "RTHbQYPlAkiJrCS4BQAAi3MEQYPFAkyLRCRAi2wkGESJbCQgDx9AAIX2fmxBi1gEQYs4SIsUJIP7A0EPn8UxyesRZg8fRAAAg8EBSIPCDDnxdEWLAkSL"
+    text .= "SgQB+EaNFAsp6AUUBQAAPSgKAAB320U52g+fwESE6HTQi0QkIEE5wUUPTdpED03xRQ9N/IPBAUiDwgw58XW9ZpCLRCQIQYPEAUmDwAxBOcQPhXv///+L"
+    text .= "RCQoi1QkSEiLrCS4BQAARYXbD4U//P//i1wkGInRKdmB+bgLAAAPjhL8//9Ii1wkMIN8JBABiUQkSEyLVCRAi3sEGdtFMe1FMduD4wKDwwSJXCQoSInr"
+    text .= "Dx8Ahf9+c0GLcgRBiypMiVQkIEiLDCSD/gVBD5/ERTHA6w1Bg8ABSIPBDEE5+HRFiwFEi0kEAehGjRQOKdAFFAUAAD0oCgAAd9lFOdoPn8BEhOB0zotE"
+    text .= "JChBOcFFD03aRQ9N8EUPTf1Bg8ABSIPBDEE5+HW7TItUJCCLRCQIQYPFAUmDwgxBOcUPhXT///+LRCRISInd6WX7//9Ii1wkMIsbiVwkCIXbD48n////"
+    text .= "6Ur7//+LXCQYidFFMdsp2YH5uAsAAA+OHfv//+kx+///"
     EdgeCode := LoadCode(text)
 }
 ; Where the camera is, in tiles, zoomed all the way out: it circles CamFar tiles around your head.
@@ -127,7 +147,8 @@ global CamFar := 14.6, CAM_FAR := 14.6, CAM_MOST := 15.2       ; all the way out
 SetGeometry(at := 0) {                   ; at: when the picture was made, for hopping
     a := Tilt * 0.0174533, c1 := Cos(a), s1 := Sin(a), up := 0.9 + CamFar * s1 + (at ? HopHeight(at) : 0), back := CamFar * c1
     Lens.c := c1, Lens.s := s1, Lens.up := up, Lens.hop := at ? HopHeight(at) : 0, Lens.back := back, Lens.f := windowHeight * 0.71407
-    for v in [back * c1 + up * s1, c1, up * c1 - back * s1, s1, Lens.f, up]
+    long1 := Here ? 2 * Here.long - (Here.HasProp("shade") ? Here.shade : 0) : 0, wide1 := Here ? 2 * Here.wide : 0      ; 0: size not known yet
+    for v in [back * c1 + up * s1, c1, up * c1 - back * s1, s1, Lens.f, up, wide1, long1]
         NumPut("int", Round(v * 1000), Geo, (A_Index - 1) * 4)
 }
 ; Screen position to tiles from you and back. high = tiles above the ground.
@@ -138,6 +159,88 @@ ToField(x, y, high := 0) {
 ToScreen(side, ahead) {
     d := Lens.back + ahead, z := Max(1, d * Lens.c + Lens.up * Lens.s)
     return [Round(windowWidth / 2 + Lens.f * side / z), Round(windowHeight / 2 + Lens.f * (Lens.up * Lens.c - d * Lens.s) / z)]
+}
+; The flowers stand exactly one tile apart, everywhere. Laying that grid over the picture tells how far the camera is and
+; where you stand between two flowers, to about a tenth of a tile, in every look and without any edge in sight.
+; The edges only have to say which flower it is.
+global GridCode := 0, GridAt := -99999, GridFit := 0
+GridLock(scan0, stride, &x, &y) {
+    global GridCode, GridAt, GridFit, CamFar, PosX, PosY
+    static tab := Buffer(16384), k := Buffer(128), at := Buffer(512), out := Buffer(1280), weak := 0
+    if !GridCode {
+        loop 1024
+            NumPut("double", Cos((A_Index - 1) * 6.283185307 / 1024), tab, (A_Index - 1) * 8), NumPut("double", Sin((A_Index - 1) * 6.283185307 / 1024), tab, 8192 + (A_Index - 1) * 8)
+        LoadGridCode()
+    }
+    if (Tilt < 35)
+        return
+    far := []
+    if Hopping {                        ; the distance stays the same, but how high are we right now? (braces: a for can have its own else)
+        for d in [-1.4, -0.7, 0, 0.7, 1.4]
+            far.Push([CamFar, Max(0, Lens.hop + d)])
+    } else if (weak >= 3 && Mod(weak, 3) = 0) {     ; lost it: a wall can push the camera in, so try every distance
+        loop 27
+            far.Push([4.4 + A_Index * 0.4, 0])
+    } else {
+        for d in [-0.5, -0.25, 0, 0.25, 0.5]
+            far.Push([Min(CAM_MOST, CamFar + d), 0])
+    }
+    for i, v in [windowWidth / 2, windowHeight / 2, Lens.f, Lens.c, Lens.s, 0, 1, -7, 0.14, 100, -5, 79, 1024, 5]
+        NumPut("double", v, k, (i - 1) * 8)
+    for i, v in far
+        NumPut("double", 0.9 + v[1] * Lens.s + v[2], "double", v[1] * Lens.c, at, (i - 1) * 16)
+    DllCall(GridCode, "ptr", scan0, "int", stride // 4, "int", windowWidth, "int", windowHeight, "ptr", tab, "ptr", k, "ptr", at, "int", far.Length, "ptr", out, "int")
+    best := 0, top := 0, fits := []
+    for i, v in far {
+        o := (i - 1) * 40, v1 := NumGet(out, o, "double"), v2 := NumGet(out, o + 8, "double"), v3 := NumGet(out, o + 16, "double"), v4 := NumGet(out, o + 24, "double")
+        side := (v1 ** 2 + v2 ** 2) * 10000, ahead := (v3 ** 2 + v4 ** 2) * 10000
+        fits.Push(side + ahead)
+        if (side + ahead > top && side > 7 && ahead > 7)
+            top := side + ahead, best := i, s1 := ATan2(v2, v1) / 6.283185307, a1 := ATan2(v4, v3) / 6.283185307
+    }
+    if (!best || top < 28) {
+        weak++
+        return
+    }
+    if (far.Length > 20) {              ; every distance tried: it has to stand out clearly
+        for i, f in fits
+            if (Abs(i - best) > 2 && f > top * 0.6)
+                return weak++
+        if (top < 45)
+            return weak++
+    }
+    weak := 0, GridAt := A_TickCount, GridFit := top
+    if (!Hopping && Lens.hop = 0)
+        CamFar += (far[best][1] - CamFar) * (far.Length > 20 ? 1 : 0.4)
+    global GridSide := s1 - Round(s1 - 0.5) - 0.5, GridAhead := a1 - Round(a1 - 0.5) - 0.5, GridUp := 0.9 + far[best][1] * Lens.s + far[best][2], GridBack := far[best][1] * Lens.c
+    if !Here
+        return
+    dx := Here.wide - s1 - x, dy := Here.long - a1 - y
+    dx -= Round(dx), dy -= Round(dy)
+    x += dx, y += dy, PosX += dx, PosY += dy
+}
+ATan2(y, x) => DllCall("msvcrt\atan2", "double", y, "double", x, "cdecl double")
+LoadGridCode() {
+    global GridCode
+    text := ""
+    text .= "8w8e+kFXQVZBVUFUVVdWU0iB7DgBAABIY4QkuAEAAEiLvCSgAQAADym0JJAAAABIi5wkqAEAAA8pvCSgAAAARA8phCSwAAAARA8pjCTAAAAARA8plCTQ"
+    text .= "AAAARA8pnCTgAAAARA8ppCTwAAAARA8prCQAAQAARA8ptCQQAQAARA8pvCQgAQAAhcAPju0EAABJicxEicFIweAEQYnXRY2pav///0yLhCSwAQAASI23"
+    text .= "ACAAAEUx9o2pOP///0iLlCTAAQAATAHATYnBSYnYRInzSImEJIgAAABFie5Fif1Jif+J70iJ9Q8fAPJBDyxwWPJBDxAp8kUPLFBI8kUPEFEI8kEPEEgo"
+    text .= "hfYPjk8EAADyQQ8QWCDyRQ8QYFAxyWZBDyjiSIlUJHDyQQ8QUEBEiepmRA8owWZEDyjLiZwkhAAAAGZFDyjURInzTIlMJHhBif5mRA8o+UUx2/IPEVwk"
+    text .= "CPJED1nNZkQPKPHyQQ8QeBjyQQ8QWDDyDxFMJBhMiedmRA8o2fIPEUwkOGZEDyjhZkkPfs1mRA8o7PIPEUwkMPIPEUwkKPIPEUwkIPIPEWwkEOsLg8EB"
+    text .= "Oc4PhC0CAABmD+/tZkEPKOVmDyjH8g8q6fIPWeryQQ9Y6vIPWOXyD1nE8kEPWMFmDy/Yd8jyDxB0JBDyD1lkJAjyQQ8QSBDyD1n38g9c9PIPWfHyD17w"
+    text .= "8kEPWHAI8kQPLM5Bg/lkfpVEOct+kPJBDxBgYPIPWOzyD1ns8g8sxSX/AwAA8kEPECzH8g8QdMUA8g8RbCRA8g8RdCRIRYXSD45Y////RA+vyom0JIAA"
+    text .= "AADyQQ8QKDHA8kQPEWwkaPJEDxBsJEjyQQ8QcDjyRA8RVCRQ8kQPEFQkQPIPEXwkWIlcJEBMicNBidDyRA8RTCRgDx9EAABmD+//ZkQPKMnyDyr48g9Z"
+    text .= "+vIPWP7yRA9Zz/JED17I8kQPWM3yQQ8s0YH6DgEAAA+OwwAAAEE51g+OugAAAPIPWPxEAcryRQ9Y2kGDwwFIY9LyRQ9Y5fJED1jDixSX8g9Z/PIPLPeB"
+    text .= "5v8DAADyRQ8QDPfyDxB89QAPtvZBifSJ1sHuEPJFD1j58kQPWPdAD7b2g8YSRDnmfV8PttKDwhJEOeJ9VPIPWHwkKPJED1hMJCDyDxF8JCjyDxB8JDDy"
+    text .= "RA8RTCQg8kEPWPryDxF8JDDyDxB8JDjyQQ9Y/fIPEXwkOPIPEHwkGPIPWPvyDxF8JBgPH4QAAAAAAIPAAUE5wg+F/P7//4u0JIAAAACDwQFEicLyRA8Q"
+    text .= "VCRQSYnY8g8QfCRYi1wkQPJEDxBMJGDyRA8QbCRoOc4Phdj9//8PH0QAAGZJD27NQYnVSItUJHBJifxmRQ8o60SJ90yLTCR4QYneZkUPKN+LnCSEAAAA"
+    text .= "8g8RShjyDxFKEPIPEUoI8g8RCvIPEUogQYH73AUAAA+OlAAAAPIPEFwkGPJBDxBAaPIPWcNmQQ8vwHZ98kEPXthmQQ8ow/IPEEwkIPIPWcPyDxFaIPIP"
+    text .= "XMhmQQ8oxvIPWcPyQQ9eyPIPEQryDxBMJCjyD1zIZkEPKMXyD1nD8kEPXsjyDxFKCPIPEEwkMPIPXMhmQQ8oxPIPWcPyQQ9eyPIPEUoQ8g8QTCQ48g9c"
+    text .= "yPJBD17I8g8RShhEOdtBD0zbSYPBEEiDwihMOYwkiAAAAA+F/vv//0GJ3g8otCSQAAAARInwDyi8JKAAAABEDyiEJLAAAABEDyiMJMAAAABEDyiUJNAA"
+    text .= "AABEDyicJOAAAABEDyikJPAAAABEDyisJAABAABEDyi0JBABAABEDyi8JCABAABIgcQ4AQAAW15fXUFcQV1BXkFfw/IPEUoYRTHb8g8RShDyDxFKCPIP"
+    text .= "EQryDxFKIOlR////RTH26Wn///8="
+    GridCode := LoadCode(text)
 }
 ; Takes one look at the field. Returns tokens as {side, ahead} in tiles from you, remembers how much
 ; grass is in each direction, and corrects your position from the edges of the field.
@@ -164,6 +267,13 @@ LookAround() {
         }
     }
     Gdip_LockBits(bmp, 0, 0, windowWidth, windowHeight, &stride, &scan0, &data)
+    if (Here && Cam = RouteCam || !Here && FieldLocked)
+    {
+        GridLock(scan0, stride, &seenX, &seenY)
+        if (Here && A_TickCount - GridAt < 15)
+            FlowerLook(scan0, stride, &seenX, &seenY), EnvWatch(scan0, stride, &seenX, &seenY)
+        SetGeometry(taken - ScreenLag)
+    }
     DllCall(EdgeCode, "ptr", scan0, "int", stride // 4, "int", windowWidth, "int", windowHeight, "ptr", work, "ptr", sides, "ptr", Geo)
     Grass := Map()
     row := windowWidth // 4 + 1
@@ -198,7 +308,7 @@ LookAround() {
             WatchBump(scan0, stride)
         Relocate(see, seenX, seenY)
         if FieldLocked
-            WatchView(), WatchEdges()
+            WatchSpin(scan0, stride), WatchView(), WatchEdges()
         LookForMobs(scan0, stride), HopTick()
         ; only look for tokens inside the field
         for v in [-Here.wide - PosX + 0.6, Here.wide - PosX - 0.6, -Here.long - PosY + 0.6, Here.long - PosY - 0.6, Lens.back]
@@ -491,7 +601,7 @@ BestToken(place) {
             continue
         if (age > life * 2.5 + 5)       ; no token lies around this long, so it's something else
             continue
-        if InSolid(t1.x, t1.y, 0)       ; under something, can't get there
+        if (InSolid(t1.x, t1.y, 0) || NearDark(t1.x, t1.y))       ; under something, can't get there
             continue
         if (Abs(t1.x) > place.wide * part || Abs(t1.y) > place.long * part)
             continue
@@ -500,7 +610,9 @@ BestToken(place) {
         dist := Sqrt((t1.x - PosX) ** 2 + (t1.y - PosY) ** 2), time := dist / speed + 0.1
         if (age < life && age + time > life + 0.5)
             continue
-        gain := WORTH[t1.kind]
+        if !WantsToken(t1.kind, dist)
+            continue
+        gain := TokenWorth(t1.kind)
         if (t1.kind = "Haste" && LastSpeed > S["Speed"] * 1.85)
             gain := 0.8                ; Haste is nearly maxed out already
         for t2 in Tracks
@@ -527,17 +639,36 @@ SaveSamples(bmp, list) {
     }
 }
 ; The edges of the field tell where you really are, however fast you run and whatever pushed you.
+global FieldSize := [Map(), Map()]
+SizeSeen() {                            ; the three sizes seen most, as text, and start over
+    global FieldSize
+    text := ""
+    for i, sizes in FieldSize {
+        text .= i = 1 ? "wide" : ", long"
+        loop 3 {
+            best := "", most := 0
+            for size, n in sizes
+                if (n > most)
+                    best := size, most := n
+            if (best = "")
+                break
+            text .= " " best " (" most ")", sizes.Delete(best)
+        }
+    }
+    FieldSize := [Map(), Map()]
+    return text
+}
 Relocate(see, seenX, seenY) {
     global Target, PosX, PosY, SpeedFix, FixCount, BearNew, CamFar, CamTime, BigOff
     static same := 0, lastRatio := 0, ratioTime := 0
     ; A wall behind you pushes the camera closer, and then everything looks bigger. The field's known width tells how much.
-    if (FieldLocked && !Hopping && see[1].lines >= 5 && see[2].lines >= 5 && see[1].off <= 0.5 && see[2].off <= 0.5) {
+    if (FieldLocked && !Hopping && A_TickCount - GridAt > 1500 && see[1].lines >= 7 && see[2].lines >= 7 && see[1].off <= 0.5 && see[2].off <= 0.5) {
         ratio := 2 * Here.wide / Max(1, see[1].far + see[2].far)
         ; Something standing on the edge makes the field look narrower too, but not by the same amount look after look.
         same := Abs(ratio - lastRatio) < 0.06 ? same + 1 : 0, lastRatio := ratio, ratioTime := A_TickCount
         if (same >= 3 && ratio > 0.6 && ratio < 1.6 && Abs(ratio - 1) > 0.04)
             CamFar := Max(7, Min(CAM_MOST, CamFar * (1 + 0.4 * (ratio - 1)))), lastRatio /= 1 + 0.4 * (ratio - 1)
-    } else if (A_TickCount - ratioTime > 3000 && CamFar < CAM_FAR)
+    } else if (A_TickCount - ratioTime > 3000 && A_TickCount - GridAt > 1500 && CamFar < CAM_FAR)
         CamFar += (CAM_FAR - CamFar) * 0.03     ; no wall behind you anymore
     if (Hopping && S["Debug"] && see[1].lines >= 5 && see[2].lines >= 5 && see[1].off <= 0.5 && see[2].off <= 0.5 && HopLog.Length < 400)
         HopLog.Push(Round(NowMs() - ScreenLag - HopAt) ":" Round(2 * Here.wide / Max(1, see[1].far + see[2].far), 3) ":" Round(Lens.up, 2))
@@ -547,21 +678,55 @@ Relocate(see, seenX, seenY) {
             text .= v " "
         Log("Hop data " text), HopLog.Length := 0
     }
-    static far := [0, 0], anchor := [0, 0, 0, 0], heading := [0, 0], votes := [0, 0]
+    if (Tour.list.Length && A_TickCount - GridAt < 250)
+        loop 2 {                        ; while testing: how big is this field really, edge to edge?
+            a := see[A_Index * 2 - 1], b := see[A_Index * 2]
+            if (a.lines >= 7 && b.lines >= (A_Index = 2 ? 5 : 7) && a.off <= 0.6 && b.off <= 0.6)
+                size := Format("{:.1f}", Round((a.far + b.far) * 2) / 2), FieldSize[A_Index][size] := FieldSize[A_Index].Get(size, 0) + 1
+        }
+    static far := [0, 0], anchor := [0, 0, 0, 0], heading := [0, 0], votes := [0, 0], sure := [0, 0]     ; sure: when an edge last said we are right
     ok := []
     for e in see
         ok.Push(e.lines >= (A_Index = 4 ? 3 : 5) && e.off <= 1.5)
+    ; sides where something big hides the end of the field (Map.ahk, blind): they only count together with the opposite end
+    if Here.HasProp("blind")
+        for i, way in ["d", "a", "w", "s"]
+            if (InStr(Here.blind, way) && see[i].lines < [11, 11, 10, 8][i] && !(ok[i - 1 + 2 * Mod(i, 2)] && Abs(see[i].far + see[i - 1 + 2 * Mod(i, 2)].far - 2 * (i < 3 ? Here.wide : Here.long)) <= 1.5))
+                ok[i] := false
     spots := [Middle(ok[1], see[1].far, ok[2], see[2].far, "wide", seenX)
         , Middle(ok[3], see[3].far, ok[4], see[4].far, "long", seenY)]
     if (FixCount < 0)
-        FixCount := 0, far := [0, 0], anchor := [OdoX, OdoY, seenX, seenY], votes := [0, 0], heading := [0, 0]
+        FixCount := 0, sure := [0, 0], far := [0, 0], anchor := [OdoX, OdoY, seenX, seenY], votes := [0, 0], heading := [0, 0]
     loop 2 {
-        real := spots[A_Index], half := A_Index = 1 ? Here.wide : Here.long
+        real := spots[A_Index], half := HalfSize(A_Index = 1 ? "wide" : "long")
         if (real = "" || Abs(real) > half + 2) {
             votes[A_Index] := 0, far[A_Index] := 0
             continue
         }
         off := real - (A_Index = 1 ? seenX : seenY)
+        if (A_TickCount - KnowSpot < 5000 && Abs(off) > (A_TickCount - KnowSpot < 400 ? 0.1 : 7)) {     ; just turned back from a spin: we were never somewhere else
+            votes[A_Index] := 0, far[A_Index] := 0
+            continue
+        }
+        both := ok[A_Index*2-1] && ok[A_Index*2] && Abs(see[A_Index*2-1].far + see[A_Index*2].far - 2*half) <= 2
+        ; on our own map we don't need edges. Only while the map isn't complete yet they may say how it lies in the field
+        if (OnMap() && (Garden().exact[A_Index] || Round(off) < Garden().room[A_Index][1] || Round(off) > Garden().room[A_Index][2])) {
+            votes[A_Index] := 0, far[A_Index] := 0, FixCount++
+            continue
+        }
+        ; Saw the flowers a moment ago and know them well? Then no edge tells us we're somewhere else: the flowers find the spot back themselves
+        if (Abs(off) > 2.5 && A_TickCount - Flower.at < 20000 && FlowersRule()) {
+            votes[A_Index] := 0, far[A_Index] := 0
+            continue
+        }
+        if (Abs(off) < 1.2)
+            sure[A_Index] := A_TickCount
+        ; A giant mushroom or its shadow ends the grass too. One end alone may not throw us far off when we just knew better,
+        ; and no flight lands more than 7 beside the middle
+        else if (!both && Abs(off) > 3 && FixCount >= 6 && (FieldLocked ? A_TickCount - sure[A_Index] < 1500 : Abs(off) > 7)) {
+            votes[A_Index] := 0, far[A_Index] := 0
+            continue
+        }
         if (Abs(off) > 2.5 && (A_Index = 1 ? ok[1] && see[1].dark || ok[2] && see[2].dark : ok[3] && see[3].dark || ok[4] && see[4].dark)) {
             votes[A_Index] := 0, far[A_Index] := 0
             continue
@@ -571,7 +736,14 @@ Relocate(see, seenX, seenY) {
             ; on the error, not the player's changing absolute position.
             i := A_Index, j := i * 2
             paired := ok[j-1] && ok[j] && Abs(see[j-1].far + see[j].far - 2*half) <= 2
-            clear := A_Index = 1 ? (ok[1] && see[1].off <= 0.5 || ok[2] && see[2].off <= 0.5) : (ok[3] && see[3].off <= 0.5 || ok[4] && see[4].off <= 0.5)
+            clear := A_Index = 1 ? (ok[1] && see[1].lines >= 8 || ok[2] && see[2].lines >= 8) : (ok[3] && see[3].lines >= 7 || ok[4] && see[4].lines >= 6)
+            if (A_TickCount - GridAt < 500) {       ; locked on the flowers: only whole flowers can be wrong
+                off := Abs(off) < 0.75 ? 0 : Round(off)
+                if !off {
+                    votes[i] := 0, far[i] := 0, FixCount++
+                    continue
+                }
+            }
             if (Abs(off) < 0.3 || (!paired && Abs(off) > 3 && !clear)) {
                 votes[i] := 0, far[i] := 0
                 continue
@@ -582,19 +754,21 @@ Relocate(see, seenX, seenY) {
             big := Abs(off) > 3
             ; The real end of a field shows in nearly every line of sight. A big flower in front of you covers only some.
             whole := i = 1 ? Max(see[1].lines, see[2].lines) >= 9 : see[3].lines >= 8 || see[4].lines >= 6
-            if (votes[i] < (big ? (Abs(off) > 6 && !whole ? 15 : 5) : paired ? 2 : 3))
+            if (votes[i] < (FixCount < 6 && (paired || clear) ? 3 : big ? (Abs(off) > 6 && !paired ? (whole ? 12 : 30) : !paired && !whole ? 10 : 5) : paired ? 2 : 3))
                 continue
-            if (big && A_TickCount - CamChecked > 1500) {         ; or did the camera get turned? Look at that first
+            if (big && FixCount >= 6 && A_TickCount - CamChecked > 1500 && !OnMap()) {         ; or did the camera get turned? Look at that first
                 CamTime := 0, BigOff := Abs(off)
                 continue
             }
             votes[i] := 0
-            if big && Swapped(i, off)
+            if big && !OnMap() && Swapped(i, off)
                 continue
             if big
                 Log("Position was off by " Round(off, 1) (i = 1 ? " sideways" : " ahead") ", fixed"), Target := 0
             else
-                off := Max(-1.5, Min(1.5, off * (paired ? 0.65 : 0.5)))
+                off := A_TickCount - GridAt < 500 ? off : Max(-1.5, Min(1.5, off * (paired ? 0.65 : 0.5)))
+            if (OnMap() && Round(off))
+                ShiftGarden(Garden(), i, Round(off))
             ; Keep prior sightings in the corrected coordinate system.
             if Sight.pose               ; the picture the AI is still looking at too
                 i = 1 ? Sight.pose.x += off : Sight.pose.y += off
@@ -614,6 +788,8 @@ Relocate(see, seenX, seenY) {
             }
         }
         FixCount++
+        if (!FieldLocked && A_TickCount - GridAt < 500)
+            off := Abs(off) < 0.75 ? 0 : Round(off)
         share := FieldLocked || Abs(off) > 2.5 ? 1 : 0.8
         far[A_Index] := 0
         ; learn your speed on straight runs: how far did we really get compared to what we thought?
@@ -643,7 +819,13 @@ global Quarter := false, BigOff := 0
 Swapped(i, off) {
     global Quarter, CamTime
     static last := [0, 0], at := [0, 0]
+    if DirSure()
+        return false
     jump := 2 * Abs(Here.long - Here.wide)
+    ; both ends in sight, and together they are as far apart as the other side of the field: only that proves it
+    a := LastSee[i * 2 - 1], b := LastSee[i * 2], other := 2 * (i = 1 ? Here.long : Here.wide)
+    if (a.lines < 5 || b.lines < 3 || Abs(a.far + b.far - other) > 1.5)
+        return false
     if (Abs(off) < Max(6, jump - 4) || jump < 5)
         return false
     again := last[i] * off < 0 && A_TickCount - at[i] < 12000, last[i] := off, at[i] := A_TickCount
@@ -653,7 +835,7 @@ Swapped(i, off) {
     return Quarter := true
 }
 Middle(okPlus, plus, okMinus, minus, side, guess) {
-    half := Here.%side%
+    half := HalfSize(side)
     if (okPlus && okMinus && Abs(plus + minus - 2 * half) < 5) {
         global CamFar                   ; both edges in sight: the field's known size gives the exact zoom
         off := 2 * half / (plus + minus)
@@ -666,24 +848,33 @@ Middle(okPlus, plus, okMinus, minus, side, guess) {
         return a1 = "" ? b1 : a1
     return Abs(a1 - guess) < Abs(b1 - guess) ? a1 : b1
 }
-EdgeAhead(keys) => Grass.Has(keys) && Grass[keys] < 0.10
+; From the middle to the edge, right where you are. Stump is round, so it gets narrower towards its ends.
+HalfSize(side) {
+    if !Here.HasProp("round")
+        return Here.%side%
+    off := side = "wide" ? PosY : PosX
+    far := Abs(off) / (side = "wide" ? Here.long : Here.wide)
+    return Min(Here.%side%, Max(4, Here.%side% * Sqrt(Max(0, 1.13 - far * far))))
+}
+; Once the map of the field is complete, only the map says where it ends. A giant rose in front of the camera is no edge
+EdgeAhead(keys) => MapSure() || Covered() && A_TickCount - Flower.at < 30000 ? MapEdge(keys) : Grass.Has(keys) && Grass[keys] < 0.10
 
 /*
 #define SUM(x0,y0,x1,y1) (cum[(y1)*S+(x1)]-cum[(y0)*S+(x1)]-cum[(y1)*S+(x0)]+cum[(y0)*S+(x0)])
 (* Distance from you to where the grass ends: right, left, front, back, in 1/1000 tiles, each with its
    number of agreeing lines and their spread. out: 4 x (distance, lines, spread). *)
 __attribute__((ms_abi,section(".text.b"))) int edges(const unsigned *px,int pitch,int W,int H,int *cum,int *out,const int *g){
-  int w=W/4,h=H/4,S=w+1; long long k=H;
+  int w=W/4,h=H/4,S=w+1,E[4][12][3],N[4]; long long k=H;
   for(int x=0;x<=w;x++)cum[x]=0;
   for(int y=0;y<h;y++){int row=0;cum[(y+1)*S]=0;
     for(int x=0;x<w;x++){unsigned c=px[(y*4+2)*pitch+x*4+2];int R=c>>16&255,G=c>>8&255,B=c&255,m=R>B?R:B;
-      row+=(G>m+18&&(G>112||(G-m)*100>G*42));cum[(y+1)*S+x+1]=cum[y*S+x+1]+row;}}
+      row+=G>m+18?G>112||(G-m)*100>G*42||G<112:G>45&&G<112&&G>m+7&&(G-m)*100>G*14&&G>R+14;cum[(y+1)*S+x+1]=cum[y*S+x+1]+row;}}
   for(int d=0;d<4;d++){
-    int list[24],n=0;
+    int cand[72],ray[72],n=0,r=0;
     for(int o=-6000;o<=6000;o+=1000){
       if(d>1&&o>-2000&&o<2000)continue;
       if(d<2&&o>5000)continue;
-      int good=-1,tail=0;
+      int good=-1,tail=0,sum=0,cnt=0,back=0,need=d==3?2:3;r++;
       for(int t=0;t<=(d<2?17000:d==2?24000:9000);t+=500){
         int s=d==0?t:d==1?-t:o,a=d==2?t:d==3?-t:o;
         long long z=g[0]+(long long)a*g[1]/1000,z1=z-g[1]/2,z2=z+g[1]/2; if(z1<2000)break;
@@ -694,14 +885,56 @@ __attribute__((ms_abi,section(".text.b"))) int edges(const unsigned *px,int pitc
         if(HIT(0,0,262,515)||HIT(0,H-149,310,H)||HIT(W/2-270,H-109,W/2+390,H)||HIT(W-190,380,W,570)||HIT(W-360,H-79,W,H))break;
         int x0=X0/4,x1=X1/4,y0=Y0/4,y1=Y1/4;if(x1<x0+2)x1=x0+2;if(y1<y0+1)y1=y0+1;
         int v=SUM(x0,y0,x1,y1);
-        if(v*100>92*(x1-x0)*(y1-y0)&&x1-x0>5&&y1-y0>5){tail=9;break;} (* solid green without flowers: the green gate *)
-        if(v*100>13*(x1-x0)*(y1-y0)){good=t;tail=0;}else tail++;
+        if(v*100>92*(x1-x0)*(y1-y0)&&x1-x0>5&&y1-y0>5){if(good>=0&&n<72&&tail<need){cand[n]=good;ray[n++]=r;}break;} (* solid green without flowers: the green gate *)
+        (* less than a third of the grass there was on the way: behind a fence there's often another field, that's no grass of ours *)
+        int A=(x1-x0)*(y1-y0),p=v*100/A,want=cnt>3&&sum/cnt*45/100>13?sum/cnt*45/100:13;
+        if(p>want&&(tail<2||++back>=2)){good=t;tail=back=0;sum+=p;cnt++;}
+        else{if(p<=want)back=0;if(++tail==need&&good>=0&&n<72){cand[n]=good;ray[n++]=r;}}
       }
-      if(good>=0&&tail>=(d==3?2:3)&&n<24){int i=n++;while(i>0&&list[i-1]>good){list[i]=list[i-1];i--;}list[i]=good;}
     }
-    out[d*3]=n?list[n/2]:0;out[d*3+1]=n;out[d*3+2]=n?list[(n*3)/4<n?(n*3)/4:n-1]-list[n/4]:0;
+    (* A field ends in a straight line, so where most lines of sight agree. Things in the way end anywhere. All good spots, best first *)
+    int m=0;
+    for(int i=0;i<n;i++){int c=0,last=-1,mn=99999,mx=0,sm=0;
+      for(int k=0;k<n;k++){int e=cand[k]-cand[i];if(e<=500&&e>=-500&&ray[k]!=last){last=ray[k];c++;sm+=cand[k];if(cand[k]<mn)mn=cand[k];if(cand[k]>mx)mx=cand[k];}}
+      int v=sm/c,dup=0;for(int k=0;k<m;k++)if(E[d][k][0]-v<=700&&v-E[d][k][0]<=700){dup=1;if(c>E[d][k][1]){E[d][k][0]=v;E[d][k][1]=c;E[d][k][2]=(mx-mn)/2;}}
+      if(!dup&&m<12&&c>=(d==3?2:3)){E[d][m][0]=v;E[d][m][1]=c;E[d][m++][2]=(mx-mn)/2;}}
+    N[d]=m;
+  }
+  for(int q=0;q<4;q+=2){
+    int size=g[6+q/2],p0=-1,p1=-1,ps=0;
+    (* both ends together make the known size of the field: that's no accident *)
+    if(size)for(int i=0;i<N[q];i++)for(int k=0;k<N[q+1];k++){int e=E[q][i][0]+E[q+1][k][0]-size,c=E[q][i][1]+E[q+1][k][1];
+      if(e<=1300&&e>=-1300&&c>ps&&E[q][i][1]>=4&&E[q+1][k][1]>=(q?2:4)){ps=c;p0=i;p1=k;}}
+    (* or the size of the other way across: the camera got turned by a quarter *)
+    int alt=g[7-q/2];
+    if(!ps&&size&&alt-size>3000||!ps&&size-alt>3000&&alt)for(int i=0;i<N[q];i++)for(int k=0;k<N[q+1];k++){int e=E[q][i][0]+E[q+1][k][0]-alt,c=E[q][i][1]+E[q+1][k][1];
+      if(e<=1300&&e>=-1300&&c>ps&&E[q][i][1]>=6&&E[q+1][k][1]>=(q?4:6)){ps=c;p0=i;p1=k;}}
+    for(int d=q;d<q+2;d++){int pick=ps?(d==q?p0:p1):-1,top=0;
+      if(!ps){for(int i=0;i<N[d];i++)if((!size||E[d][i][0]<=size+1500)&&E[d][i][1]>top)top=E[d][i][1];
+        for(int i=0;i<N[d];i++)if((!size||E[d][i][0]<=size+1500)&&E[d][i][1]*10>=top*(size?5:7)&&(pick<0||E[d][i][0]>E[d][pick][0]))pick=i;}
+      out[d*3]=pick<0?0:E[d][pick][0];out[d*3+1]=pick<0?0:E[d][pick][1];out[d*3+2]=pick<0?0:E[d][pick][2];}
   }
   return 0;}
+(* Locks onto the flowers: they stand exactly one tile apart. For every guess of where the camera is (height, distance) it lays
+   that grid over the ground and measures how well it fits and how far it is shifted. k: middle x, y, zoom, cos, sin, 0, 1, -7, .14,
+   100, -5, 79, 1024. at: pairs of height and distance. out, for each: fit and shift to the side, fit and shift ahead (cos, sin). *)
+__attribute__((ms_abi,section(".text.a"))) int grid(const unsigned*px,int pitch,int W,int H,const double*T,const double*k,const double*at,int m,double*out){
+  int nmax=0;const double*C=T,*Sn=T+1024;
+  for(int q=0;q<m;q++){double up=at[q*2],back=at[q*2+1],zero=k[5];
+    double ga=zero,gb=zero,gc=zero,gd=zero,ta=zero,tb=zero,tc=zero,td=zero,gr=zero,N=zero;int n=0;
+    int I=(int)k[9],J=(int)k[11];
+    for(int j=0;j<J;j++){double ah=k[10]+k[8]*j,D=back+ah,z=D*k[3]+up*k[4];if(z<k[6])continue;
+      int y=(int)(k[1]+k[2]*(up*k[3]-D*k[4])/z);if(y<=100||y>=H-150)continue;
+      int ta1=(int)((ah+k[12])*k[12])&1023;double ca=C[ta1],sa=Sn[ta1];
+      for(int i=0;i<I;i++){double sd=k[7]+k[8]*i;int x=(int)(k[0]+k[2]*sd/z);if(x<=270||x>=W-200)continue;
+        int t=(int)((sd+k[12])*k[12])&1023;double cs=C[t],ss=Sn[t];
+        unsigned c=px[y*pitch+x];int R=c>>16&255,G=c>>8&255,B=c&255;
+        ta+=cs;tb+=ss;tc+=ca;td+=sa;N+=k[6];n++;
+        if(G>R+18&&G>B+18){ga+=cs;gb+=ss;gc+=ca;gd+=sa;gr+=k[6];}}}
+    double*o=out+q*5;o[0]=o[1]=o[2]=o[3]=zero;o[4]=zero;
+    if(n>1500&&gr*k[13]>N){double f=gr/N;o[0]=(ga-f*ta)/N;o[1]=(gb-f*tb)/N;o[2]=(gc-f*tc)/N;o[3]=(gd-f*td)/N;o[4]=f;}
+    if(n>nmax)nmax=n;}
+  return nmax;}
 (* The token eyes. 1: find things that stand out from the flowers. 2: look at the colors in rings around the middle of
    each one. 3: a small forest of decision trees, trained on real labelled pictures, says if it's a token and which kind.
    out: x, y, radius (in 4 px cells), kind, score. c: work buffer, 9 x cells ints. mode 1 (training): out features only. *)

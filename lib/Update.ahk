@@ -249,8 +249,10 @@ GoOnHere() {
     p := GoOn, GoOn := 0
     Stat.field := p[6], Here := PLACES[p[6]], PosX := Number(p[7]), PosY := Number(p[8]), Cam := Integer(p[9]), RouteCam := Integer(p[10])
     Tilt := Integer(p[11]), CameBy := p[12], NoWayHome := p[13] = "1"
+    Flower.at := Env.at := A_TickCount, Flower.x := PosX, Flower.y := PosY       ; the old version knew this spot, so we do too
     HoldMouse()
     loop 4
         LookAround(), Wait(40)
+    EnvPlace("After the update")
     return FarmAndSell()
 }

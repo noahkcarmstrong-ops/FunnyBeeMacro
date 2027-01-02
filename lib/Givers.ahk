@@ -1,4 +1,4 @@
-; Quest givers: when a quest says "Complete! Talk to ...", walk there from the hive, claim it, take the
+﻿; Quest givers: when a quest says "Complete! Talk to ...", walk there from the hive, claim it, take the
 ; next one and go on. Routes and the way through the talk window come from Natro Macro (GPL-3.0; path
 ; authors: noobyguy, dully176 and the Natro Team). Only givers with a Natro route are visited.
 ;
@@ -72,6 +72,8 @@ GiverNames() {
 ; "Polar Bear: Teriyaki Jerky", "Honey Bee's Honey Hunt": the name is in front. Otherwise the whole title
 ; has to be one of Black Bear's, give or take a misread letter and a number at the end.
 TitleGiver(title) {
+    if (q := BookQuest(title))           ; QuestBook.ahk knows who gives which quest
+        return q.who
     if ((name := NameIn(SubStr(title, 1, 14))) != "")
         return name
     bare := RegExReplace(Trim(title), "\s+\d$")
@@ -122,15 +124,14 @@ SinceClaim(name) {                      ; minutes since we last took a quest fro
 ClaimQuests() {
     global Quest, AtHome
     loop 6 {
-        list := ReadQuests()
+        list := WholeList()
         for q in list                   ; say once which ones are yours to claim
             if (q.complete && (why := ClaimProblem(q)) != "" && why != "wait" && !ClaimTold.Has(q.title))
                 ClaimTold[q.title] := true, Tell(q.title " is done! Please claim it yourself: " why ".")
         if !(q := CanClaim(list))
             break
         Wait(300)
-        again := FindSame(ReadQuests(), q.title)
-        if (!again || !again.complete)
+        if ((again := FindSame(ReadQuests(), q.title)) && !again.complete)
             break                       ; misread, the next trip looks again
         if (PollenPct() != 0 && !Convert())
             break
@@ -164,8 +165,54 @@ ClaimQuests() {
         if (result = "choice")
             ClaimTold[q.title] := true, Tell(name " asked something that could cost items, so I left. Please claim " q.title " yourself.")
     }
+    GetQuest()
     if (!Quest.tasks.Length && Quest.field = "")
         EndQuests("Nothing left that I can do by myself in your quests.")
+}
+; Bears that never run out of quests: Polar Bear right away, Brown and Black Bear once an hour. Who has nothing for us in the list right now?
+global ENDLESS := ["Polar Bear", "Brown Bear", "Black Bear"]
+NeedsQuest() {
+    if (!Extras() || !Quest.all || !QTab.list.Length)
+        return ""
+    for name in ENDLESS {
+        g := GIVERS[name], has := false
+        for q in QTab.list
+            has := has || BEARS[q.who].name = name || GiverOf(q) = name
+        last := IniRead(INI, "Asked", name, ""), ago := 9999
+        try ago := DateDiff(A_NowUTC, last, "Minutes")
+        if (!has && g.bees <= MaxBees() && ago >= 60 && (!g.HasProp("hour") || SinceClaim(name) >= 61))
+            return name
+    }
+    return ""
+}
+GetQuest() {
+    if ((name := NeedsQuest()) = "")
+        return
+    if (PollenPct() != 0 && !Convert())
+        return
+    bag := PollenPct()                  ; only with an empty bag, because the way back is a reset
+    if (bag < 0 || bag >= 1 || !AtHive())
+        return
+    Status("Getting a quest from " name), IniWrite(A_NowUTC, INI, "Asked", name), before := QTab.list.Length
+    lost := 0
+    global AtHome := false
+    result := Visit(name, 0)
+    try GoHome()
+    catch StopRun as e
+        lost := e
+    if (Running && DialogY() >= 0)
+        throw StopRun(name " is asking something that could cost items. I stopped so you can choose")
+    if lost
+        throw lost
+    list := ScanQuests()
+    Log("Asked " name " for a quest (" result "): " before " quests before, " list.Length " now")
+    if (list.Length > before)
+        IniWrite A_NowUTC, INI, "Givers", name
+    if list.Length {
+        for q in list
+            q.every := q.tasks, q.bars := false
+        now := QuestNow(list), Quest.tasks := Left(now.tasks), Quest.field := "", PickJob()
+    }
 }
 ; The same quest in another look at the list. Titles can come out a letter or two different.
 FindSame(list, title) {
@@ -177,26 +224,13 @@ FindSame(list, title) {
 ; Reads the list again to see if the claim worked: the quest is gone, or it started over with new tasks.
 ; Has to look the same twice. Returns the new list, or 0.
 AfterVisit(before, q) {
-    good := 0, still := 0
-    loop 8 {
-        if (A_Index > 1)
-            Wait(500)
-        list := ReadQuests()
-        if !HasTasks(list) {
-            if (A_Index = 2 || A_Index = 5)     ; the talk closed the list: press the ? button
-                UpdateWindow(), PointAt(84, offsetY + 120), Wait(60), Click(), Wait(250), PointAt(350, offsetY + 100), Wait(900)
+    loop 3 {
+        list := WholeList(0)
+        if !HasTasks(list)
             continue
-        }
         now := FindSame(list, q.title)
-        if (now && now.complete) {
-            if (++still >= 2)
-                return 0
-            good := 0
-        } else if (now ? now.tasks.Length : list.Length >= before.Length - 1) {
-            if (++good >= 2)
-                return list
-            still := 0
-        }
+        if (!now || !now.complete)
+            return list
     }
     return 0
 }
