@@ -36,7 +36,7 @@ TestWays() => IniRead(INI, "Test", "ways", "")
 HomeWay(field) => UsesBlue(field) ? BLUEWAYS[field] : UsesOld(field) ? OLDHOMES[field] : HOMES[field]
 ; With the blue cannon, for the zones on its level. Into the corridor, along its left wall into the corner at the cannon's platform (that
 ; takes out every mistake made before), up, and on until the button shows. Then it flies to the hives, and those are 50 tiles wide
-global BLUEWAY := []                    ; only the zones where it's proven in the real game
+global BLUEWAY := ["Pine Tree", "Sunflower", "Dandelion", "Mushroom", "Blue Flower", "Clover", "Strawberry", "Spider", "Bamboo", "Mountain Top", "Rose", "Cactus", "Pumpkin", "Pineapple", "Stump"]      ; all came home in the real game on Jan 1
 global BLUEWAYS := Map(
     "Pine Tree", ["turn -4", "w 10", "wa 7", "w 21", "slide wa 22", "hopto w 4", "blue", "hive 2"],
     ; Cactus and Pumpkin: through the gate, off the top of the ramp with the glider, past the fence
