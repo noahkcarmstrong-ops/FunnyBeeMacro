@@ -88,3 +88,4 @@ Only trips in the real game. A new way starts again at 0. "Lost" counts every ti
 ## Jan 1, 18:16, fresh count (0.47.127)
 - 11 of 11 so far, Clover, Dandelion and Pine Tree with their new fixes included.
 - Blind zone checks today: 79 of 88 right, 2 sure but wrong (Blue Flower and Clover taken for Pumpkin). Flowers and map now have to agree (0.47.128).
+- 18:27 Strawberry: hooked on Dandelion's fence. On the map you slide along it, in the game you don't. RULE: no way may touch that fence (x up to 26.5, z 63.7). Passes at x 32 now, and anything hooked goes around once (0.47.129).

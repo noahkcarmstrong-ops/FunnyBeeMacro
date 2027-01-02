@@ -45,10 +45,10 @@ global BLUEWAYS := Map(
     ; these end up at the wall too, and then along the hives until the button shows. Running to the ramp first and counting back from there went
     ; wrong as soon as something bumped it on the way
     "Dandelion", ["turn 2", "a 1", "w 28", "hive 5"],
-    "Mushroom", ["turn -4", "w 6.1", "wd 6.5", "w 46", "hive 3"],
+    "Mushroom", ["turn -4", "w 6.1", "wd 8", "w 46", "hive 3"],
     "Blue Flower", ["turn 2", "d 17.5", "wd 30", "d 12", "wd 25", "w 24", "hive 2"],
     "Clover", ["turn 0", "d 51.5", "wd 30", "w 20", "hive 3"],
-    "Strawberry", ["turn -2", "wa 9.2", "a 14.9", "w 62.4", "wd 17", "w 20", "hive 2"],
+    "Strawberry", ["turn -2", "wa 9.2", "a 14.9", "w 50", "wd 12", "w 24", "hive 2"],
     "Spider", ["turn -4", "wd 25", "w 26.2", "w 44", "hive 3"],
     "Bamboo", ["turn 2", "d 15.5", "wd 26.1", "w 19.9", "wd 46.5", "w 20", "hive 2"],
     "Mountain Top", ["turn 0", "a 2.5", "w 24.8", "wd 29.8", "w 26.8", "wd 48.4", "w 20", "hive 2"],
@@ -72,8 +72,11 @@ UsesBlue(field) {
 ; Just landed in front of the hives, at about this one. Up to the wall, back onto the pad, and there's the button. Another hive is yours? All
 ; of them are 9 tiles apart, so straight over to that one
 HiveFrom(at) {
-    if !UpToWall()
-        return false
+    if !UpToWall() {                    ; hooked on a fence or a statue on the way? Dandelion's fence holds on to you. Back, past it on the right, and once more
+        Log("Something is in the way, going around it"), Move("s", 6), Move("d", 8), Move("w", 22), Steer("")
+        if !UpToWall()
+            return false
+    }
     Move("s", 5), Steer(""), Wait(200)
     if AtHive()
         return true
