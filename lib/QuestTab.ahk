@@ -360,7 +360,7 @@ PaintQuests(gfx, y, open) {
     QTab.read.text := QTab.busy ? QTab.part ? "Reading " QTab.part "%" : "Reading..." : QTab.list.Length ? "Refresh" : "Read quests"
     PaintBtn(gfx, QTab.read, 242, y, 104, 25, 11, a)
     QuestCard(gfx, QTab.all, 12, y + 34, S["Quest"] = ALL_QUESTS, a), yy := y + 34
-    Write_(gfx, "All my quests", 22, yy + 3, 220, 20, 14, 0x1F2A30, a, 0), Write_(gfx, "Does them, hands them in, gets new ones", 22, yy + 22, 232, 14, 10, 0x6F7B84, a, 0)
+    Write_(gfx, "All my quests", 22, yy + 3, 220, 20, 14, 0x1F2A30, a, 0), Write_(gfx, "Does them and gets new ones", 22, yy + 22, 232, 14, 10, 0x6F7B84, a, 0)
     SelectBtn(gfx, QTab.allBtn, yy + 9, S["Quest"] = ALL_QUESTS, a, Running ? "Doing it" : "Selected")
     top := y + 84, keep := Clip(gfx, 8, top, 344, QLIST_H), yy := top + 2 - QTab.move.v
     for q in QTab.list {
