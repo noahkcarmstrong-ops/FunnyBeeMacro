@@ -172,6 +172,9 @@ FaceHives() {
     Cam := RouteCam := 0
     return true
 }
+; Right after a reset you always look straight at your own hive (every reset in the logs, and Natro Macro checks that way first too). So that's
+; the fourth look, and the other ones only count when there's hardly any wall there. January 1, hive 1: the cannon's side threw the middle off
+SpawnWall(scores) => Max(scores*) >= 18 && scores[4] >= Max(scores*) * 0.5 ? 4 : 0
 PickWall(scores, likely := 0) {         ; the middle of the wall, or 0 when this isn't the wall. likely: this one unless it clearly isn't
     most := Max(scores*), best := 0, bestScore := -1
     if (most < 18)

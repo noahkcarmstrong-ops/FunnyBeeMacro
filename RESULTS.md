@@ -132,3 +132,8 @@ It looked once a minute, and every second look was at a page that can be 5 minut
 other ways only after trouble. Three real updates against a pretend GitHub: 12.0, 12.4 and 8.6 s from push to running (the last with the first way broken).
 - 0.48.16: on Noah's PC the page it asked first answered 404 at every start (17 of 17, reason unknown), so it was on slower ways all along. Five ways
   now, tested with the ones before broken: 12 to 16 seconds from push to running.
+
+## Jan 1, 22:13: started the wrong way after a reset, three times in a row (fixed in 0.48.17)
+Hive 1, next to the red cannon. The quick check didn't see its gold (reason not known), and the full look around then picked one step too far. That code
+is from Jan 1, 14:57, not from tonight's updates. After a reset you always look at your own hive, so now that direction counts unless there's hardly any
+wall there (Natro Macro checks it first too). On every logged look around: tonight's three right, was none. Not seen in the real game yet.

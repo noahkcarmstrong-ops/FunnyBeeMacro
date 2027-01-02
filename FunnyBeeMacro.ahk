@@ -62,8 +62,8 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\OldWays.ahk
 #Include lib\Scene.ahk
 
-global VERSION := "0.48.16"
-global NEWS := "Updates arrive within seconds now. Sees every bear form, so it stops walking past the cannon, and a quest is only done when the quest menu says so."    ; the popup after an update says this. Change it with every VERSION
+global VERSION := "0.48.17"
+global NEWS := "Always starts in the right direction after a reset, also at hive 1. Sees every bear form. Updates arrive within seconds."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Most optimal", "Figure 8", "Sweep", "Snake", "X snake", "Corner snake", "Squares", "Diamonds", "Lines"]
 global GOALS := ["Until I press Stop", "Honey", "Minutes", "Bags"]
@@ -2476,7 +2476,7 @@ ResetToHive() {
         got := CheckClaim(A_Index)      ; just joined, so no hive yet? Claims one
         if (got = "again")
             continue
-        if (got = "claimed" || FaceAway()) {
+        if (got = "claimed" || FaceAway(true)) {
             global ViewKnown := true
             return
         }
@@ -2490,7 +2490,7 @@ ResetToHive() {
 ; Resetting keeps your old camera angle, so look in all 8 directions. The one with the most
 ; hive gold at the bottom has its back to the hive, so that is the one facing the fields. The turn keys also snap
 ; the camera to exact 45 degree steps.
-FaceAway() {
+FaceAway(spawned := false) {
     global Cam
     Zoom("zoomin")                      ; zoomed out, the camera ends up inside the hive wall
     Turn(4)                             ; you usually respawn facing the hive, so check behind first
@@ -2514,7 +2514,7 @@ FaceAway() {
             Wait(200), scores.Push(WallShare()), line .= " " scores[A_Index]
             Turn(1)
         }
-        best := PickWall(scores, 4)     ; 4: you wake up facing your hive. At the first and last hive the wall is only on one side, so its middle is off
+        best := spawned && (best := SpawnWall(scores)) ? best : PickWall(scores, 4)     ; 4: you wake up facing your hive. At the first and last hive the wall is only on one side, so its middle is off
         Log("Hive wall by direction:" line " -> " best)
         if best
             break
