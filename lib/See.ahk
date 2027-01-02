@@ -160,6 +160,8 @@ StreamCheck() {
     if (Running && Through = "" && WinActive(S["Target"]))
         SeeThrough()
     Capture(Menu1, Through = true || !(Running && WinGetMinMax(Menu1) != -1))
+    if Ui.back
+        Capture(Ui.back, Through = true || !(Running && WinGetMinMax(Menu1) != -1))
     if PopUi.gui
         Capture(PopUi.gui, Through = true || !Running)
     Capture(Hud, Through = true || !(Running && (S["HudCorner"] = "Top left" || S["HudCorner"] = "Bottom right")))
