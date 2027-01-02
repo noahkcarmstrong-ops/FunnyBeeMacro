@@ -79,8 +79,8 @@ ReadName(bmp, bottom) {
 ; Reads a task a few times and keeps the one whose numbers fit the green bar
 ReadBar(bmp, r, menu := false) {
     best := 0, off := 999, was := "?", sure := false, key := menu ? InkKey(bmp, 11, r.a + 1, 285, r.b - r.a - 1) : 0, have := menu && MenuSeen.Has(key)
-    for mode in have ? [0] : menu ? [0, 120, 90, 150] : [85, 100, 0, 120] {
-        t := {text: have ? MenuSeen[key] : menu ? CleanText(bmp, 11, r.a + 1, 285, r.b - r.a - 1, mode) : CutText(bmp, 6, r.a - 1, 250, r.b - r.a + 3, mode)}
+    for mode in have ? [0] : menu ? [0, 120, 90, 150] : [0, 120, 90, 150] {       ; cleaned too: where the green ends went right through a word
+        t := {text: have ? MenuSeen[key] : menu ? CleanText(bmp, 11, r.a + 1, 285, r.b - r.a - 1, mode) : CleanText(bmp, 6, r.a, 250, r.b - r.a + 1, mode)}
         if (StrLen(t.text) < 5)
             continue
         ReadTask(t), miss := (menu && r.pct = 100 && Near(t.text, "Complete") <= 1 ? 0 : Abs(t.pct - r.pct)) + (t.kind = "" ? 25 : 0) + (t.need ? 0 : 20)
@@ -172,7 +172,7 @@ ReadQuests(mode := "", bmp := 0) {
     if !fresh.Length {
         list := UiSize != 1 ? ReadWords("", bmp) : []
         for q in list
-            q.every := q.tasks
+            KnownTasks(q), q.every := q.tasks
     } else if same {
         list := old
         for i, q in fresh
@@ -184,7 +184,7 @@ ReadQuests(mode := "", bmp := 0) {
     } else {
         list := ReadBoxes(bmp), look := now, at := A_TickCount, old := list
         for i, q in list
-            q.every := q.tasks, q.boxes := fresh[i].tasks, q.bars := false
+            KnownTasks(q), q.every := q.tasks, q.boxes := fresh[i].tasks, q.bars := false
         DirCreate "pictures\from your game"
         for q in list {                 ; the little face in front is the icon in the Quests tab. It stays on this PC
             file := "pictures\from your game\" (who := BEARS[BearOf(q.title)].name) ".png"
@@ -198,6 +198,45 @@ ReadQuests(mode := "", bmp := 0) {
         Gdip_DisposeImage(bmp)
     SeenQuests(list)
     return list
+}
+; The small list on the side is harder to read than the quest menu. So what a task asks for comes from the menu, and only how far it is comes
+; from here. It once read "Bamboo Field" as "BQoo" halfway a quest, believed that, and stopped at 21 of 30 million
+KnownTasks(q) {
+    known := FindSame(QTab.list, q.title), open := known ? Left(known.tasks) : []
+    Bare := (t) => RegExReplace(StrLower(TaskText(t)), "[^a-z]")
+    Take(t, k) {
+        for prop in ["text", "kind", "fields", "color", "goo", "petals", "mob", "place", "why", "show"]
+            if k.HasProp(prop)
+                t.%prop% := k.%prop%
+            else if t.HasProp(prop)
+                t.DeleteProp(prop)
+        if (k.need > 1)
+            t.need := k.need, t.have := Round(k.need * t.pct / 100)
+    }
+    for i, t in q.tasks {
+        best := 0, off := 9, next := 9, mine := Bare(t)
+        for k in known ? known.tasks : [] {
+            his := Bare(k), n := Letters(mine, his) / Max(1, StrLen(mine), StrLen(his)) - (k.need > 1 && k.need = t.need ? 0.5 : 0)
+            if (n < off)
+                next := off, off := n, best := k
+            else
+                next := Min(next, n)
+        }
+        if (best && off <= 0.3 && next - off >= 0.03) {
+            if (best.kind != "" || t.kind = "")
+                Take(t, best)
+        } else if (t.kind = "" && t.pct < 100 && open.Length = q.tasks.Length && open[i].kind != "")
+            Take(t, open[i])            ; not a word to recognize, but it's the same quest with just as many tasks left, so it's the one in that place
+        if (t.pct >= 100 || t.fields.Length || t.HasProp("color") || t.HasProp("petals") || t.HasProp("goo") || t.kind != "" && t.kind != "pollen")
+            continue
+        fits := []                      ; what this quest can ask for
+        for ask in AsksOf(q.title)
+            if (!ask.need || ask.need = t.need)
+                fits.Push(ask)
+        if (fits.Length = 1 && t.need >= 100 && (fits[1].need || RegExMatch(t.text, "i)pol")))
+            Log("Couldn't read `"" t.text "`", but this quest can only mean " fits[1].f), t.kind := "pollen", t.fields := [fits[1].f]
+                , t.text := "Collect " t.need " Pollen from the " FieldCalled(fits[1].f) ".", t.HasProp("show") && t.DeleteProp("show")
+    }
 }
 ; ---------------------------------------------------------------- nice and clean again
 global GAME_WORDS := ["Pollen", "Token", "Tokens", "Honey", "Collect", "Defeat", "Catch", "Stacks", "Beams", "Lobs", "Anomalies", "Hastate", "Cordate", "Lanceolate", "Gift", "Shining", "Pulsar", "Types", "Seeds", "Drive", "Glitched", "Hours", "Ladybug", "Ladybugs", "Rhino", "Beetle", "Beetles", "Spider", "Scorpion", "Werewolf", "Werewolves", "Mantis", "Mantises", "Strawberry", "Blueberry"
