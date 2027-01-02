@@ -545,7 +545,7 @@ PaintMenu(gfx, all := false) {
         e := 1
     alpha := 255 * Max(0, Min(1, e)), base := y " " alpha " "
     glow := Running ? 0 : Round(0.5 + 0.5 * Sin(t * 2.6), 2)
-    parts.Push({id: "big", a: y - 8, b: y + 51, sig: base glow Looks(Ui.start) Looks(Ui.stop), draw: PaintBig.Bind(gfx, y, alpha, glow)})
+    parts.Push({id: "big", a: y - 8, b: y + 51, sig: base glow S["Quest"] Looks(Ui.start) Looks(Ui.stop), draw: PaintBig.Bind(gfx, y, alpha, glow)})
     open := Max(0, Min(1, Ui.tools.v)), fade := alpha * open ** 2, base .= Round(open, 3) " " S["Quest"] " "
     if (open > 0.02) {
         parts.Push({id: "mid", a: y + 47, b: y + 94, sig: base Looks(Ui.go) Looks(Ui.here), draw: PaintMid.Bind(gfx, y - 20 * (1 - open), fade)})
@@ -598,6 +598,7 @@ PaintTabs(gfx, open) {
 PaintBig(gfx, y, alpha, glow) {
     if !Theme.flat
         RoundBox(gfx, 0xCFFF6A, 12 - glow * 2, y - 4 - glow * 2, 166 + glow * 4, 50 + glow * 4, 18, 70 * glow * alpha / 255)
+    Ui.start.text := NoQuest() ? "Start  F1" : "Start quest  F1"
     PaintBtn(gfx, Ui.start, 16, y, 158, 38, 16, alpha), PaintBtn(gfx, Ui.stop, 186, y, 158, 38, 16, alpha)
 }
 PaintMid(gfx, y, alpha) {

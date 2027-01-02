@@ -78,17 +78,22 @@ ReadName(bmp, bottom) {
 }
 ; Reads a task a few times and keeps the one whose numbers fit the green bar
 ReadBar(bmp, r, menu := false) {
-    best := 0, off := 999
-    for mode in menu ? [0, 120, 90, 150] : [85, 100, 0, 120] {
-        t := {text: menu ? CleanText(bmp, 11, r.a + 1, 285, r.b - r.a - 1, mode) : CutText(bmp, 6, r.a - 1, 250, r.b - r.a + 3, mode)}
+    best := 0, off := 999, was := "?", sure := false, key := menu ? InkKey(bmp, 11, r.a + 1, 285, r.b - r.a - 1) : 0, have := menu && MenuSeen.Has(key)
+    for mode in have ? [0] : menu ? [0, 120, 90, 150] : [85, 100, 0, 120] {
+        t := {text: have ? MenuSeen[key] : menu ? CleanText(bmp, 11, r.a + 1, 285, r.b - r.a - 1, mode) : CutText(bmp, 6, r.a - 1, 250, r.b - r.a + 3, mode)}
         if (StrLen(t.text) < 5)
             continue
-        ReadTask(t), miss := Abs(t.pct - r.pct) + (t.kind = "" ? 25 : 0) + (t.need ? 0 : 20)
+        ReadTask(t), miss := (menu && r.pct = 100 && Near(t.text, "Complete") <= 1 ? 0 : Abs(t.pct - r.pct)) + (t.kind = "" ? 25 : 0) + (t.need ? 0 : 20)
         if (miss < off)
             best := t, off := miss
-        if (off < 1.5)
+        if (off < 1.5 || menu && (Plain(t.text) = was || t.kind = "" && t.HasProp("why") && t.need && miss < 26.5)) {      ; it fits, or it read the same twice
+            sure := true
             break
+        }
+        was := Plain(t.text)
     }
+    if (menu && sure)
+        MenuSeen[key] := best.text
     if !best
         best := {text: "?", kind: "", have: 0, need: 0, pct: 0, fields: []}
     best.raw := best.text, best.a := r.a, best.b := r.b
