@@ -27,6 +27,8 @@ PaintZones(gfx, y, open) {
     a := 255 * open ** 2
     if (open < 0.05)
         return
+    if (Ui.tab = "Hive")
+        return PaintHivePage(gfx, y, a)
     Write_(gfx, Map("Field", "Pick your zone", "Field2", "And after that?", "Field3", "And the third?")[Pick.key], 16, y, 220, 27, 15, 0x1F2A30, a, 0)
     if (Pick.key != "Field")
         PaintBtn(gfx, Pick.none, 224, y, 56, 25, 11, a)
