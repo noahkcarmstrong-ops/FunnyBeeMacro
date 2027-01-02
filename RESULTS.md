@@ -73,3 +73,12 @@ Only trips in the real game. A new way starts again at 0. "Lost" counts every ti
 - Dandelion 49 s: stopped short on the way to the ramp. 0.47.112 has ways without the ramp for the other 8 zones, not tried yet.
 - Roblox menu 16:23:56: nobody pressed Esc. The log now lists everything the macro sent just before it opened.
 - logs/mistakes.txt: one line and one picture for everything that goes wrong.
+
+## Jan 1, 17:00 to 18:05, every miss and its fix
+- 16:53 Stump, 17:43 Pumpkin, 17:52 Blue Flower: at the hives. Forgot the hive's number, ran past it with Haste, and a friend's red "Disabled Trade Requests" sign next to it. All fixed in the search (0.47.115 to .124).
+- 17:04 Pumpkin, 17:45 Pineapple: never reached the cannon, wedged in the gap between two hives. Now a bit out from the wall until the ramp stops it (0.47.123).
+- 17:04 Sunflower: the map check turned the camera around wrongly. It looks twice now (0.47.117).
+- 17:20 Sunflower: the System page stayed open the whole trip. Now it looks for it and closes it (0.47.120).
+- 17:12 Blue Flower: along Dandelion's fence. Now through the wide lane right of it (0.47.119).
+- 17:34 Strawberry: behind the sign in front of the hives. Passes further right (0.47.121).
+- 18:03 Clover: into the statue behind Dandelion's gate. Now through the wide lane too, and Dandelion one tile further left (0.47.125).

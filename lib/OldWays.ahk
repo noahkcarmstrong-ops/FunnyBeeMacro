@@ -44,10 +44,10 @@ global BLUEWAYS := Map(
     "Sunflower", ["turn -2", "d 2", "w 26", "wa 15", "hive 1"],
     ; these end up at the wall too, and then along the hives until the button shows. Running to the ramp first and counting back from there went
     ; wrong as soon as something bumped it on the way
-    "Dandelion", ["turn 2", "w 28", "hive 5"],
+    "Dandelion", ["turn 2", "a 1", "w 28", "hive 5"],
     "Mushroom", ["turn -4", "w 6.1", "wd 6.5", "w 46", "hive 3"],
     "Blue Flower", ["turn 2", "d 17.5", "wd 30", "d 12", "wd 25", "w 24", "hive 2"],
-    "Clover", ["turn 0", "d 32.2", "w 6.6", "wd 38.1", "hive 5"],
+    "Clover", ["turn 0", "d 51.5", "wd 30", "w 20", "hive 3"],
     "Strawberry", ["turn -2", "wa 9.2", "a 14.9", "w 62.4", "wd 17", "w 20", "hive 2"],
     "Spider", ["turn -4", "wd 25", "w 26.2", "w 44", "hive 3"],
     "Bamboo", ["turn 2", "d 15.5", "wd 26.1", "w 19.9", "wd 46.5", "w 20", "hive 2"],
