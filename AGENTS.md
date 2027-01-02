@@ -53,3 +53,6 @@ A public Bee Swarm Simulator (Roblox) farming macro in AutoHotkey v2. Two owners
 - Only real trips in the real game decide if a way is good: 99 of 100 is the minimum, 100 is the goal. The pretend game proves nothing about that.
 - Never swap a way that works for one that is only calculated.
 - Lost and no flowers in sight: no walking around. Small bag: reset. Fuller bag: join again, that keeps it.
+
+## Every mistake gets a fix
+Noah's rule: no miss goes under the radar. Read logs/mistakes.txt after every round, also the small ones. Find the cause, fix it, write it in RESULTS.md, and only cross it off after seeing it work in the real game. Never call something fixed that wasn't tried there.

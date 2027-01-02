@@ -89,3 +89,10 @@ Only trips in the real game. A new way starts again at 0. "Lost" counts every ti
 - 11 of 11 so far, Clover, Dandelion and Pine Tree with their new fixes included.
 - Blind zone checks today: 79 of 88 right, 2 sure but wrong (Blue Flower and Clover taken for Pumpkin). Flowers and map now have to agree (0.47.128).
 - 18:27 Strawberry: hooked on Dandelion's fence. On the map you slide along it, in the game you don't. RULE: no way may touch that fence (x up to 26.5, z 63.7). Passes at x 32 now, and anything hooked goes around once (0.47.129).
+
+## Open list, Jan 1, 18:40 (fix, then see it work in the real game, only then cross it off)
+- [ ] 18:37 Pumpkin: another window came in front 8 times during the way home (somebody typing on the same PC). In the air the keys are gone and it falls short. It ended in Cactus. NOT fixed yet: notice it during a flight and make up for the lost distance.
+- [ ] Strawberry next to the fence (0.47.129): not tried in the game yet.
+- [ ] The Roblox menu opening by itself: last seen 16:23, cause unknown.
+- [ ] Mushroom, Sunflower, Clover, Spider sometimes not recognised when lost (it knows it isn't sure, so it resets).
+- Fresh count since 18:15: 20 of 22.
