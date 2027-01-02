@@ -31,6 +31,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\Quest.ahk
 #Include lib\Ants.ahk
 #Include lib\Givers.ahk
+#Include lib\Theme.ahk
 #Include lib\Menu.ahk
 #Include lib\See.ahk
 #Include lib\Popup.ahk
@@ -61,7 +62,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\OldWays.ahk
 #Include lib\Scene.ahk
 
-global VERSION := "0.48"
+global VERSION := "0.48.1"
 global NEWS := "Much faster ways home: short cuts, the blue and yellow cannon, and straight to your own hive. Gets unstuck by itself way more often. New menu with tabs: click your zone and see all your quests with progress bars."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Most optimal", "Figure 8", "Sweep", "Snake", "X snake", "Corner snake", "Squares", "Diamonds", "Lines"]
@@ -202,7 +203,7 @@ BuildHud() {
     H.title := Hud.AddText(Box(0, 0, 290, 30) "+0x200 Center BackgroundFFF940", "Funny Bee Macro")
     Font(Hud, 10)
     H.status := Hud.AddText(Box(12, 35, 266, 20) "+0x200 Center", "Ready")
-    Hud.AddText(Box(12, 58, 266, 16) "BackgroundA08412")
+    H.back := Hud.AddText(Box(12, 58, 266, 16) "BackgroundA08412")
     H.bar := Hud.AddText(Box(12, 58, 1, 16) "BackgroundFF9D14")
     H.width := 1
     H.info := Hud.AddText(Box(12, 78, 266, 20) "+0x200 Center", "")
@@ -212,6 +213,7 @@ BuildHud() {
     loop 3
         H.plan.Push(Hud.AddText(Box(10, 122 + (A_Index - 1) * 19, 270, 18) "+0x200", ""))
     H.shown := false, H.tall := 124
+    ThemeHud()
 }
 UpdateHud() {
     if (!Running || S["Chams"] != "On" || !WinActive(S["Target"]))

@@ -29,13 +29,13 @@ StepSpring(p, dt) {
     return p.v != p.to || p.s != 0
 }
 Mix(a, b, t) {                          ; blend two colors
-    t := Max(0, Min(1, t)), out := 0
+    t := Max(0, Min(1, t)), out := 0, a := T_(a), b := T_(b)
     for sh in [16, 8, 0]
         out |= Round((a >> sh & 255) + ((b >> sh & 255) - (a >> sh & 255)) * t) << sh
     return out
 }
 Brush(rgb, alpha := 255) {
-    key := Round(alpha) << 24 | rgb
+    key := Round(alpha) << 24 | T_(rgb)
     if !Ui.brushes.Has(key) {
         if (Ui.brushes.Count > 600) {
             for k, b in Ui.brushes
@@ -105,6 +105,7 @@ BuildMenu() {
     Ui.stop := AddBtn("Stop  F3", 0, 0, () => StopMacro("Stopped"), "big", 0xE8503C, 0x97291B, 0x3A0E0A)
     Ui.go := AddBtn("Go to field", 0, 0, () => TestRoute())
     Ui.here := AddBtn("Farm this zone  F2", 0, 0, () => StartMacro(true))
+    Ui.look := AddBtn("", 0, 0, () => NextTheme())
     Ui.min := AddBtn("–", 0, 0, () => ToggleMenu())
     Ui.close := AddBtn("×", 0, 0, () => ExitApp(), "", 0xFC4B3C, 0xA92E24)
     Ui.go.tool := Ui.here.tool := true
@@ -118,6 +119,7 @@ BuildMenu() {
     OnMessage(0x200, MenuMove), OnMessage(0x201, MenuDown), OnMessage(0x203, MenuDown), OnMessage(0x202, MenuUp)
     OnMessage(0x5FE, FramePump), OnMessage(0x112, MenuCommand), OnMessage(0x0F, MenuPaint), OnMessage(0x14, (w, l, m, hwnd) => hwnd = Menu1.Hwnd ? 1 : "")
     try DllCall("dwmapi\DwmSetWindowAttribute", "ptr", Menu1.Hwnd, "int", 33, "int*", 2, "int", 4)      ; round corners and a shadow on Windows 11
+    ApplyTheme(S["Theme"])
     Menu1.Show("w" P(Ui.w) " h" P(Ui.h.v))
     ShapeMenu()
     Ui.shown := Tick()
@@ -182,6 +184,8 @@ SlideTo(key, value, step := 1) {
         if (!NoQuest() && S["Goal"] != GOALS[1])
             S["Goal"] := GOALS[1], GoalSwitched()       ; a quest ends when it's done, a hidden goal shouldn't end it sooner
     }
+    if (key = "Theme")
+        ApplyTheme(value)
     if (key ~= "^Field")
         Turns.i := 1, Turns.at := 0
     ShowRows()
@@ -487,7 +491,9 @@ Unclip(gfx, state) => DllCall("gdiplus\GdipRestoreGraphics", "ptr", gfx, "uint",
 ; get drawn again, so a click costs a fraction of a full picture.
 Looks(b) => b.hot.v " " b.press.v " " b.wob.v " " (Ui.now - b.rip < 460 ? Ui.now : 0) " "
 PaintMenu(gfx, all := false) {
-    static seen := Map(), sparked := 0
+    static seen := Map(), sparked := 0, look := ""
+    if (look != Theme.name)
+        look := Theme.name, all := true
     t := Ui.t, H1 := Ui.h.v, Ui.now := Tick(), parts := []
     tabs := Max(0, Min(1, Ui.tabs.v)), y := 64.0 + 42 * Ui.tabs.v, looks1 := tabs " " Ui.tab " "
     for b in Ui.tabBtns
@@ -522,13 +528,16 @@ PaintMenu(gfx, all := false) {
     }
     y -= 84 - 42 * open
     parts.Push({id: "foot", a: y + 134, b: H1 + 4, sig: base H1 Ui.tab S["Field"] S["BarY"] SpeedText() Upd.state Sight.state, draw: PaintFoot.Bind(gfx, y, alpha)})
-    parts.Push({id: "top", a: 0, b: 61, sig: t, draw: Honey.Bind(gfx, t)})     ; last, the honey hangs over the rows
+    parts.Push({id: "top", a: 0, b: 61, sig: Theme.flat ? Theme.name Looks(Ui.look) Looks(Ui.min) Looks(Ui.close) : t, draw: Honey.Bind(gfx, t)})     ; last, the honey hangs over the rows
     redo := []
     for part in parts {
         if (all || !seen.Has(part.id) || seen[part.id] != part.sig)
             redo.Push([part.a, part.b])
         seen[part.id] := part.sig
     }
+    static lastY := 0
+    if (y != lastY)                     ; everything below moved: wipe where it was, or a slow frame leaves a ghost of the text
+        redo.Push([Min(y, lastY) + 40, H1 + 4]), lastY := y
     if sparked                          ; wipe the old sparks
         redo.Push(sparked)
     sparked := 0
@@ -540,7 +549,7 @@ PaintMenu(gfx, all := false) {
     for band in redo
         Gdip_SetClipRect(gfx, 0, band[1], Ui.w + 2, band[2] - band[1], 2)
     Gdip_FillRectangle(gfx, Brush(0xEFDC4A), 0, 0, Ui.w + 2, H1 + 6)
-    loop 5 {                            ; soft light bands across the yellow
+    loop Theme.flat ? 0 : 5 {           ; soft light bands across the yellow
         x := A_Index * 110 - 100
         Gdip_FillPolygon(gfx, Brush(0xFFF27A, 38), [[x, 0], [x + 46, 0], [x - 90, 640], [x - 136, 640]])
     }
@@ -563,7 +572,8 @@ PaintTabs(gfx, open) {
             PaintBtn(gfx, b, 13 + (A_Index - 1) * 56.2, 66 - 14 * (1 - open), 53, 26, 10, 255 * open ** 2)
 }
 PaintBig(gfx, y, alpha, glow) {
-    RoundBox(gfx, 0xCFFF6A, 12 - glow * 2, y - 4 - glow * 2, 166 + glow * 4, 50 + glow * 4, 18, 70 * glow * alpha / 255)
+    if !Theme.flat
+        RoundBox(gfx, 0xCFFF6A, 12 - glow * 2, y - 4 - glow * 2, 166 + glow * 4, 50 + glow * 4, 18, 70 * glow * alpha / 255)
     PaintBtn(gfx, Ui.start, 16, y, 158, 38, 16, alpha), PaintBtn(gfx, Ui.stop, 186, y, 158, 38, 16, alpha)
 }
 PaintMid(gfx, y, alpha) {
@@ -584,6 +594,8 @@ PaintFoot(gfx, y, alpha) {
 }
 ; The title bar: flowing honey with a drip, and the bee.
 Honey(gfx, t) {
+    if Theme.flat
+        return FlatTitle(gfx)
     keep := Clip(gfx, 0, 0, Ui.w + 2, 61)
     pts := [[0, 0]]
     loop 31 {
@@ -600,7 +612,8 @@ Honey(gfx, t) {
         Gdip_FillEllipse(gfx, Brush(0xFFFFFF, 60), x, y, 9 + A_Index, 7)
     }
     pop := Min(1, (Tick() - Ui.shown) / 260)
-    Write_(gfx, "Funny Bee Macro", 54 - 16 * (1 - pop), 3, 216, 46, 21, 0x1F2A30, 255 * pop, 0)
+    Write_(gfx, "Funny Bee Macro", 52 - 16 * (1 - pop), 3, 182, 46, 18, 0x1F2A30, 255 * pop, 0)
+    PaintBtn(gfx, Ui.look, 236, 9, 32, 28, 11, 255), ThemeIcon(gfx, 252, 23 - 2 * Ui.look.hot.v + 5 * Ui.look.press.v)
     PaintBtn(gfx, Ui.min, 274, 9, 34, 28, 11, 255), PaintBtn(gfx, Ui.close, 314, 9, 34, 28, 11, 255)
     ; the left corner bee flies loops and looks where it's going
     Bee(gfx, 25 + 9 * Sin(t * 1.5), 27 + 5 * Sin(t * 3), t, 0.85 * Cos(t * 1.5), 8, Running)
@@ -662,7 +675,8 @@ PaintRow(gfx, row, y, open) {
     if (row.focus.v > 0.01)
         RoundBox(gfx, 0xFF9D14, x + dx - 3, y - 3, w + 6, 34, 14, 255 * row.focus.v * a / 255)
     RoundBox(gfx, Mix(0xCDBB36, 0xDCCB4C, b.hot.v), x + dx - grow, y - grow / 2, w + grow * 2, 28 + grow, 11, a)
-    RoundBox(gfx, 0xFFFFFF, x + dx + 4, y + 2, w - 8, 9, 5, 34 * a / 255)
+    if !Theme.flat
+        RoundBox(gfx, 0xFFFFFF, x + dx + 4, y + 2, w - 8, 9, 5, 34 * a / 255)
     keep := Clip(gfx, x + dx, y - 2, w, 32)
     s1 := row.slide.v, text := RowText(row)
     if (s1 < 0.97 && row.old != "")
@@ -683,6 +697,15 @@ PaintRow(gfx, row, y, open) {
 PaintBtn(gfx, b, x, y, w, h, r, a, arrow := 0) {
     b.x := x, b.y := y, b.w := w, b.h := h
     hot := b.hot.v, down := b.press.v, wob := b.wob.v
+    if Theme.flat {                     ; no lip and no shine: a clean shape that gets a little lighter and gives in when pressed
+        dip := 1.2 * down - 0.6 * wob, fx := x + dip, fy := y + dip, fw := w - 2 * dip, h -= 2 * dip, r := Min(r, 9), off := b.face = 0xF7E98A
+        RoundBox(gfx, Mix(b.face, Theme.name = "White" && off ? 0x000000 : 0xFFFFFF, 0.14 * hot - 0.05 * down), fx, fy, fw, h, r, a)
+        ink := off ? Theme.offInk : b.ink, size := b.kind = "big" ? 17 : b.text = "×" || b.text = "–" ? 17 : b.kind = "tab" || b.kind = "chip" ? 12 : 14
+        if !arrow
+            return Write_(gfx, b.text, fx, fy, fw, h, size, ink, a)
+        cx := fx + fw / 2 + arrow * 1.5 * hot, cy := fy + h / 2, z := 4.4
+        return Gdip_FillPolygon(gfx, Brush(ink, a), [[cx - arrow * z * 0.6, cy - z], [cx + arrow * z * 0.8, cy], [cx - arrow * z * 0.6, cy + z]])
+    }
     lift := 2 * hot - 5 * down + 2.4 * wob, fat := 1.4 * hot + 2.2 * wob - 1.6 * down
     RoundBox(gfx, 0x5A4306, x - fat + 1, y + 6, w + fat * 2 - 2, h + 1, r, 46 * a / 255)
     RoundBox(gfx, b.lip, x - fat, y + 4, w + fat * 2, h, r, a)
