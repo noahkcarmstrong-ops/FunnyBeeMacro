@@ -90,7 +90,9 @@ Write_(gfx, text, x, y, w, h, size, rgb, alpha := 255, align := 1) {
     rect := Buffer(16)
     if (Theme.glass && (T_(rgb) >> 8 & 255) > 150) {     ; a soft shadow, so white stays readable on anything
         NumPut("float", x + 0.3, "float", y + 1, "float", w, "float", h, rect)
-        DllCall("gdiplus\GdipDrawString", "ptr", gfx, "wstr", text, "int", -1, "ptr", Ui.fonts[size], "ptr", rect, "ptr", Ui.fonts["a" align], "ptr", Brush(0x000000, alpha * 0.7))
+        DllCall("gdiplus\GdipDrawString", "ptr", gfx, "wstr", text, "int", -1, "ptr", Ui.fonts[size], "ptr", rect, "ptr", Ui.fonts["a" align], "ptr", Brush(0x000000, alpha * 0.65))
+        NumPut("float", x - 0.5, "float", y + 0.3, rect)
+        DllCall("gdiplus\GdipDrawString", "ptr", gfx, "wstr", text, "int", -1, "ptr", Ui.fonts[size], "ptr", rect, "ptr", Ui.fonts["a" align], "ptr", Brush(0x000000, alpha * 0.2))
     }
     NumPut("float", x, "float", y, "float", w, "float", h, rect)
     DllCall("gdiplus\GdipDrawString", "ptr", gfx, "wstr", text, "int", -1, "ptr", Ui.fonts[size], "ptr", rect, "ptr", Ui.fonts["a" align], "ptr", Brush(rgb, alpha))
@@ -179,9 +181,9 @@ ShapeMenu() {
     Menu1.GetPos(, , &w0, &h0)
     if (w0 != w || h0 != h)
         Menu1.Move(, , w, h)
-    if Theme.flat
+    if (Theme.flat && !Theme.glass)
         return DllCall("SetWindowRgn", "ptr", Menu1.Hwnd, "ptr", 0, "int", 0)
-    rgn := DllCall("CreateRoundRectRgn", "int", 0, "int", 0, "int", w + 1, "int", h + 1, "int", round1 := P(24), "int", round1, "ptr")
+    rgn := DllCall("CreateRoundRectRgn", "int", 0, "int", 0, "int", w + 1, "int", h + 1, "int", round1 := P(Theme.glass ? 2 * (GLASS_R + 1) : 24), "int", round1, "ptr")
     DllCall("SetWindowRgn", "ptr", Menu1.Hwnd, "ptr", rgn, "int", 0)
 }
 

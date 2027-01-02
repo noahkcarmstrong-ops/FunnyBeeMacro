@@ -59,13 +59,13 @@ FlatTitle(gfx) {
 ; Windows blurs what's behind the menu, and everything on it is clear glass: a bright edge where the light hits, a shine on top, and a drop
 ; that flows to the tab you click. Here a color may have how solid it is in front: 0x30FFFFFF is a very clear white.
 GlassTheme() => {name: "Liquid Glass", flat: true, glass: true, title: 0xFFFFFF, head: 0x232C3A, line: 0x232C3A, offInk: 0xE6ECF4, map: Map(
-    0xEFDC4A, 0x1B2330, 0x1F2A30, 0xFFFFFF, 0x7A4A00, 0xFFFFFF, 0x7A6B12, 0xF0F4F9, 0x6B5E10, 0xF4F7FB, 0x8A7A1C, 0xE2E9F2, 0x5A4A0C, 0xEDF2F8
+    0xEFDC4A, 0x1B2330, 0x1F2A30, 0xFFFFFF, 0x7A4A00, 0xFFFFFF, 0x7A6B12, 0xFFFFFF, 0x6B5E10, 0xFFFFFF, 0x8A7A1C, 0xFFFFFF, 0x5A4A0C, 0xFFFFFF
     , 0xCDBB36, 0x24FFFFFF, 0xDCCB4C, 0x3CFFFFFF, 0xFFFBC8, 0x1AFFFFFF, 0xFF9D14, 0x30FFFFFF, 0xB07515, 0x20FFFFFF, 0xFFC04D, 0x60FFFFFF, 0x3B2300, 0xFFFFFF
     , 0xF7E98A, 0x12FFFFFF, 0xC9B43A, 0x12FFFFFF, 0xFFF9CF, 0x18FFFFFF, 0xF1F4F6, 0x18FFFFFF, 0xC9F58A, 0x5A1FA844, 0xFFF048, 0x1D2634, 0x8A5A08, 0x4B5A70
-    , 0x7BDD25, 0x8C22B04C, 0x4E9414, 0x8030D158, 0x0F3300, 0xFFFFFF, 0xE8503C, 0x8CE8402F, 0x97291B, 0x80FF453A, 0x9C2A1B, 0x80FF453A, 0x3A0E0A, 0xFFFFFF
+    , 0x7BDD25, 0x6024C456, 0x4E9414, 0x8030D158, 0x0F3300, 0xFFFFFF, 0xE8503C, 0x66FF4A38, 0x97291B, 0x80FF453A, 0x9C2A1B, 0x80FF453A, 0x3A0E0A, 0xFFFFFF
     , 0xFC4B3C, 0x3EFFFFFF, 0xA92E24, 0x20FFFFFF, 0xCFFF6A, 0x6FD494, 0x5A4306, 0x0A1016, 0xB05A00, 0xFFC46B
     , 0x7DC852, 0xB01E9E43, 0x58C322, 0xD030D158, 0xE08474, 0x26FFFFFF, 0xD9DDE0, 0x30FFFFFF, 0xA9B0A4, 0x50FFFFFF, 0xC9C3B8, 0x18FFFFFF
-    , 0x6F7B84, 0xEEF3F9, 0x3F8F12, 0x9DF5B4, 0xB0452F, 0xFFB3A8, 0xC0392B, 0xFFB3A8, 0x8A2F1E, 0xFFCFC8)}
+    , 0x6F7B84, 0xFFFFFF, 0x3F8F12, 0x9DF5B4, 0xB0452F, 0xFFB3A8, 0xC0392B, 0xFFB3A8, 0x8A2F1E, 0xFFCFC8)}
 ; The same color without seeing through it, for the box over the game
 Solid(c) {
     if !(k := c >> 24 & 255)
@@ -84,7 +84,7 @@ GlassWindow(on) {
     try {
         NumPut("int", on ? -1 : 0, "int", on ? -1 : 0, "int", on ? -1 : 0, "int", on ? -1 : 0, edge := Buffer(16))
         hr := DllCall("dwmapi\DwmExtendFrameIntoClientArea", "ptr", Menu1.Hwnd, "ptr", edge)
-        NumPut("int", on ? VerCompare(A_OSVersion, "10.0.22000") >= 0 ? 4 : 3 : 0, "int", 0, "uint", 0x10201810, "int", 0, how := Buffer(16))
+        NumPut("int", on ? 3 : 0, "int", 0, "uint", 0x10201810, "int", 0, how := Buffer(16))
         NumPut("int", 19, "int", 0, "ptr", how.Ptr, "uptr", 16, ask := Buffer(24, 0))
         Ui.clear := DllCall("user32\SetWindowCompositionAttribute", "ptr", Menu1.Hwnd, "ptr", ask) && !hr && on
     }
@@ -126,24 +126,21 @@ GlassBox(gfx, c, x, y, w, h, r, alpha) {
 }
 ; The sheet all of it lies on
 GlassBack(gfx, w, h) {
-    Gdip_GraphicsClear(gfx, Ui.clear ? 0x860B111B : 0xFF1B2330)
-    if !Ui.clear
-        b := GlassFill(0, 0, w, h, 0xFF2D4C70, 0xFF35294F, 2), Gdip_FillRectangle(gfx, b, 0, 0, w + 2, h + 6), Gdip_DeleteBrush(b)
-    b := GlassFill(0, 0, w, 150, 0x1CFFFFFF, 0x00FFFFFF), Gdip_FillRectangle(gfx, b, 0, 0, w + 2, 149), Gdip_DeleteBrush(b)
+    Gdip_GraphicsClear(gfx, Ui.clear ? 0 : 0xFF2B3A52), e := GLASS_IN, path := RoundPath(e, e, w - 2 * e, h - 2 * e, GLASS_R)
+
+    b := Ui.clear ? Gdip_BrushCreateSolid(0x5A2C3B54) : GlassFill(0, 0, w, h, 0xFF4A6E96, 0xFF54457A, 2), Gdip_FillPath(gfx, b, path), Gdip_DeleteBrush(b)
+    b := GlassFill(0, 0, w, 150, 0x22FFFFFF, 0x00FFFFFF), keep := Clip(gfx, 0, 0, w, 149), Gdip_FillPath(gfx, b, path), Unclip(gfx, keep), Gdip_DeleteBrush(b), Gdip_DeletePath(path)
 }
-; Windows 11 rounds the corners itself, and smoothly. On older ones they stay straight, because cutting them out looks rough
-SmoothCorners() => VerCompare(A_OSVersion, "10.0.22000") >= 0
-Corner() => SmoothCorners() ? 8 : 2
+; The window itself can only be cut out roughly. So the glass ends a little before that, with a smooth edge, and the rough one has nothing on it
+global GLASS_IN := 2, GLASS_R := 24
 ; The thick edge of the sheet, where glass bends the light: soft bands inside, a hint of color, and a sharp bright line
 GlassRim(gfx, w, h) {
-    for band in [[9, 9], [5, 13], [2.5, 22]] {
-        Gdip_DrawPath(gfx, pen := Gdip_CreatePen(Round(band[2]) << 24 | 0xFFFFFF, band[1]), path := RoundPath(band[1] / 2, band[1] / 2, w - band[1], h - band[1], Max(2, Corner() - band[1] / 2)))
-        Gdip_DeletePen(pen), Gdip_DeletePath(path)
+    Ring(far, wide, color) {
+        far += GLASS_IN, path := RoundPath(far, far, w - 2 * far, h - 2 * far, Max(2, GLASS_R + GLASS_IN - far)), pen := Gdip_CreatePen(color, wide)
+        Gdip_DrawPath(gfx, pen, path), Gdip_DeletePen(pen), Gdip_DeletePath(path)
     }
-    for tint in [[0x3A6FD8FF, 1.6], [0x30FF9CCB, 2.6]] {
-        Gdip_DrawPath(gfx, pen := Gdip_CreatePen(tint[1], 1), path := RoundPath(tint[2], tint[2], w - 2 * tint[2], h - 2 * tint[2], Corner() - 1.5)), Gdip_DeletePen(pen), Gdip_DeletePath(path)
-    }
-    GlassEdge(gfx, 0.8, 0.8, w - 1.6, h - 1.6, Corner() - 0.5, 1, 1.4)
+    Ring(4.5, 9, 0x09FFFFFF), Ring(2.5, 5, 0x0DFFFFFF), Ring(1.25, 2.5, 0x16FFFFFF), Ring(1.6, 1, 0x3A6FD8FF), Ring(2.6, 1, 0x30FF9CCB)
+    GlassEdge(gfx, GLASS_IN + 0.7, GLASS_IN + 0.7, w - 2 * GLASS_IN - 1.4, h - 2 * GLASS_IN - 1.4, GLASS_R - 0.7, 1, 1.4)
 }
 ; The tabs: one long piece of glass, and a drop that flows to the one you click and stretches on the way
 GlassTabs(gfx, open) {
