@@ -1,4 +1,4 @@
-; Updates itself. Every 15 seconds it asks GitHub which version is the newest. If there's a newer one, the changed files
+﻿; Updates itself. Every 15 seconds it asks GitHub which version is the newest. If there's a newer one, the changed files
 ; get downloaded in the background and checked (complete, exactly as published, and the new version really starts).
 ; Then they're swapped in: right away when the macro is stopped, or at the hive after selling, and then it goes on.
 ; Your settings, logs and learned things are never touched.
@@ -10,7 +10,7 @@ Restart(goOn := false) {
 }
 global REPO := "noahkcarmstrong-ops/FunnyBeeMacro"
 ; step: refs (which version is newest), list (its files), file (getting them). got: all here, waiting for a good moment
-global Upd := {req: 0, step: "", list: [], at: 0, version: "", sha: "", seen: "", got: false, since: 0, last: 0, bad: "", said: "", state: "", trouble: false, badAt: 0}
+global Upd := {req: 0, step: "", list: [], at: 0, version: "", sha: "", seen: "", got: false, since: 0, last: 0, bad: "", said: "", state: "", trouble: false, badAt: 0, way: 1, tried: 0, plain: false}
 
 StartUpdates() {
     Log("Started version " VERSION " from " A_ScriptDir)
@@ -46,26 +46,64 @@ UpdateClock() {
 CheckUpdate() {
     if (Upd.step != "" || Upd.got || A_TickCount - Upd.last < 5000 && Upd.last)
         return
-    ; This page is never an old copy, unlike the files, which GitHub can serve up to 5 minutes late.
-    static turn := 0
-    was := Upd.trouble, Upd.trouble := false
-    Upd.last := A_TickCount, Upd.step := "refs"
-    if (was || Mod(++turn, 20) = 0)     ; the slow way only after trouble, and now and then to be sure: one way that's broken on this PC can't keep it from updating
-        return AskFiles()
-    Fetch("https://github.com/" REPO "/info/refs?service=git-upload-pack&t=" A_TickCount)
+    if (Upd.way > 1 && A_TickCount - Upd.tried > 1800000)        ; now and then see if the better ones work again
+        Upd.way := 1
+    if (Upd.trouble)
+        Upd.way := Mod(Upd.way, 5) + 1
+    Upd.trouble := false, Upd.last := A_TickCount
+    AskWay(Upd.way)
 }
+; Five ways to ask which version is newest. Some get refused on some PCs (on Noah's the page of way 3 always said 404), so a refused one goes
+; straight on to the next, and the one that worked is asked first from then on. Only the last can be old, 5 minutes at most
+AskWay(way) {
+    static apiAt := 0
+    if (way = 1)
+        Upd.tried := A_TickCount
+    if (way = 4) {                      ; 60 times an hour at most
+        if (apiAt && A_TickCount - apiAt < 90000)
+            way := 5
+        else
+            apiAt := A_TickCount
+    }
+    Upd.way := way
+    switch way {
+        case 1: Upd.step := "refs", Fetch("https://github.com/" REPO "/info/refs?service=git-upload-pack", , true)
+        case 2: Upd.step := "feed", Fetch("https://github.com/" REPO "/commits/main.atom?t=" A_TickCount, , true)
+        case 3: Upd.step := "refs", Fetch("https://github.com/" REPO "/info/refs?service=git-upload-pack&t=" A_TickCount)
+        case 4: Upd.step := "api", Fetch("https://api.github.com/repos/" REPO "/commits/main?t=" A_TickCount, "application/vnd.github.sha")
+        default: Upd.sha := "main", Upd.step := "list", Fetch(RawUrl("latest.txt?" A_TickCount))
+    }
+}
+PlainDone() {                           ; not every PC answers the first question right
+    try if Upd.req.WaitForResponse(0)
+        return true
+    try return Upd.req.Status > 0       ; can't be read before the answer is here
+    return false
+}
+NextWay(why) {
+    static said := ""
+    if !InStr(said, "|" Upd.way why)
+        said .= "|" Upd.way why, Log("Update check: way " Upd.way " doesn't work here (" why "), trying the next")
+    if (Upd.way >= 5)
+        return EndUpdate("GitHub said " why)
+    AskWay(Upd.way + 1)
+}
+Asking() => Upd.step = "refs" || Upd.step = "feed" || Upd.step = "api"
 RawUrl(path) => "https://raw.githubusercontent.com/" REPO "/" Upd.sha "/" path      ; from exactly that version, so files never mix
-Fetch(url, accept := "") {
+Fetch(url, accept := "", plain := false) {
     try {
-        Upd.req := ComObject("Msxml2.XMLHTTP.6.0")
+        Upd.plain := plain              ; plain: asks exactly like git does, without the browser's cookies and settings
+        Upd.req := ComObject(plain ? "WinHttp.WinHttpRequest.5.1" : "Msxml2.XMLHTTP.6.0")
         Upd.req.Open("GET", url, true)  ; true: don't wait for it
+        if plain
+            Upd.req.SetRequestHeader("User-Agent", "git/2.45.0")
         if (accept != "")
             Upd.req.SetRequestHeader("Accept", accept)
         try Upd.req.SetRequestHeader("Cache-Control", "no-cache")
         Upd.req.Send(), Upd.since := A_TickCount
         SetTimer UpdateStep, 100
     } catch Error as e
-        EndUpdate("no connection, " e.Message)
+        Asking() ? SetTimer(() => NextWay("no connection"), -50) : EndUpdate("no connection, " e.Message)
 }
 EndUpdate(why := "") {
     if (why != "" && why != Upd.said)   ; the same trouble only once, not every minute
@@ -81,27 +119,28 @@ UpdateStep() {
     Critical                            ; or the menu's animation keeps pushing this back
     if !Upd.req
         return EndUpdate()
-    try done := Upd.req.readyState = 4
-    catch
-        return EndUpdate("no internet") ; tries again in a minute
+    try done := Upd.plain ? PlainDone() : Upd.req.readyState = 4
+    catch {
+        SetTimer UpdateStep, 0
+        return Asking() ? NextWay("no connection") : EndUpdate("no internet")
+    }
     if !done {
-        if (A_TickCount - Upd.since > 30000)
-            EndUpdate("GitHub doesn't answer")
+        if (A_TickCount - Upd.since > (Asking() ? 8000 : 30000)) {
+            SetTimer UpdateStep, 0
+            Asking() ? NextWay("no answer") : EndUpdate("GitHub doesn't answer")
+        }
         return
     }
     SetTimer UpdateStep, 0
     try {
         if (Upd.req.Status != 200)
-            return Upd.step = "refs" ? AskApi() : Upd.step = "api" ? AskFiles() : EndUpdate("GitHub said " Upd.req.Status)
+            return Asking() ? NextWay(Upd.req.Status) : EndUpdate("GitHub said " Upd.req.Status)
         if (Upd.step = "refs")
             ReadRefs(Upd.req.ResponseBody)
-        else if (Upd.step = "api") {
-            if !RegExMatch(Upd.req.ResponseText, "^[0-9a-f]{40}$")
-                return AskFiles()
-            if (Upd.req.ResponseText = Upd.seen)
-                return EndUpdate()
-            Upd.sha := Upd.req.ResponseText, Upd.step := "list", Fetch(RawUrl("latest.txt"))
-        }
+        else if (Upd.step = "feed")
+            RegExMatch(Upd.req.ResponseText, "Commit/([0-9a-f]{40})", &m) ? Newest(m[1]) : NextWay("unreadable")
+        else if (Upd.step = "api")
+            RegExMatch(Upd.req.ResponseText, "^[0-9a-f]{40}$", &m) ? Newest(m[0]) : NextWay("unreadable")
         else if (Upd.step = "list")
             ReadList(Upd.req.ResponseText)
         else
@@ -116,23 +155,13 @@ ReadRefs(body) {
         if !NumGet(text, A_Index - 1, "uchar")
             NumPut("uchar", 32, text, A_Index - 1)
     if !RegExMatch(StrGet(text, size, "CP0"), "([0-9a-f]{40}) refs/heads/main\b", &m)
-        return AskApi()
-    if (m[1] = Upd.seen)                ; nothing happened since last time
+        return NextWay("unreadable")
+    Newest(m[1])
+}
+Newest(sha) {
+    if (sha = Upd.seen)                 ; nothing happened since last time
         return EndUpdate()
-    Upd.sha := m[1], Upd.step := "list", Fetch(RawUrl("latest.txt"))
-}
-; Plan A was refused, which happens on some PCs. GitHub's own service tells the newest version too, 60 times an hour at most.
-AskApi() {
-    static last := 0
-    if (last && A_TickCount - last < 90000)
-        return AskFiles()
-    if !last
-        Log("Update check: the first way doesn't work here (" Upd.req.Status "), using another")
-    last := A_TickCount, Upd.step := "api"
-    Fetch("https://api.github.com/repos/" REPO "/commits/main?t=" A_TickCount, "application/vnd.github.sha")
-}
-AskFiles() {                            ; plan B: look at the files themselves, a few minutes late at worst
-    Upd.sha := "main", Upd.step := "list", Fetch(RawUrl("latest.txt?" A_TickCount))
+    Upd.sha := sha, Upd.step := "list", Fetch(RawUrl("latest.txt"))
 }
 ReadList(text) {
     rows := StrSplit(Trim(text, " `r`n"), "`n", "`r"), v := RegExMatch(rows[1], "^version (\d+(?:\.\d+)+)$", &m) ? m[1] : ""
@@ -140,7 +169,7 @@ ReadList(text) {
         return EndUpdate("the list looks wrong, skipped")
     static told := ""
     if (told != v VERSION)
-        told := v VERSION, Log("Update check: newest is " v " (" SubStr(Upd.sha, 1, 7) "), this is " VERSION)
+        told := v VERSION, Log("Update check: newest is " v " (" SubStr(Upd.sha, 1, 7) ", way " Upd.way "), this is " VERSION)
     if (VerCompare(v, VERSION) <= 0 || v = Upd.bad && A_TickCount - Upd.badAt < 600000) {
         Upd.seen := Upd.sha = "main" ? "" : Upd.sha
         return EndUpdate()
