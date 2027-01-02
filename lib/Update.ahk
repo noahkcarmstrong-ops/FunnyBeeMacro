@@ -1,4 +1,4 @@
-; Updates itself. Every minute it asks GitHub which version is the newest. If there's a newer one, the changed files
+; Updates itself. Every 15 seconds it asks GitHub which version is the newest. If there's a newer one, the changed files
 ; get downloaded in the background and checked (complete, exactly as published, and the new version really starts).
 ; Then they're swapped in: right away when the macro is stopped, or at the hive after selling, and then it goes on.
 ; Your settings, logs and learned things are never touched.
@@ -10,7 +10,7 @@ Restart(goOn := false) {
 }
 global REPO := "noahkcarmstrong-ops/FunnyBeeMacro"
 ; step: refs (which version is newest), list (its files), file (getting them). got: all here, waiting for a good moment
-global Upd := {req: 0, step: "", list: [], at: 0, version: "", sha: "", seen: "", got: false, since: 0, last: 0, bad: "", said: "", state: ""}
+global Upd := {req: 0, step: "", list: [], at: 0, version: "", sha: "", seen: "", got: false, since: 0, last: 0, bad: "", said: "", state: "", trouble: false, badAt: 0}
 
 StartUpdates() {
     Log("Started version " VERSION " from " A_ScriptDir)
@@ -33,13 +33,13 @@ TellLater() {
     else if (ran || A_TickCount - Upd.last > 60000)
         SetTimer(TellLater, 0), Tell("Updated to " VERSION "! " NEWS)
 }
-; Every minute, and right away when you open the menu or stop.
+; Every 15 seconds, and right away when you open the menu or stop.
 UpdateClock() {
     static ran := false
     Critical
     if (Upd.got && !Running)
         InstallUpdate()
-    if (ran && !Running || A_TickCount - Upd.last > 60000)
+    if (ran && !Running || A_TickCount - Upd.last > 15000)
         CheckUpdate()
     ran := Running
 }
@@ -48,8 +48,9 @@ CheckUpdate() {
         return
     ; This page is never an old copy, unlike the files, which GitHub can serve up to 5 minutes late.
     static turn := 0
+    was := Upd.trouble, Upd.trouble := false
     Upd.last := A_TickCount, Upd.step := "refs"
-    if (Mod(++turn, 2) = 0)             ; every other time the other way, so one that's broken on this PC can't keep it from updating
+    if (was || Mod(++turn, 20) = 0)     ; the slow way only after trouble, and now and then to be sure: one way that's broken on this PC can't keep it from updating
         return AskFiles()
     Fetch("https://github.com/" REPO "/info/refs?service=git-upload-pack&t=" A_TickCount)
 }
@@ -60,6 +61,7 @@ Fetch(url, accept := "") {
         Upd.req.Open("GET", url, true)  ; true: don't wait for it
         if (accept != "")
             Upd.req.SetRequestHeader("Accept", accept)
+        try Upd.req.SetRequestHeader("Cache-Control", "no-cache")
         Upd.req.Send(), Upd.since := A_TickCount
         SetTimer UpdateStep, 100
     } catch Error as e
@@ -70,6 +72,7 @@ EndUpdate(why := "") {
         Log("Update: " why), Upd.said := why
     if (why = "")
         Upd.said := ""
+    Upd.trouble := why != ""
     Upd.state := why = "" ? "up to date" : "couldn't check for updates"
     SetTimer UpdateStep, 0
     Upd.req := 0, Upd.step := ""
@@ -136,9 +139,9 @@ ReadList(text) {
     if (v = "")
         return EndUpdate("the list looks wrong, skipped")
     static told := ""
-    if (told != v Upd.sha)
-        told := v Upd.sha, Log("Update check: newest is " v " (" SubStr(Upd.sha, 1, 7) "), this is " VERSION)
-    if (VerCompare(v, VERSION) <= 0 || v = Upd.bad) {
+    if (told != v VERSION)
+        told := v VERSION, Log("Update check: newest is " v " (" SubStr(Upd.sha, 1, 7) "), this is " VERSION)
+    if (VerCompare(v, VERSION) <= 0 || v = Upd.bad && A_TickCount - Upd.badAt < 600000) {
         Upd.seen := Upd.sha = "main" ? "" : Upd.sha
         return EndUpdate()
     }
@@ -192,7 +195,7 @@ InstallUpdate(again := false, place := 0) {
     Upd.got := false, code := 1
     try code := RunWait(ENGINE ' /ErrorStdOut /validate "' A_ScriptDir '\update\FunnyBeeMacro.ahk"', , "Hide")
     if (code != 0) {
-        Upd.bad := Upd.version, place && HoldMouse()
+        Upd.bad := Upd.version, Upd.badAt := A_TickCount, place && HoldMouse()
         return EndUpdate("version " Upd.version " doesn't start here, so I keep this one")
     }
     SetTimer SelfUpdate, 0
