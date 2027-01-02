@@ -144,3 +144,8 @@ Pine Tree: 4 full bags, 4 home and sold, right direction after all 6 resets, 1 o
 ## Jan 1, 22:45: quest not pinned (fixed in 0.48.18)
 Three clicks on the quest button did nothing (most likely too short, down and up at once), and it went farming with the old pin. Real presses now, 6 tries,
 and the whole pinning once more when it failed. Pretend game with 12% of clicks lost: 9 of 9 quests right, menu always open after 3 tries at most.
+
+## Jan 1, 23:52: flew to Mountain Top once more with that task already done (fixed in 0.48.19)
+The bar was full right when it left the hive, and it only checked the menu one trip later. Now it makes sure before leaving. Same 6 pretend quests:
+old version 4 useless trips (72 trips), new one 0 (66 trips). Also fixed: a crash on a quest line that couldn't be read at all (23:42 and 23:53).
+Real game: Mountain Top 20 million finished by itself, then went on to Dandelion. Pinning with 0.48.18 had no missed click anymore.

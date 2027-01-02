@@ -256,6 +256,15 @@ Progress(q) {
 }
 ; It looks like this task is finished. Three times in a row, over 4 seconds, and it goes off the list until the menu was read. When the menu said
 ; no before, it takes the menu's word and doesn't ask again every minute
+; Did the last look at the small list say that a task of this quest might be done?
+LooksDone() {
+    for title in Quest.all ? [Quest.active] : [Quest.title]
+        if (q := FindSame(QTab.list, title))
+            for k in q.tasks
+                if (k.pct < 100 && k.HasProp("away") && k.away && !(k.HasProp("sure") && A_TickCount - k.sure < 240000))
+                    return true
+    return false
+}
 Doubt(k) {
     if (k.HasProp("sure") && A_TickCount - k.sure < 240000)
         return
