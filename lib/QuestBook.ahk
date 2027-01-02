@@ -108,3 +108,43 @@ BookQuest(title) {
     }
     return best && off <= Max(1, StrLen(best.low) // 6) ? {name: best.name num, who: best.who} : 0
 }
+
+; Which zones Black Bear's quests ask for and how much, from the Bee Swarm wiki (January 2027) and the quests in the game. Only used when a task
+; can't be read: then the quest's name and the amount say what it must be
+global QUEST_ASKS := Map(
+    "Sunflower Start", "Sunflower 100", "Dandelion Deed", "Dandelion 250", "Into The Blue", "Blue Flower 1000",
+    "Variety Fetcher", "Mushroom 1000|Clover 1000|Blue Flower 1000", "Bamboo Boogie", "Bamboo 4000", "Cobweb Sweeper", "Spider 6000",
+    "Leisure Loot", "Sunflower 3000|Dandelion 3000|Mushroom 3000|Blue Flower 3000", "Pineapple Picking", "Pineapple 13000", "Weed Wacker", "Strawberry 10000|Bamboo 10000|Clover 10000",
+    "Spirit of Springtime", "Strawberry 30000|Sunflower 30000", "Weed Wacker 2", "Dandelion 40000|Bamboo 40000", "Lucky Landscaping", "Clover 100000",
+    "Pink Pineapples", "Pineapple 80000", "Blue Mushrooms", "Blue Flower 100000|Mushroom 100000", "Cobweb Sweeper 2", "Spider 250000",
+    "Pumpkin Plower", "Pumpkin 315000", "Bouncing Around Biomes", "Cactus 180000|Pine Tree 180000", "Blue Pineapples", "Pineapple 200000",
+    "Rose Request", "Rose 450000", "Search For The White Clover", "Clover 200000", "Stomping Grounds", "Sunflower 100000|Dandelion 100000|Mushroom 100000|Blue Flower 100000",
+    "Collecting Cliffside", "Strawberry 250000|Spider 250000|Bamboo 250000", "Mountain Meandering", "Rose 275000|Pine Tree 275000|Pumpkin 275000|Cactus 275000|Pineapple 275000", "High Altitude", "Clover 500000|Mountain Top 750000",
+    "Blissfully Blue", "Bamboo 800000|Blue Flower 500000", "Rouge Round-up", "Rose 900000|Strawberry 700000|Cactus 400000", "White As Snow", "Pineapple 700000|Spider 400000|Dandelion 300000",
+    "Solo On The Stump", "Stump 1000000", "Colorful Craving", "Pine Tree 1000000|Mushroom 600000", "Pumpkins, Please!", "Pumpkin 2000000",
+    "Smorgasbord", "Sunflower 500000|Clover 500000|Bamboo 500000|Pineapple 500000|Cactus 500000|Rose 500000|Mountain Top 500000", "White Clover Redux", "Clover 3000000", "Strawberry Field Forever", "Strawberry 6000000",
+    "Tasting The Sky", "Mountain Top 3000000|Sunflower 1000000", "Whispy and Crispy", "Cactus 4750000|Dandelion 1500000", "Walk Through The Woods", "Pine Tree 8000000|Bamboo 5000000",
+    "Get Red-y", "Clover 4000000|Stump 1500000", "One Stop On The Tip Top", "Mountain Top 15000000", "Blue Mushrooms 2", "Blue Flower 6000000|Mushroom 6000000",
+    "Pretty Pumpkins", "Pumpkin 10000000|Rose 12500000", "Black Bear, Why?", "Cactus 10000000|Spider 6000000|Clover 4000000", "Bee A Star", "Mountain Top 15000000|Pine Tree 8000000|Rose 8000000|Stump 3000000|Pineapple 3000000|Sunflower 3000000",
+    "Bamboo Boogie 2: Bamboo Boogaloo", "Bamboo 30000000", "Rocky Red Mountain", "Mountain Top 20000000|Dandelion 10000000", "Bubble Trouble", "Stump 10000000|Blue Flower 10000000",
+    "Sweet and Sour", "Pineapple 60000000|Mushroom 30000000", "Rare Red Clover", "Clover 40000000", "Low Tier Treck", "Strawberry 12000000|Spider 12000000|Bamboo 12000000|Blue Flower 12000000|Mushroom 12000000|Dandelion 12000000|Sunflower 12000000",
+    "Okey-Pokey", "Rose 50000000|Cactus 50000000", "Capsaicin Collector", "Pepper 120000000|Spider 50000000|Dandelion 20000000", "Mountain Mix", "Mountain Top 200000000",
+    "You Blue It", "Blue Flower 50000000", "Variety Fetcher 2", "Pepper 100000000|Pineapple 100000000|Strawberry 100000000|Pine Tree 100000000", "Getting Stumped", "Stump 300000000",
+    "Weed Wacker 3", "Pepper 400000000|Bamboo 200000000|Clover 100000000", "All-Whitey Then", "Spider 60000000|Dandelion 40000000|Cactus 10000000", "Red Delicacy", "Strawberry 150000000|Pumpkin 50000000|Coconut 25000000",
+    "Boss Battles", "Coconut 600000000|Stump 600000000")
+; All the zones a quest can ask for: [{f, need}]. Brown Bear's have them in their name
+AsksOf(title) {
+    out := []
+    if RegExMatch(title, "^Brown Bear: (.+)$", &m) {
+        loop parse m[1], "-"
+            for i, part in BROWN_PARTS
+                if (part = A_LoopField && i > 4)
+                    out.Push({f: ["Sunflower", "Dandelion", "Mushroom", "Blue Flower", "Clover", "Bamboo", "Spider", "Strawberry", "Pineapple", "Stump", "Cactus", "Pumpkin", "Pine Tree", "Rose", "Mountain Top", "Coconut", "Pepper"][i - 4], need: 0})
+        return out
+    }
+    for name, asks in QUEST_ASKS
+        if (name = title)
+            loop parse asks, "|"
+                cut := InStr(A_LoopField, " ", , -1), out.Push({f: SubStr(A_LoopField, 1, cut - 1), need: Integer(SubStr(A_LoopField, cut + 1))})
+    return out
+}

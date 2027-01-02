@@ -101,3 +101,9 @@ Only trips in the real game. A new way starts again at 0. "Lost" counts every ti
 Noah claimed his hive himself, so its number was unknown. Landed between hive 2 and 3, his was 2. The search for an unknown hive only went left
 of where it landed. Now it looks at all six on both sides, closest first, and remembers where it found yours. Simulated: old code missed 89 of
 450 cases, new code 0. Not tried in the real game yet.
+
+## Jan 1, 20:08: stopped a quest at 21.6 of 30 million (fixed in 0.48.11)
+Bamboo Boogie 2. A second look at the small quest list read "the Bamboo Field" as "BQoo", because the green of the bar ended right at that word.
+It believed that over the quest menu and stopped. Now: that edge is taken out before reading (61 of 61 edge spots right, was 28), what the quest
+menu said wins, Black Bear's and Brown Bear's quests know which zones they can ask for, and it reads the quest menu again before it ever stops.
+All 99 real tasks from the day's log still come out the same. Not tried in the real game yet.

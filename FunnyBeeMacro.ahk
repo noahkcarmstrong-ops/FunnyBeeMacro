@@ -62,7 +62,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\OldWays.ahk
 #Include lib\Scene.ahk
 
-global VERSION := "0.48.10"
+global VERSION := "0.48.11"
 global NEWS := "Much faster ways home: short cuts, the blue and yellow cannon, and straight to your own hive. Gets unstuck by itself way more often. New menu with tabs: click your zone and see all your quests with progress bars."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Most optimal", "Figure 8", "Sweep", "Snake", "X snake", "Corner snake", "Squares", "Diamonds", "Lines"]
@@ -2109,6 +2109,14 @@ FarmTrip() {
         if (Quest.gone && ConfirmDone())
             return true
         if VisitSpot()                  ; a free place a quest asks for, like the Wealth Clock
+            return true
+        if !PickJob() {                 ; never stop because of one bad look. The quest menu is the clearest, so read that first
+            Log("It looks like the rest needs you. Reading the quest menu once more to be sure")
+            WholeList(0), QuestTick(true)
+            if (q := QuestNow([]))
+                Quest.tasks := q.tasks
+        }
+        if !Quest.tasks.Length          ; it's done after all. The next round hands it in or stops
             return true
         if !PickJob()
             throw StopRun("The rest needs you: " Quest.tasks[1].text WhyNot(Quest.tasks[1]))

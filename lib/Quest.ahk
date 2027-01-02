@@ -176,9 +176,11 @@ ReadTask(t) {
         best := 2
         for f in FIELDS {
             off := Near(text, (f = "Spider" || f = "Rose") ? f " Field" : f) - StrLen(f) / 100
-            if (off < best)
+            if (off < best && off <= (StrLen(f) > 6 ? 2 : 1))       ; "over" out of Sunflower isn't Clover
                 best := off, t.fields := [f]
         }
+        if (!t.fields.Length && (f := ClosestField(text)) != "")
+            t.fields := [f]
         if !t.fields.Length {
             if RegExMatch(text, "i)\bred\b")
                 t.color := "Red"
@@ -213,6 +215,20 @@ Near(text, word) {
     return best
 }
 
+; "Pollen from BQoo": whatever it says there, it can only be one of the zones. The one that looks most like it, if that's clear
+ClosestField(text) {
+    if !RegExMatch(text, "i)from (?:the )?([a-z][a-z '.]{2,24}?)(?: (?:field|patch|forest)\b.*|[\s.,]*[\d|/\\].*|\W*)$", &m)
+        return ""
+    word := RegExReplace(StrLower(m[1]), "[^a-z]"), best := "", off := 9, next := 9
+    for f in FIELDS {
+        name := RegExReplace(StrLower(f), "[^a-z]"), n := Letters(word, name) / Max(StrLen(word), StrLen(name))
+        if (n < off)
+            next := off, off := n, best := f
+        else
+            next := Min(next, n)
+    }
+    return off <= 0.5 && next - off >= 0.2 ? best : ""
+}
 ; ---------------------------------------------------------------- choosing
 CanDo(q) {
     if !q.tasks.Length
