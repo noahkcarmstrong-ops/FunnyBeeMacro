@@ -139,7 +139,7 @@ is from Jan 1, 14:57, not from tonight's updates. After a reset you always look 
 wall there (Natro Macro checks it first too). On every logged look around: tonight's three right, was none. Not seen in the real game yet.
 
 ## Jan 1, 22:28 to 22:43: 0.48.17 in the real game
-Pine Tree: 4 full bags, 4 home and sold, right direction after all 7 resets, 1 of 6 flights there missed, then flew again. First real proof for the bear and hive fixes.
+Pine Tree: 4 full bags, 4 home and sold, right direction after all 6 resets, 1 of 6 flights there missed, then flew again. First real proof for the bear and hive fixes.
 
 ## Jan 1, 22:45: quest not pinned (fixed in 0.48.18)
 Three clicks on the quest button did nothing (most likely too short, down and up at once), and it went farming with the old pin. Real presses now, 6 tries,
