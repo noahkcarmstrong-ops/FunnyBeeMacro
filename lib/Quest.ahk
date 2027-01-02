@@ -511,6 +511,26 @@ ConfirmDone() {
     return true
 }
 ; Looks at the quest list now and then while farming. Returns true when it's time to leave the field.
+; A glance at the quest that's pinned on the side, every 2 seconds and without standing still. It only looks how full the bars are, so that takes
+; no time. True when one just got full or went away, so it knows right when to stop
+BarsChanged() {
+    static at := 0, was := "", odd := 0
+    if (A_TickCount - at < 2000)
+        return false
+    at := A_TickCount, UpdateWindow(), bmp := Grab(windowX "|" windowY "|" Min(windowWidth, 420) "|" windowHeight), bars := full := 0
+    for q in ReadBoxes(bmp, false)
+        for t in q.tasks
+            bars++, full += t.pct >= 100
+    Gdip_DisposeImage(bmp), now := bars " " full
+    if (now = was)
+        return (odd := 0, false)
+    if (++odd < 2)                      ; something can hang in front of it for a moment, so it has to look the same twice
+        return false
+    first := was = "", was := now, odd := 0
+    if !first
+        Log("The quest's bars changed, looking right away")
+    return !first
+}
 QuestTick(force := false) {
     if !Quest.on
         return false
@@ -538,6 +558,8 @@ QuestTick(force := false) {
                     return true
                 break
             }
+    if (!force && BarsChanged())        ; a task just finished: look properly, right now
+        Quest.last := 0
     if (!force && A_TickCount - Quest.last < (Quest.gone || Quest.missing ? 1500 : 15000))
         return false
     if (Dirs != "")

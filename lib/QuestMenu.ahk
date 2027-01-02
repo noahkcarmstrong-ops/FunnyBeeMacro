@@ -286,10 +286,17 @@ PinOnly(title) {
     Status(title = "" ? "Unpinning your quests" : "Pinning " title), Steer("")
     if !OpenQuests()
         return false
-    PointAt(150, offsetY + 300)
-    loop 50
+    PointAt(150, offsetY + 300), Nap(30), page := StillMenu(), t0 := A_TickCount
+    loop 3
         Click("WheelUp 1"), Nap(12)
-    Nap(450), before := "", same := 0, found := title = "", clicks := Map(), old := PinnedQuest, freed := old = ""
+    Gdip_DisposeImage(page.bmp), up := StillMenu(page.rows)
+    if (RowsFit(page.rows, up.rows, 0) < 0.97) {        ; not at the top yet
+        loop 45
+            Click("WheelUp 1"), Nap(12)
+        Gdip_DisposeImage(up.bmp), up := StillMenu()
+    }
+    Gdip_DisposeImage(up.bmp), rows := up.rows, jump := Max(1, Min(5, (rows.Length - 150) // Round(100 / UiSize)))      ; big jumps, a good piece stays in sight
+    before := "", same := 0, found := title = "", clicks := Map(), old := PinnedQuest, freed := old = ""
     loop 90 {
         UpdateWindow(), bmp := Grab(windowX "|" windowY "|" windowWidth "|" windowHeight), now := "", click1 := 0
         for q in ReadMenu(bmp, false) {
@@ -314,9 +321,11 @@ PinOnly(title) {
         same := now = before ? same + 1 : 0, before := now
         if (same >= 2)
             break
-        Click("WheelDown 1"), Nap(same ? 450 : 330)
+        loop jump
+            Click("WheelDown 1"), Nap(12)
+        page := StillMenu(rows), rows := page.rows, Gdip_DisposeImage(page.bmp)
     }
-    CloseQuests()
+    CloseQuests(), Log("Looking through your quests to pin it took " Round((A_TickCount - t0) / 1000, 1) " s")
     Log(!found ? "Couldn't find " title " to pin it" : title = "" ? "Nothing pinned" : "Pinned only " title)
     static missed := 0
     missed := found ? 0 : missed + 1, PinnedQuest := found || missed >= 3 ? title : "?"
