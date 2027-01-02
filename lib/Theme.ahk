@@ -26,6 +26,14 @@ ApplyTheme(name := "") {
         ThemeHud()
 }
 T_(rgb) => Theme.map.Has(rgb) ? Theme.map[rgb] : rgb
+; A card you point at. In the plain themes it only gets a touch lighter, or darker on white, so the words stay easy to read
+Lit(rgb, hot, on := false) => Theme.flat ? Mix(rgb, Theme.name = "White" ? 0x000000 : 0xFFFFFF, (Theme.name = "White" ? 0.05 : 0.09) * hot) : on ? rgb : Mix(rgb, 0xFFFFFF, hot)
+; The plain themes don't bounce, slide or squash. Things are where they belong at once and fade in, that's all
+Calm(sp, to) {
+    if Theme.flat
+        sp.v := to, sp.s := 0
+    sp.to := to
+}
 NextTheme() => StepRow(C["Theme"], 1)
 ; The box over the game gets the same colors
 ThemeHud() {

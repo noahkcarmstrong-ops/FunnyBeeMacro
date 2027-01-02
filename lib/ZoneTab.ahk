@@ -35,10 +35,11 @@ PaintZones(gfx, y, open) {
     PaintBtn(gfx, Pick.back, 288, y, 58, 25, 11, a)
     for b in Pick.cards {
         col := Mod(A_Index - 1, 3), row := (A_Index - 1) // 3, can := CanEnter(b.zone), on := S[Pick.key] = b.zone
-        lift := 2 * b.hot.v - 3 * b.press.v + 1.5 * b.wob.v, x := 12 + col * 113, yy := y + 35 + row * 64, aa := can ? a : a * 0.5
+        lift := Theme.flat ? 0 : 2 * b.hot.v - 3 * b.press.v + 1.5 * b.wob.v, x := 12 + col * 113, yy := y + 35 + row * 64, aa := can ? a : a * 0.5
         b.x := x, b.y := yy, b.w := 109, b.h := 58
-        RoundBox(gfx, 0x5A4306, x + 1, yy + 4, 107, 57, 12, 60 * aa / 255)
-        RoundBox(gfx, on ? 0xC9F58A : Mix(0xFFF9CF, 0xFFFFFF, b.hot.v), x, yy - lift, 109, 57, 12, aa)
+        if !Theme.flat
+            RoundBox(gfx, 0x5A4306, x + 1, yy + 4, 107, 57, 12, 60 * aa / 255)
+        RoundBox(gfx, Lit(on ? 0xC9F58A : 0xFFF9CF, b.hot.v, on), x, yy - lift, 109, 57, 12, aa)
         ZonePicture(gfx, b.zone, x + 4, yy + 5 - lift, 36, 47, aa)
         size := StrLen(b.zone) > 8 ? 11 : 12, two := InStr(b.zone, " ")
         if two {
