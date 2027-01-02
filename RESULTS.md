@@ -96,3 +96,8 @@ Only trips in the real game. A new way starts again at 0. "Lost" counts every ti
 - [ ] The Roblox menu opening by itself: last seen 16:23, cause unknown.
 - [ ] Mushroom, Sunflower, Clover, Spider sometimes not recognised when lost (it knows it isn't sure, so it resets).
 - Fresh count since 18:15: 20 of 22.
+
+## Jan 1, 19:31: Mountain Top, full bag lost one hive away (fixed in 0.48.7)
+Noah claimed his hive himself, so its number was unknown. Landed between hive 2 and 3, his was 2. The search for an unknown hive only went left
+of where it landed. Now it looks at all six on both sides, closest first, and remembers where it found yours. Simulated: old code missed 89 of
+450 cases, new code 0. Not tried in the real game yet.
