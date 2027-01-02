@@ -137,3 +137,10 @@ other ways only after trouble. Three real updates against a pretend GitHub: 12.0
 Hive 1, next to the red cannon. The quick check didn't see its gold (reason not known), and the full look around then picked one step too far. That code
 is from Jan 1, 14:57, not from tonight's updates. After a reset you always look at your own hive, so now that direction counts unless there's hardly any
 wall there (Natro Macro checks it first too). On every logged look around: tonight's three right, was none. Not seen in the real game yet.
+
+## Jan 1, 22:28 to 22:43: 0.48.17 in the real game
+Pine Tree: 4 full bags, 4 home and sold, right direction after all 7 resets, 1 of 6 flights there missed, then flew again. First real proof for the bear and hive fixes.
+
+## Jan 1, 22:45: quest not pinned (fixed in 0.48.18)
+Three clicks on the quest button did nothing (most likely too short, down and up at once), and it went farming with the old pin. Real presses now, 6 tries,
+and the whole pinning once more when it failed. Pretend game with 12% of clicks lost: 9 of 9 quests right, menu always open after 3 tries at most.
