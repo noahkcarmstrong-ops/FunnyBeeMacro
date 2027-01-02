@@ -1,7 +1,7 @@
 ﻿; The menu. Everything is drawn by hand so it can move: buttons are little springs, values slide in
 ; from the side you clicked, rows drop in when it opens, and a bee flies loops in the corner.
 global Ui := {rows: [], btns: [], fonts: Map(), brushes: Map(), hover: 0, down: 0, edit: 0, t: 0, shown: 0
-    , h: 0, tab: "Farm", bee: {x: 60, y: 22, trail: []}, drops: [], sparks: [], tip: "", hook: 0, w: 360, busy: 0, anim: false, home: 0, icon: 0, mdc: 0, gfx: 0, now: 0, drew: 0, pump: 0, painting: false, clear: false}
+    , h: 0, tab: "Farm", bee: {x: 60, y: 22, trail: []}, drops: [], sparks: [], tip: "", hook: 0, w: 360, busy: 0, anim: false, home: 0, icon: 0, mdc: 0, gfx: 0, now: 0, drew: 0, pump: 0, painting: false, clear: false, back: 0, high: 0}
 global MENU_ROWS := []
 
 ; ---- small helpers
@@ -75,7 +75,7 @@ Write_(gfx, text, x, y, w, h, size, rgb, alpha := 255, align := 1) {
                 break
         if !family
             DllCall("gdiplus\GdipGetGenericFontFamilySansSerif", "ptr*", &family)
-        Ui.fonts["family"] := family
+        Ui.fonts["family"] := family, Ui.high := HowHigh()
     }
     if !Ui.fonts.Has(size) {
         DllCall("gdiplus\GdipCreateFont", "ptr", Ui.fonts["family"], "float", size, "int", 1, "int", 2, "ptr*", &font := 0)
@@ -87,6 +87,7 @@ Write_(gfx, text, x, y, w, h, size, rgb, alpha := 255, align := 1) {
         DllCall("gdiplus\GdipSetStringFormatLineAlign", "ptr", fmt, "int", 1)
         Ui.fonts["a" align] := fmt
     }
+    y += Ui.high * size                 ; to the real middle
     rect := Buffer(16)
     if (Theme.glass && (T_(rgb) >> 8 & 255) > 150) {     ; a soft shadow, so white stays readable on anything
         NumPut("float", x + 0.3, "float", y + 1, "float", w, "float", h, rect)
@@ -98,6 +99,21 @@ Write_(gfx, text, x, y, w, h, size, rgb, alpha := 255, align := 1) {
     DllCall("gdiplus\GdipDrawString", "ptr", gfx, "wstr", text, "int", -1, "ptr", Ui.fonts[size], "ptr", rect, "ptr", Ui.fonts["a" align], "ptr", Brush(rgb, alpha))
 }
 
+; Fonts hang their capitals higher or lower than the middle of a line. This draws one big H and looks how far off it is, for letters of size 1
+HowHigh() {
+    bmp := Gdip_CreateBitmap(200, 200), g1 := Gdip_GraphicsFromImage(bmp), Gdip_GraphicsClear(g1, 0xFF000000), Gdip_SetTextRenderingHint(g1, 4)
+    Write_(g1, "H", 0, 0, 200, 200, 100, 0xFEFEFE), Gdip_DeleteGraphics(g1), top := low := 0
+    loop 199 {
+        y := A_Index
+        loop 40
+            if ((Gdip_GetPixel(bmp, A_Index * 5 - 1, y) & 255) > 128) {
+                top := top || y, low := y
+                break
+            }
+    }
+    Gdip_DisposeImage(bmp)
+    return top ? Max(-0.25, Min(0.25, (100 - (top + low) / 2) / 100)) : 0
+}
 ; ---- building
 NoQuest(*) => S["Quest"] = "Off"
 BuildMenu() {
@@ -132,7 +148,7 @@ BuildMenu() {
     Ui.h := Spring(TargetHeight(), 300, 26)
     Menu1.OnEvent("Close", (*) => ExitApp())
     OnMessage(0x200, MenuMove), OnMessage(0x201, MenuDown), OnMessage(0x203, MenuDown), OnMessage(0x202, MenuUp)
-    OnMessage(0x5FE, FramePump), OnMessage(0x112, MenuCommand), OnMessage(0x0F, MenuPaint), OnMessage(0x14, (w, l, m, hwnd) => hwnd = Menu1.Hwnd ? 1 : "")
+    OnMessage(0x47, (w, l, m, hwnd) => IsSet(Menu1) && Menu1 && hwnd = Menu1.Hwnd ? BackFollow() : ""), OnMessage(0x5FE, FramePump), OnMessage(0x112, MenuCommand), OnMessage(0x0F, MenuPaint), OnMessage(0x14, (w, l, m, hwnd) => hwnd = Menu1.Hwnd ? 1 : "")
     try DllCall("dwmapi\DwmSetWindowAttribute", "ptr", Menu1.Hwnd, "int", 33, "int*", 2, "int", 4)      ; round corners and a shadow on Windows 11
     ApplyTheme(S["Theme"])
     Menu1.Show("w" P(Ui.w) " h" P(Ui.h.v))
@@ -182,9 +198,9 @@ ShapeMenu() {
     Menu1.GetPos(, , &w0, &h0)
     if (w0 != w || h0 != h)
         Menu1.Move(, , w, h)
-    if (Theme.flat && !Theme.glass)
+    if Theme.flat
         return DllCall("SetWindowRgn", "ptr", Menu1.Hwnd, "ptr", 0, "int", 0)
-    rgn := DllCall("CreateRoundRectRgn", "int", 0, "int", 0, "int", w + 1, "int", h + 1, "int", round1 := P(Theme.glass ? 2 * (GLASS_R + 1) : 24), "int", round1, "ptr")
+    rgn := DllCall("CreateRoundRectRgn", "int", 0, "int", 0, "int", w + 1, "int", h + 1, "int", round1 := P(24), "int", round1, "ptr")
     DllCall("SetWindowRgn", "ptr", Menu1.Hwnd, "ptr", rgn, "int", 0)
 }
 
@@ -275,10 +291,11 @@ HideMenu() {
     Menu1.GetPos(&x, &y, &w, &h)
     Ui.home := [x, y]                   ; it comes back exactly here
     Swoop(x, y, w, h, false)
-    WinSetTransparent 0, Menu1          ; put it back to full size while nobody can see it
+    if !Theme.glass
+        WinSetTransparent 0, Menu1      ; put it back to full size while nobody can see it
     Menu1.Move(x, y, w, h)
     Menu1.Minimize()
-    Ui.anim := false
+    Ui.anim := false, BackFollow()
 }
 ShowMenu() {
     if (Ui.anim || WinGetMinMax(Menu1) != -1)
@@ -287,7 +304,8 @@ ShowMenu() {
     MonitorGetWorkArea(, , , , &floor)
     if (my >= floor)                    ; you clicked the taskbar, so that's where the icon is
         Ui.icon := mx
-    WinSetTransparent 0, Menu1
+    if !Theme.glass
+        WinSetTransparent 0, Menu1
     Menu1.Restore()
     Menu1.GetPos(&x, &y)
     if Ui.home
@@ -298,7 +316,8 @@ ShowMenu() {
     Ui.shown := Tick() - 5000
     Swoop(x, y, w, h, true)
     Menu1.Move(x, y, w, h)
-    WinSetTransparent "Off", Menu1
+    if !Theme.glass
+        WinSetTransparent "Off", Menu1
     Ui.anim := false
     ShapeMenu(), Wake(), StreamCheck()
     for b in Theme.flat && !Theme.glass ? [] : Ui.btns                    ; the landing makes every button jiggle a little
@@ -521,6 +540,8 @@ DrawMenu() {
     Blit()
 }
 Blit() {
+    if Theme.glass
+        return (GlassBlit(), BackFollow())
     hdc := DllCall("GetDC", "ptr", Menu1.Hwnd, "ptr")
     BitBlt(hdc, 0, 0, P(Ui.w), P(Ui.h.v), Ui.mdc, 0, 0)
     DllCall("ReleaseDC", "ptr", Menu1.Hwnd, "ptr", hdc)
@@ -743,7 +764,7 @@ PaintRow(gfx, row, y, open) {
     Write_(gfx, text, x + dx + row.dir * (1 - s1) * far, y, w, 28, 15, 0x1F2A30, a * Max(0, Min(1, Theme.flat ? s1 * 2 - 0.9 : s1 * 1.5)))
     Unclip(gfx, keep)
     if row.list {
-        PaintBtn(gfx, row.left, 126 + dx, y, 31, 25, 10, a, -1), PaintBtn(gfx, row.right, 313 + dx, y, 31, 25, 10, a, 1)
+        PaintBtn(gfx, row.left, 126 + dx, y + (Theme.flat ? 1.5 : 0), 31, 25, 10, a, -1), PaintBtn(gfx, row.right, 313 + dx, y + (Theme.flat ? 1.5 : 0), 31, 25, 10, a, 1)
     } else {
         hint := row.d.key = "GoalAmount" ? (S["Goal"] = HoneyGoal ? "honey" : S["Goal"] = "Bags" ? "bags" : "minutes") : row.d.hint
         Write_(gfx, hint, 138 + w + dx, y, 206 - w, 28, 13, 0x7A6B12, a, 0)
@@ -759,7 +780,9 @@ PaintBtn(gfx, b, x, y, w, h, r, a, arrow := 0) {
     if Theme.flat {                     ; no lip and no shine: a clean shape that gets a little lighter and gives in when pressed
         dip := 0, fx := x + dip, fy := y + dip, fw := w - 2 * dip, h -= 2 * dip, r := Min(r, 9), off := b.face = 0xF7E98A
         RoundBox(gfx, Mix(b.face, Theme.name = "White" && off ? 0x000000 : 0xFFFFFF, 0.12 * hot + 0.14 * down), fx, fy, fw, h, r, a)
-        ink := off ? Theme.offInk : b.ink, size := b.kind = "big" ? 17 : b.text = "×" || b.text = "–" ? 17 : b.kind = "tab" || b.kind = "chip" ? 12 : 14
+        ink := off ? Theme.offInk : b.ink, size := b.kind = "big" ? 17 : b.kind = "tab" || b.kind = "chip" ? 12 : 14
+        if (b.text = "×" || b.text = "–")
+            return Cross(gfx, b.text, fx + fw / 2, fy + h / 2, ink, a)
         if !arrow
             return Write_(gfx, b.text, fx, fy, fw, h, size, ink, a)
         cx := fx + fw / 2, cy := fy + h / 2, z := 4.4

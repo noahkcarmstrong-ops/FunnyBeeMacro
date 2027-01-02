@@ -53,7 +53,7 @@ FlatTitle(gfx) {
     if !Theme.glass
         Gdip_FillRectangle(gfx, Brush(Theme.head), 0, 0, Ui.w + 2, 46), Gdip_FillRectangle(gfx, Brush(Theme.line), 0, 45.5, Ui.w + 2, 1)
     Write_(gfx, "Funny Bee Macro", 18, 0, 210, 46, 17, Theme.title, 255, 0)
-    PaintBtn(gfx, Ui.min, 276, 10, 32, 26, 9, 255), PaintBtn(gfx, Ui.close, 314, 10, 32, 26, 9, 255)
+    PaintBtn(gfx, Ui.min, 279, 9, 28, 28, 14, 255), PaintBtn(gfx, Ui.close, 314, 9, 28, 28, 14, 255)
 }
 ; ---------------------------------------------------------------- Liquid Glass
 ; Windows blurs what's behind the menu, and everything on it is clear glass: a bright edge where the light hits, a shine on top, and a drop
@@ -75,21 +75,51 @@ Solid(c) {
         out |= Round((0x1B2330 >> sh & 255) * (1 - k / 255) + (c >> sh & 255) * k / 255) << sh
     return out
 }
-; Asks Windows to blur what's behind the menu. Not there on this PC? Then the glass gets a dark background of its own
+; The glass is a picture that's see-through dot by dot, so its edge can be round and smooth. Windows' blur always has its own small corners, so
+; that sits in a second, slightly smaller window right behind it, where its corners don't stick out. No blur on this PC? Then a dark background
 GlassWindow(on) {
     static was := false
     if (on = was)
         return
     was := on, Ui.clear := false
-    try {
-        NumPut("int", on ? -1 : 0, "int", on ? -1 : 0, "int", on ? -1 : 0, "int", on ? -1 : 0, edge := Buffer(16))
-        hr := DllCall("dwmapi\DwmExtendFrameIntoClientArea", "ptr", Menu1.Hwnd, "ptr", edge)
-        NumPut("int", on ? 3 : 0, "int", 0, "uint", 0x10201810, "int", 0, how := Buffer(16))
-        NumPut("int", 19, "int", 0, "ptr", how.Ptr, "uptr", 16, ask := Buffer(24, 0))
-        Ui.clear := DllCall("user32\SetWindowCompositionAttribute", "ptr", Menu1.Hwnd, "ptr", ask) && !hr && on
+    try DllCall("dwmapi\DwmSetWindowAttribute", "ptr", Menu1.Hwnd, "int", 33, "int*", on ? 1 : 2, "int", 4)
+    if !on {
+        WinSetExStyle "-0x80000", Menu1
+        if Ui.back
+            Ui.back.Destroy(), Ui.back := 0
+        return
     }
-    if on
-        Log("Liquid Glass on Windows " A_OSVersion ": " (Ui.clear ? "Windows blurs the background" : "no blur on this PC, so a dark background"))
+    WinSetTransparent "Off", Menu1
+    WinSetExStyle "+0x80000", Menu1
+    Ui.back := Gui("+AlwaysOnTop -Caption +ToolWindow +E0x08000020 -DPIScale", "Funny Bee glass"), Ui.back.BackColor := "000000"
+    try {
+        DllCall("dwmapi\DwmSetWindowAttribute", "ptr", Ui.back.Hwnd, "int", 33, "int*", 2, "int", 4)
+        NumPut("int", 3, "int", 0, "uint", 0, "int", 0, how := Buffer(16)), NumPut("int", 19, "int", 0, "ptr", how.Ptr, "uptr", 16, ask := Buffer(24, 0))
+        Ui.clear := DllCall("user32\SetWindowCompositionAttribute", "ptr", Ui.back.Hwnd, "ptr", ask) != 0
+    }
+    Log("Liquid Glass on Windows " A_OSVersion ": " (Ui.clear ? "Windows blurs the background" : "no blur on this PC, so a dark background"))
+    StreamCheck()
+}
+; Keeps the blur right behind the glass, wherever that goes
+BackFollow(*) {
+    static last := ""
+    if (!Ui.back || !Ui.clear)
+        return
+    if (WinGetMinMax(Menu1) = -1 || !DllCall("IsWindowVisible", "ptr", Menu1.Hwnd)) {
+        if (last != "")
+            Ui.back.Hide(), last := ""
+        return
+    }
+    Menu1.GetPos(&x, &y, &w, &h), in1 := P(GLASS_IN + (VerCompare(A_OSVersion, "10.0.22000") >= 0 ? 4 : 7)), now := x " " y " " w " " h
+    if (now = last && DllCall("GetWindow", "ptr", Menu1.Hwnd, "uint", 2, "ptr") = Ui.back.Hwnd)
+        return
+    last := now         ; behind the menu, without taking the keyboard: 0x50 = show it, don't activate
+    DllCall("SetWindowPos", "ptr", Ui.back.Hwnd, "ptr", Menu1.Hwnd, "int", x + in1, "int", y + in1, "int", w - 2 * in1, "int", h - 2 * in1, "uint", 0x50)
+}
+; The picture of the glass with its see-through parts
+GlassBlit() {
+    size := Buffer(8), NumPut("int", P(Ui.w), "int", P(Ui.h.v), size), from := Buffer(8, 0)
+    DllCall("UpdateLayeredWindow", "ptr", Menu1.Hwnd, "ptr", 0, "ptr", 0, "ptr", size, "ptr", Ui.mdc, "ptr", from, "uint", 0, "uint*", 0x01FF0000, "uint", 2)
 }
 ; A gradient from top to bottom, or from corner to corner. Colors with how solid in front
 GlassFill(x, y, w, h, c1, c2, mode := 1) {
@@ -126,7 +156,7 @@ GlassBox(gfx, c, x, y, w, h, r, alpha) {
 }
 ; The sheet all of it lies on
 GlassBack(gfx, w, h) {
-    Gdip_GraphicsClear(gfx, Ui.clear ? 0 : 0xFF2B3A52), e := GLASS_IN, path := RoundPath(e, e, w - 2 * e, h - 2 * e, GLASS_R)
+    Gdip_GraphicsClear(gfx, 0), e := GLASS_IN, path := RoundPath(e, e, w - 2 * e, h - 2 * e, GLASS_R)
 
     b := Ui.clear ? Gdip_BrushCreateSolid(0x5A2C3B54) : GlassFill(0, 0, w, h, 0xFF4A6E96, 0xFF54457A, 2), Gdip_FillPath(gfx, b, path), Gdip_DeleteBrush(b)
     b := GlassFill(0, 0, w, 150, 0x22FFFFFF, 0x00FFFFFF), keep := Clip(gfx, 0, 0, w, 149), Gdip_FillPath(gfx, b, path), Unclip(gfx, keep), Gdip_DeleteBrush(b), Gdip_DeletePath(path)
@@ -141,6 +171,13 @@ GlassRim(gfx, w, h) {
     }
     Ring(4.5, 9, 0x09FFFFFF), Ring(2.5, 5, 0x0DFFFFFF), Ring(1.25, 2.5, 0x16FFFFFF), Ring(1.6, 1, 0x3A6FD8FF), Ring(2.6, 1, 0x30FF9CCB)
     GlassEdge(gfx, GLASS_IN + 0.7, GLASS_IN + 0.7, w - 2 * GLASS_IN - 1.4, h - 2 * GLASS_IN - 1.4, GLASS_R - 0.7, 1, 1.4)
+}
+; The x and the minus are drawn, a letter is never exactly in the middle
+Cross(gfx, what, cx, cy, ink, a) {
+    for line in what = "×" ? [[-4, -4, 4, 4], [-4, 4, 4, -4]] : [[-4.5, 0, 4.5, 0]] {
+        pen := Gdip_CreatePen(Round(a) << 24 | T_(ink) & 0xFFFFFF, 2), DllCall("gdiplus\GdipSetPenLineCap197819", "ptr", pen, "int", 2, "int", 2, "int", 2)
+        DllCall("gdiplus\GdipDrawLine", "ptr", gfx, "ptr", pen, "float", cx + line[1], "float", cy + line[2], "float", cx + line[3], "float", cy + line[4]), Gdip_DeletePen(pen)
+    }
 }
 ; The tabs: one long piece of glass, and a drop that flows to the one you click and stretches on the way
 GlassTabs(gfx, open) {
@@ -165,5 +202,7 @@ GlassBtn(gfx, b, x, y, w, h, a, arrow) {
         cx := x + w / 2 + 0, cy := y + h / 2, z := 4.4
         return Gdip_FillPolygon(gfx, Brush(0xFFFFFF, a), [[cx - arrow * z * 0.6, cy - z], [cx + arrow * z * 0.8, cy], [cx - arrow * z * 0.6, cy + z]])
     }
-    Write_(gfx, b.text, x, y, w, h, b.kind = "big" || b.text = "×" || b.text = "–" ? 17 : b.kind = "chip" ? 12 : 14, b.ink, a)
+    if (b.text = "×" || b.text = "–")
+        return Cross(gfx, b.text, x + w / 2, y + h / 2, 0xFFFFFF, a)
+    Write_(gfx, b.text, x, y, w, h, b.kind = "big" ? 17 : b.kind = "chip" ? 12 : 14, b.ink, a)
 }
