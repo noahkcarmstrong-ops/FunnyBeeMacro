@@ -66,6 +66,8 @@ RoundBox(gfx, rgb, x, y, w, h, r, alpha := 255) {
 Write_(gfx, text, x, y, w, h, size, rgb, alpha := 255, align := 1) {
     if (alpha < 3 || text = "")
         return
+    if (Theme.glass && size < 12)       ; small letters on glass need a bit more
+        size++
     if !Ui.fonts.Has("family") {
         family := 0
         for name in ["Bahnschrift", "Segoe UI", "Arial", "Tahoma"]
@@ -88,7 +90,7 @@ Write_(gfx, text, x, y, w, h, size, rgb, alpha := 255, align := 1) {
     rect := Buffer(16)
     if (Theme.glass && (T_(rgb) >> 8 & 255) > 150) {     ; a soft shadow, so white stays readable on anything
         NumPut("float", x + 0.3, "float", y + 1, "float", w, "float", h, rect)
-        DllCall("gdiplus\GdipDrawString", "ptr", gfx, "wstr", text, "int", -1, "ptr", Ui.fonts[size], "ptr", rect, "ptr", Ui.fonts["a" align], "ptr", Brush(0x000000, alpha * 0.42))
+        DllCall("gdiplus\GdipDrawString", "ptr", gfx, "wstr", text, "int", -1, "ptr", Ui.fonts[size], "ptr", rect, "ptr", Ui.fonts["a" align], "ptr", Brush(0x000000, alpha * 0.7))
     }
     NumPut("float", x, "float", y, "float", w, "float", h, rect)
     DllCall("gdiplus\GdipDrawString", "ptr", gfx, "wstr", text, "int", -1, "ptr", Ui.fonts[size], "ptr", rect, "ptr", Ui.fonts["a" align], "ptr", Brush(rgb, alpha))

@@ -59,13 +59,13 @@ FlatTitle(gfx) {
 ; Windows blurs what's behind the menu, and everything on it is clear glass: a bright edge where the light hits, a shine on top, and a drop
 ; that flows to the tab you click. Here a color may have how solid it is in front: 0x30FFFFFF is a very clear white.
 GlassTheme() => {name: "Liquid Glass", flat: true, glass: true, title: 0xFFFFFF, head: 0x232C3A, line: 0x232C3A, offInk: 0xE6ECF4, map: Map(
-    0xEFDC4A, 0x1B2330, 0x1F2A30, 0xFFFFFF, 0x7A4A00, 0xFFFFFF, 0x7A6B12, 0xDDE5EF, 0x6B5E10, 0xE3EAF3, 0x8A7A1C, 0xC6D1DE, 0x5A4A0C, 0xD5DEE9
-    , 0xCDBB36, 0x24FFFFFF, 0xDCCB4C, 0x3CFFFFFF, 0xFFFBC8, 0x1AFFFFFF, 0xFF9D14, 0x3EFFFFFF, 0xB07515, 0x20FFFFFF, 0xFFC04D, 0x60FFFFFF, 0x3B2300, 0xFFFFFF
-    , 0xF7E98A, 0x12FFFFFF, 0xC9B43A, 0x12FFFFFF, 0xFFF9CF, 0x1EFFFFFF, 0xF1F4F6, 0x1EFFFFFF, 0xC9F58A, 0x7030D158, 0xFFF048, 0x1D2634, 0x8A5A08, 0x4B5A70
-    , 0x7BDD25, 0xC030D158, 0x4E9414, 0x8030D158, 0x0F3300, 0xFFFFFF, 0xE8503C, 0xC0FF453A, 0x97291B, 0x80FF453A, 0x9C2A1B, 0x80FF453A, 0x3A0E0A, 0xFFFFFF
+    0xEFDC4A, 0x1B2330, 0x1F2A30, 0xFFFFFF, 0x7A4A00, 0xFFFFFF, 0x7A6B12, 0xF0F4F9, 0x6B5E10, 0xF4F7FB, 0x8A7A1C, 0xE2E9F2, 0x5A4A0C, 0xEDF2F8
+    , 0xCDBB36, 0x24FFFFFF, 0xDCCB4C, 0x3CFFFFFF, 0xFFFBC8, 0x1AFFFFFF, 0xFF9D14, 0x30FFFFFF, 0xB07515, 0x20FFFFFF, 0xFFC04D, 0x60FFFFFF, 0x3B2300, 0xFFFFFF
+    , 0xF7E98A, 0x12FFFFFF, 0xC9B43A, 0x12FFFFFF, 0xFFF9CF, 0x18FFFFFF, 0xF1F4F6, 0x18FFFFFF, 0xC9F58A, 0x5A1FA844, 0xFFF048, 0x1D2634, 0x8A5A08, 0x4B5A70
+    , 0x7BDD25, 0xE01E9E43, 0x4E9414, 0x8030D158, 0x0F3300, 0xFFFFFF, 0xE8503C, 0xE0D93A30, 0x97291B, 0x80FF453A, 0x9C2A1B, 0x80FF453A, 0x3A0E0A, 0xFFFFFF
     , 0xFC4B3C, 0x3EFFFFFF, 0xA92E24, 0x20FFFFFF, 0xCFFF6A, 0x6FD494, 0x5A4306, 0x0A1016, 0xB05A00, 0xFFC46B
-    , 0x7DC852, 0x9830D158, 0x58C322, 0xD030D158, 0xE08474, 0x26FFFFFF, 0xD9DDE0, 0x30FFFFFF, 0xA9B0A4, 0x50FFFFFF, 0xC9C3B8, 0x18FFFFFF
-    , 0x6F7B84, 0xD3DCE7, 0x3F8F12, 0x9DF5B4, 0xB0452F, 0xFFB3A8, 0xC0392B, 0xFFB3A8, 0x8A2F1E, 0xFFCFC8)}
+    , 0x7DC852, 0xB01E9E43, 0x58C322, 0xD030D158, 0xE08474, 0x26FFFFFF, 0xD9DDE0, 0x30FFFFFF, 0xA9B0A4, 0x50FFFFFF, 0xC9C3B8, 0x18FFFFFF
+    , 0x6F7B84, 0xEEF3F9, 0x3F8F12, 0x9DF5B4, 0xB0452F, 0xFFB3A8, 0xC0392B, 0xFFB3A8, 0x8A2F1E, 0xFFCFC8)}
 ; The same color without seeing through it, for the box over the game
 Solid(c) {
     if !(k := c >> 24 & 255)
@@ -120,16 +120,16 @@ GlassBox(gfx, c, x, y, w, h, r, alpha) {
     Gdip_FillPath(gfx, b, path), Gdip_DeleteBrush(b), Gdip_DeletePath(path)
     if (h < 20 || w < 24)
         return
-    b := GlassFill(x, y, w, h * 0.5, Round(46 * alpha / 255) << 24 | 0xFFFFFF, 0xFFFFFF), path := RoundPath(x + 1.5, y + 1.2, w - 3, h * 0.46, Min(r, h * 0.23))     ; the shine
+    b := GlassFill(x, y, w, h * 0.5, Round(26 * alpha / 255) << 24 | 0xFFFFFF, 0xFFFFFF), path := RoundPath(x + 1.5, y + 1.2, w - 3, h * 0.46, Min(r, h * 0.23))     ; the shine
     Gdip_FillPath(gfx, b, path), Gdip_DeleteBrush(b), Gdip_DeletePath(path)
     GlassEdge(gfx, x + 0.5, y + 0.5, w - 1, h - 1, r, alpha / 255 * 0.8)
 }
 ; The sheet all of it lies on. Your mouse is a soft light under the glass
 GlassBack(gfx, w, h) {
-    Gdip_GraphicsClear(gfx, Ui.clear ? 0x6A0E1622 : 0xFF1B2330)
+    Gdip_GraphicsClear(gfx, Ui.clear ? 0xB40B111B : 0xFF1B2330)
     if !Ui.clear
         b := GlassFill(0, 0, w, h, 0xFF2D4C70, 0xFF35294F, 2), Gdip_FillRectangle(gfx, b, 0, 0, w + 2, h + 6), Gdip_DeleteBrush(b)
-    b := GlassFill(0, 0, w, 150, 0x30FFFFFF, 0x00FFFFFF), Gdip_FillRectangle(gfx, b, 0, 0, w + 2, 149), Gdip_DeleteBrush(b)
+    b := GlassFill(0, 0, w, 150, 0x1CFFFFFF, 0x00FFFFFF), Gdip_FillRectangle(gfx, b, 0, 0, w + 2, 149), Gdip_DeleteBrush(b)
     if Ui.hover || Ui.glow.v > 0.02 {
         path := Gdip_CreatePath(), DllCall("gdiplus\GdipAddPathEllipse", "ptr", path, "float", Ui.mx - 100, "float", Ui.my - 100, "float", 200, "float", 200)
         DllCall("gdiplus\GdipCreatePathGradientFromPath", "ptr", path, "ptr*", &b := 0), DllCall("gdiplus\GdipSetPathGradientCenterColor", "ptr", b, "uint", Round(70 * Ui.glow.v) << 24 | 0xDCEBFF)
