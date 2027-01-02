@@ -62,7 +62,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\OldWays.ahk
 #Include lib\Scene.ahk
 
-global VERSION := "0.48.13"
+global VERSION := "0.48.14"
 global NEWS := "Much faster ways home: short cuts, the blue and yellow cannon, and straight to your own hive. Gets unstuck by itself way more often. New menu with tabs: click your zone and see all your quests with progress bars."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Most optimal", "Figure 8", "Sweep", "Snake", "X snake", "Corner snake", "Squares", "Diamonds", "Lines"]
@@ -1467,6 +1467,18 @@ WalkToGrass() {
             if (found := FlowersInSight())
                 break
         }
+        if (!found && PollenPct() >= 25) {      ; a real bag is worth walking around for: a bit in every direction until there are flowers
+            Status("Looking for flowers, so the bag gets home"), t1 := A_TickCount
+            loop 8 {
+                if (A_TickCount - t1 > 30000)
+                    break
+                Steer("w"), Tap("space", 60), Walk(A_Index > 4 ? 16 : 9), Steer(""), Wait(200)
+                if (found := FlowersInSight())
+                    break
+                Turn(2), Wait(200)
+                global RouteCam := Cam
+            }
+        }
         if !found
             return (Log("No flowers in sight, so no walking around"), false)
     }
@@ -2221,6 +2233,10 @@ GoHome(tries := 0, t0 := A_TickCount) {
     if InAir
         Tap("space", 30), InAir := false
     FinishTurn(), Steer("")
+    if (RouteMissed && field = "Pine Tree" && UsesBlue(field)) {     ; Rose is right behind that cannon and lower down. So over there, and home from there
+        Status("Missed the cannon. Going home through Rose instead")
+        LookToward(RouteCam), Move("d", 4), Move("w", 32), Steer(""), Wait(400)
+    }
     if RouteMissed                      ; that way didn't work, but there's another field close by to go home from
         return MissedHome(tries, t0, LOSTBAG)
     LookToward(RouteCam)
@@ -2237,7 +2253,7 @@ GoHome(tries := 0, t0 := A_TickCount) {
 MissedHome(tries, t0, why) {
     global MissedAt := A_TickCount
     Mistake("missed the way home"), Log("Missed the way home from " Stat.field), TellSteps(), Snapshot("missed-home")
-    if (tries < 1 && A_TickCount - t0 < 90000 && FindMyself(true)) {
+    if (tries < 3 && A_TickCount - t0 < 180000 && FindMyself(true)) {
         Log("I know where I am again: " Stat.field ". Once more from here")
         return GoHome(tries + 1, t0)
     }

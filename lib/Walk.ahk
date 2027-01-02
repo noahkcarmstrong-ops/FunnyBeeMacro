@@ -140,6 +140,8 @@ ReadMoveIcons(pBMArea, hasteCap := 0)
 			; Every accepted Haste icon has a pale corner at y=34, 35 or 37.
 			if ((NumGet(col, 34*stride + 8, "UInt") & 255) >= 225 || (NumGet(col, 35*stride + 8, "UInt") & 255) >= 225 || (NumGet(col, 37*stride + 8, "UInt") & 255) >= 225)
 				candidates.Push(x)
+			if (!bear && BearFace(col, stride))
+				bear := 4
 			; Panda and Polar share the eye/nose layout. Their icon background
 			; changes as time runs down, so check the face itself too.
 			if ((NumGet(col, 34*stride + 76, "UInt") & 255) < 100
@@ -194,6 +196,33 @@ ReadMoveIcons(pBMArea, hasteCap := 0)
 	if !hasteCap
 		LiveSpeed(v, (haste ? " + Haste x" haste : "") (coconut_haste ? " + Coconut" : "") (bear ? bear = 24 ? " + Gummy" : " + Bear" : "") (haste_plus ? " + Haste+" : "") (oil ? " + Oil" : "") (smoothie ? " + Smoothie" : ""))
 	return v
+}
+
+; Any bear: two dark eyes, something lighter between them, a light snout with a dark nose, the same left and right. Works for every color and
+; however much of the icon has gone dark already. Missing it means walking 15% too far (January 1: past the cannon, bag lost)
+BearFace(col, stride) {
+	light := (x, y1, y2, w := 1) => BearLight(col, stride, x, y1, y2, w)
+	left := light(13, 15, 17, 2), mid := light(19, 15, 17, 3)
+	if (left >= mid * 0.72 || mid - left <= 20)
+		return false
+	right := light(24, 15, 17, 2), eye := Max(left, right)
+	if (eye >= mid * 0.72 || mid - eye <= 20 || Abs(left - right) >= 32)
+		return false
+	snout := light(19, 26, 28, 3), nose := light(19, 33, 35, 3)
+	if (nose >= snout * 0.62 || snout <= mid * 0.78)
+		return false
+	side1 := light(13, 33, 35, 3), side2 := light(25, 33, 35, 3)
+	return Abs(side1 - side2) < 30 && Min(side1, side2) > nose + 15 && Min(light(9, 15, 17, 3), light(28, 15, 17, 3)) > eye - 25
+		&& Abs(light(19, 8, 10, 3) - mid) < 60 && Abs(light(8, 27, 29, 3) - light(30, 27, 29, 3)) < 30
+}
+BearLight(col, stride, x, y1, y2, w) {
+	sum := 0, x -= (w - 1) // 2
+	loop y2 - y1 + 1 {
+		line := col + (y1 + A_Index - 1) * stride + x * 4
+		loop w
+			c := NumGet(line + (A_Index - 1) * 4, "UInt"), sum += ((c >> 16 & 255) * 299 + (c >> 8 & 255) * 587 + (c & 255) * 114) / 1000
+	}
+	return sum / (w * (y2 - y1 + 1))
 }
 
 ; Compressed screenshots and scaling soften the border. Check the runner's
