@@ -4,10 +4,27 @@
 ; green name bar with white letters ("h"), and tasks that are finished slowly change their shade of green.
 MenuPart(c) {
     r := c >> 16 & 255, g := c >> 8 & 255, b := c & 255
-    return Min(r, g, b) > 205 && Max(r, g, b) - Min(r, g, b) < 42 ? "t" : Abs(r - 0xF4) < 32 && Abs(g - 0x6C) < 34 && Abs(b - 0x55) < 34 ? "r" : g > 205 && g - r > 55 && g - b > 70 ? "g" : g > 145 && g < 200 && r < 95 && b < 125 && g - r > 75 && g - b > 50 ? "h" : "."
+    return Min(r, g, b) > 205 && Max(r, g, b) - Min(r, g, b) < 42 ? "t" : Abs(r - 0xF4) < 32 && Abs(g - 0x6C) < 34 && Abs(b - 0x55) < 34 ? "r" : g > 200 && g - r > 55 && g - b > 58 ? "g" : g > 145 && g < 200 && r < 95 && b < 125 && g - r > 75 && g - b > 50 ? "h" : "."
 }
 ; Every quest in sight: [{title, tasks, complete, a, face}]. Empty means the menu isn't open. Without words it only takes a few milliseconds
 ReadMenu(bmp, words := true) {
+    runs := MenuRuns(bmp)
+    out := [], last := -99, mine := false
+    for r in runs {
+        if (r.k != "b")
+            out.Push({title: words ? MenuTitle(bmp, r.a, r.b, r.k = "h") : "", event: r.k = "h", pin: r.pin >= 8, bar: r, y: r.b - 10, tasks: [], complete: false, face: words ? Gdip_CloneBitmapArea(bmp, 5, Max(0, r.a), 36, 36) : 0, a: r.a}), last := r.b, mine := true
+        else {
+            if (r.a - last > 16 && !mine)        ; its name is off the top of the screen. AddPage knows whose tasks these are
+                out.Push({title: "", y: r.a, tasks: [], complete: false, face: 0, a: r.a}), mine := true
+            last := r.b
+            if mine
+                out[out.Length].tasks.Push(words ? ReadBar(bmp, r, true) : {text: "", pct: r.pct, a: r.a, b: r.b})
+        }
+    }
+    return FinishedOnes(out)
+}
+; Every whole bar in sight, names and tasks: [{k, a, b, pct or pin}]
+MenuRuns(bmp) {
     Gdip_LockBits(bmp, 0, 0, Min(windowWidth, 420), windowHeight, &stride, &scan0, &data)
     Px := (x, y) => MenuPart(NumGet(scan0 + y * stride + x * 4, "uint"))
     runs := [], cur := "", from := 0, top := offsetY + 150, low := windowHeight - 20
@@ -19,7 +36,7 @@ ReadMenu(bmp, words := true) {
             for x in [12, 14, 16, 291, 293, 295]
                 bar += (p := Px(x, y)) = "r" || p = "g"
             event := (Px(43, y) = "h") + (Px(46, y) = "h") + (Px(270, y) = "h") + (Px(278, y) = "h")
-            k := light >= 3 ? "t" : event >= 3 ? "h" : bar >= 5 ? "b" : "."
+            k := light >= 3 ? "t" : event >= 3 ? "h" : bar >= 4 ? "b" : "."
         }
         if (k != cur) {
             if ((cur = "t" || cur = "h") && y - from >= 24 || cur = "b" && y - from >= 35)      ; whole ones only. Cut off at the edge? The next page has it
@@ -43,24 +60,155 @@ ReadMenu(bmp, words := true) {
             }
         }
     Gdip_UnlockBits(bmp, &data)
-    out := [], last := -99, mine := false
-    for r in runs {
+    return runs
+}
+; ---------------------------------------------------------------- all of it at once
+; Photographs the whole list in a few big jumps. Returns {bmps, items}: every name and task once, in order, with the picture it's on. 0: the
+; pictures don't fit together, so read it the slow way. One notch of the wheel is 100 pixels, and every jump leaves a good piece to recognize
+MenuPhotos() {
+    PointAt(150, offsetY + 300), Nap(30), now := StillMenu()
+    loop 3
+        Click("WheelUp 1"), Nap(12)
+    up := StillMenu(now.rows)
+    if (RowsFit(now.rows, up.rows, 0) < 0.97) {
+        loop 45
+            Click("WheelUp 1"), Nap(12)
+        Gdip_DisposeImage(up.bmp), up := StillMenu()
+    }
+    Gdip_DisposeImage(now.bmp), now := up
+    notch := Round(100 / UiSize), jump := Max(1, Min(6, (now.rows.Length - 150) // notch)), bmps := [now.bmp], items := [], off := 0, short := 0
+    AddRuns(items, now.bmp, 1, 0)
+    loop 40 {
+        loop jump
+            Click("WheelDown 1"), Nap(12)
+        next := StillMenu(now.rows), d := RowsMoved(now.rows, next.rows, notch, jump)
+        if (d < 0) {
+            Log("The quest pictures don't fit together at page " bmps.Length + 1), Gdip_DisposeImage(next.bmp)
+            FreeAll(bmps)
+            return 0
+        }
+        if !d {
+            Gdip_DisposeImage(next.bmp)
+            if (++short >= 2)           ; the bottom
+                break
+            continue
+        }
+        short := d < notch * jump - 2, off += d, bmps.Push(next.bmp), now := next, AddRuns(items, now.bmp, bmps.Length, off)
+    }
+    loop items.Length - 1               ; bars stand 10 apart, and quests 20. More than that and one got away
+        if (items[A_Index + 1].y - items[A_Index].y - items[A_Index].h > 45) {
+            Log("A bar is missing in the quest pictures"), FreeAll(bmps)
+            return 0
+        }
+    return {bmps: bmps, items: items}
+}
+FreeAll(bmps) {
+    for bmp in bmps
+        Gdip_DisposeImage(bmp)
+}
+; A new picture of the menu, once it stands still. was: how it looked before the wheel, so it first waits for it to start moving
+StillMenu(was := 0) {
+    begin := A_TickCount, old := 0
+    loop {
+        Nap(25), UpdateWindow(), bmp := Grab(windowX "|" windowY "|" Min(windowWidth, 420) "|" windowHeight), rows := MenuRows(bmp), age := A_TickCount - begin
+        if (age > 1200 || old && RowsFit(old, rows, 0) >= 0.97 && (!was || age > 380 || RowsFit(was, rows, 0) < 0.97))
+            return {bmp: bmp, rows: rows}
+        old := rows, Gdip_DisposeImage(bmp)
+    }
+}
+; 12 dots of every line of the menu. Enough to see how far it moved
+MenuRows(bmp) {
+    Gdip_LockBits(bmp, 0, 0, Min(windowWidth, 420), windowHeight, &stride, &scan0, &data), top := offsetY + 180, rows := []
+    loop windowHeight - 130 - top {
+        p := scan0 + (top + A_Index - 1) * stride, row := []
+        loop 12
+            c := NumGet(p + (38 + A_Index * 19) * 4, "uint"), row.Push((c >> 16 & 255) + (c & 255))
+        rows.Push(row)
+    }
+    Gdip_UnlockBits(bmp, &data)
+    return rows
+}
+; How much of it fits when b is a moved up by d: 0 to 1
+RowsFit(a, b, d) {
+    n := a.Length - d, good := all := 0, y := 1
+    while (y <= n) {
+        p := a[y + d], q := b[y], off := 0
+        loop 12
+            off += Abs(p[A_Index] - q[A_Index]) < 70
+        good += off >= 10, all++, y += 7
+    }
+    return all ? good / all : 0
+}
+RowsMoved(a, b, notch, jump) {
+    best := -1, most := 0
+    loop jump + 1                       ; whole notches first, that's nearly always it
+        if ((fit := RowsFit(a, b, d := (jump + 1 - A_Index) * notch)) > most)
+            best := d, most := fit
+    if (most < 0.93)
+        loop Min(jump * notch + 3, a.Length - 60)     ; the last jump stops at the bottom, anywhere
+            if ((fit := RowsFit(a, b, A_Index)) > most)
+                best := A_Index, most := fit
+    return most >= 0.75 ? best : -1
+}
+AddRuns(items, bmp, page, off) {
+    for r in MenuRuns(bmp) {
+        if (r.b > windowHeight - 105)   ; below the menu, that's the game
+            continue
+        r.page := page, r.y := r.a + off, r.h := r.b - r.a, at := 0
+        for i, old in items
+            if (Abs(old.y + old.h / 2 - r.y - r.h / 2) < 16)
+                at := i
+        if !at {
+            i := items.Length
+            while (i && items[i].y > r.y)
+                i--
+            items.InsertAt(i + 1, r)
+        } else if (r.h > items[at].h)   ; this time it's all there
+            items[at] := r
+    }
+}
+; The words come last, when the menu is closed again and your mouse is free
+ReadPhotos(shots) {
+    all := []
+    for r in shots.items {
+        bmp := shots.bmps[r.page]
         if (r.k != "b")
-            out.Push({title: words ? MenuTitle(bmp, r.a, r.b, r.k = "h") : "", event: r.k = "h", pin: r.pin >= 8, bar: r, y: r.b - 10, tasks: [], complete: false, face: words ? Gdip_CloneBitmapArea(bmp, 5, Max(0, r.a), 36, 36) : 0, a: r.a}), last := r.b, mine := true
-        else {
-            if (r.a - last > 16 && !mine)        ; its name is off the top of the screen. AddPage knows whose tasks these are
-                out.Push({title: "", y: r.a, tasks: [], complete: false, face: 0, a: r.a}), mine := true
-            last := r.b
-            if mine
-                out[out.Length].tasks.Push(words ? ReadBar(bmp, r, true) : {text: "", pct: r.pct, a: r.a, b: r.b})
+            all.Push({title: MenuTitle(bmp, r.a, r.b, r.k = "h"), event: r.k = "h", y: r.b - 10, tasks: [], complete: false, face: Gdip_CloneBitmapArea(bmp, 5, Max(0, r.a), 36, 36), a: r.a})
+        else if all.Length
+            all[all.Length].tasks.Push(ReadBar(bmp, r, true))
+        QTab.part := Round(100 * A_Index / shots.items.Length), Wake()
+        Nap(0)
+    }
+    FreeAll(shots.bmps)
+    for q in FinishedOnes(all)
+        KeepFace(q), q.face && Gdip_DisposeImage(q.face), q.face := 0
+    return all
+}
+; What a name or task said before. The same letters don't have to be read twice. Any other dot and it's a new one
+global MenuSeen := Map()
+InkKey(bmp, x, y, w, h, light := false) {
+    Gdip_LockBits(bmp, x, y, w, h, &stride, &p, &data), key := w * 1000 + h
+    loop h {
+        row := p + (A_Index - 1) * stride - 4
+        loop w {
+            c := NumGet(row + A_Index * 4, "uint")
+            if (light ? Min(c >> 16 & 255, c >> 8 & 255, c & 255) > 200 : Max(c >> 16 & 255, c >> 8 & 255, c & 255) < 90)
+                key := key * 1099511628211 + row - p + A_Index * 7919
         }
     }
-    return FinishedOnes(out)
+    Gdip_UnlockBits(bmp, &data)
+    return key
 }
+Plain(text) => StrLower(RegExReplace(text, "[^A-Za-z0-9]"))
 MenuTitle(bmp, a, b, event := false) {
-    best := ""
+    best := "", was := "?", key := InkKey(bmp, 42, a, 236, b - a + 1, event)
+    if MenuSeen.Has(key)
+        return MenuSeen[key]
     for mode in [0, 120, 90] {
         text := Trim(CleanText(bmp, 42, a, 236, b - a + 1, mode, event), " .,:;|_")
+        if (StrLen(text) > 3 && (Plain(text) = was || (q := BookQuest(text)) && Plain(q.name) = Plain(text)))       ; a name from the book, or read the same twice
+            return MenuSeen[key] := CleanTitle(text)
+        was := Plain(text)
         if (StrLen(RegExReplace(text, "[^A-Za-z]")) > StrLen(RegExReplace(best, "[^A-Za-z]")))
             best := text
     }
@@ -113,11 +261,13 @@ OpenQuests() {
         if MenuShows()
             return true
         PointAt(84, offsetY + 120), Nap(70), Click(), Nap(150), PointAt(350, offsetY + 100)
-        loop 8 {
-            Nap(150)
+        end := A_TickCount + 1300
+        while (A_TickCount < end) {
+            Nap(40)
             if MenuShows()
-                return (Nap(250), true)
+                return (Nap(60), true)
         }
+        Log("The quest menu didn't show up, try " A_Index)
     }
     return false
 }

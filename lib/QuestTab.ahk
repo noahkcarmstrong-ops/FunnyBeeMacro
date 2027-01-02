@@ -3,17 +3,18 @@
 global BEARS := [{name: "Black Bear"}, {name: "Brown Bear"}, {name: "Mother Bear"}, {name: "Panda Bear"}
     , {name: "Science Bear"}, {name: "Polar Bear"}, {name: "Spirit Bear"}, {name: "Honey Bee"}
     , {name: "Bucko Bee"}, {name: "Riley Bee"}, {name: "Dapper Bear"}, {name: "Onett", other: true}, {name: "Robo Bear"}, {name: "Gummy Bear"}, {name: "Sun Bear"}, {name: "Bee Bear"}, {name: "Others", other: true}]
-global QTAB_H := 392, QLIST_H := 340, QMAX := 40
-global QTab := {list: [], open: Map(), note: "", at: "", heads: [], signs: [], only: [], go: 0, read: 0, move: 0, tall: 0, busy: false}
+global QTAB_H := 392, QLIST_H := 302, QMAX := 40
+global QTab := {list: [], open: Map(), note: "", at: "", heads: [], signs: [], only: [], all: 0, allBtn: 0, read: 0, move: 0, tall: 0, busy: false, part: 0}
 
 BuildQuestTab() {
     QTab.move := Spring(0, 260, 30)
-    QTab.go := AddBtn("Do my quests", 0, 0, QuestsGo, "chip", 0x7BDD25, 0x4E9414), QTab.go.tab := "Quests"
+    QTab.allBtn := AddBtn("Select", 0, 0, PickAll, "chip"), QTab.allBtn.tab := "Quests"
+    QTab.all := AddBtn("", 0, 0, PickAll, "card"), QTab.all.tab := "Quests"
     QTab.read := AddBtn("Read quests", 0, 0, LoadQuests, "chip"), QTab.read.tab := "Quests"
     loop QMAX {
         b := AddBtn("", 0, 0, FoldQuest.Bind(A_Index), "sign", 0xFF9D14), b.tab := "Quests", b.n := A_Index, QTab.signs.Push(b)
-        b := AddBtn("", 0, 0, FoldQuest.Bind(A_Index), "card"), b.tab := "Quests", b.n := A_Index, QTab.heads.Push(b)
-        b := AddBtn("", 0, 0, PickCard.Bind(A_Index), "chip", 0xF7E98A, 0xC9B43A), b.tab := "Quests", QTab.only.Push(b)
+        b := AddBtn("", 0, 0, PickCard.Bind(A_Index), "chip"), b.tab := "Quests", QTab.only.Push(b)
+        b := AddBtn("", 0, 0, PickCard.Bind(A_Index), "card"), b.tab := "Quests", b.n := A_Index, QTab.heads.Push(b)
     }
     OnMessage(0x20A, QuestWheel), LoadSaved()
 }
@@ -25,13 +26,16 @@ QuestWheel(w, l, msg, hwnd) {
 }
 FoldQuest(n) {
     if (n <= QTab.list.Length)
-        q := QTab.list[n], QTab.open[q.title] := !QTab.open.Get(q.title, true), Wake()
+        q := QTab.list[n], QTab.open[q.title] := !QTab.open.Get(q.title, false), Wake()
 }
-; One button: works on everything it can, hands in what's done, and gets new ones from the bears that never run out
-QuestsGo() {
-    if (Running || Starting || QTab.busy)
-        return StopMacro("Stopped")
-    PickQuest(ALL_QUESTS), S["Extras"] := "On", SaveSettings(), StartMacro()
+; Selecting only says what Start will do. Once more lets go of it
+PickAll() => Picks(ALL_QUESTS)
+Picks(title) {
+    if (Running || Starting)
+        return Tell("Press Stop first. Then you can select something else.")
+    if (S["Quest"] != title)
+        S["Extras"] := "On"             ; it may hand in what's done
+    PickQuest(S["Quest"] = title ? "Off" : title)
 }
 PickQuest(title) {
     S["Quest"] := title
@@ -39,10 +43,14 @@ PickQuest(title) {
         S["Goal"] := GOALS[1], GoalSwitched()
     SetTimer(SaveSettings, -700), ShowRows()
 }
-PickCard(n) {                           ; only this one. Again: let go of it
-    if (n <= QTab.list.Length && !Running)
-        q := QTab.list[n], PickQuest(S["Quest"] = q.title ? "Off" : q.title)
+PickCard(n) {
+    if (n > QTab.list.Length)
+        return
+    q := QTab.list[n]
+    return Doable(q) || q.complete ? Picks(q.title) : FoldQuest(n)       ; can't do it? Then show why
 }
+; Is there anything left in it that it can do by itself
+Doable(q) => !q.complete && q.tasks.Length && q.no < Left(q.tasks).Length
 ; Who a quest comes from. Only Black Bear's have no name in front
 BearOf(title) {
     if (q := BookQuest(title))
@@ -73,7 +81,7 @@ LoadQuests() {
     QTab.busy := true, BusySince := A_TickCount, QTab.note := "Reading... hands off for a few seconds", Wake()
     try {
         WinActivate(S["Target"]), WinWaitActive(S["Target"], , 2), FindOffset(), Sleep(150)
-        QTab.note := ScanQuests().Length ? "" : "I can't see your quest list. Try once more"
+        QTab.note := ScanQuests().Length ? "" : "I can't see your quest list. Try once more", SameQuest()
     } catch StopRun
         QTab.note := "Stopped"
     catch Error as e
@@ -82,12 +90,43 @@ LoadQuests() {
         QTab.busy := false
     Wake()
 }
+; The selected one may be handed in by now, or read with a letter different
+SameQuest() {
+    if (!QTab.list.Length || S["Quest"] ~= "^(Off|Fastest one)$" || S["Quest"] = ALL_QUESTS)
+        return
+    for q in QTab.list
+        if SameTitle(q.title, S["Quest"])
+            return (S["Quest"] := q.title, SaveSettings())
+    PickQuest("Off")
+}
 ; Opens the quest menu, goes to the top, scrolls through all of it and closes it again. Returns every quest and keeps them in the tab
 ScanQuests() {
     if !OpenQuests() {
         Snapshot("no-quest-menu"), Log("The quest menu didn't open")
         return []
     }
+    t0 := A_TickCount, QTab.part := 0
+    if (shots := MenuPhotos()) {
+        CloseQuests(), t1 := A_TickCount, QTab.note := "Got it. Reading it now, your mouse is free", all := ReadPhotos(shots)
+        Log("Read " all.Length " quests: " shots.bmps.Length " pictures in " Round((t1 - t0) / 1000, 1) " s, the words in " Round((A_TickCount - t1) / 1000, 1) " s")
+    } else
+        all := ScanSlow()
+    i := all.Length
+    while (i > 0)                       ; a name without any task isn't worth showing
+        (!all[i].tasks.Length && !all[i].complete) && all.RemoveAt(i), i--
+    if all.Length {
+        for q in all {
+            q.who := WhoGave(q)
+            if (q.who < BEARS.Length && FileExist(was := "pictures\" FaceName(q.title) ".png"))       ; the same face for whoever gave it
+                try FileCopy was, "pictures\from your game\" BEARS[q.who].name ".png", true
+        }
+        LogQuests(all), KeepQuests(all), ScanAt(A_TickCount)
+    }
+    QTab.note := ""
+    return all
+}
+; One notch at a time, and it reads every page. Only for when the pictures don't fit together
+ScanSlow() {
     PointAt(150, offsetY + 300)
     loop 50
         Click("WheelUp 1"), Nap(12)
@@ -111,18 +150,7 @@ ScanQuests() {
         QTab.note := "Reading... " all.Length " quests so far", Wake()
         PointAt(150, offsetY + 300), Click("WheelDown 1"), Nap(same ? 500 : 350)
     }
-    CloseQuests(), i := all.Length
-    while (i > 0)                       ; a name without any task isn't worth showing
-        (!all[i].tasks.Length && !all[i].complete) && all.RemoveAt(i), i--
-    if all.Length {
-        for q in all {
-            q.who := WhoGave(q)
-            if (q.who < BEARS.Length && FileExist(was := "pictures\" FaceName(q.title) ".png"))       ; the same face for whoever gave it
-                try FileCopy was, "pictures\from your game\" BEARS[q.who].name ".png", true
-        }
-        LogQuests(all), KeepQuests(all), ScanAt(A_TickCount)
-    }
-    QTab.note := ""
+    CloseQuests()
     return all
 }
 ; The face next to a quest's name is its icon here. It stays on this PC
@@ -214,9 +242,10 @@ AddQuest(all, q) {
 KeepQuests(list, save := true) {
     for q in list
         CountUp(q)
-    loop list.Length - 1 {              ; the most finished one on top
+    Rank := (q) => q.pct + (q.complete ? 400 : Doable(q) ? 200 : 0)
+    loop list.Length - 1 {              ; the most finished one on top, and what it can't do at the bottom
         i := A_Index + 1
-        while (i > 1 && list[i].pct > list[i - 1].pct)
+        while (i > 1 && Rank(list[i]) > Rank(list[i - 1]))
             t := list[i], list[i] := list[i - 1], list[i - 1] := t, i--
     }
     QTab.list := list
@@ -289,9 +318,9 @@ TimeLeft(m) => m < 0 ? "" : m < 1 ? "under 1 min" : m < 60 ? "about " Round(m) "
 Ago(at) => at = "" ? "" : (m := DateDiff(A_Now, at, "Minutes")) < 1 ? "just now" : m < 60 ? m " min ago" : Round(m / 60) " h ago"
 ; ---------------------------------------------------------------- drawing
 QuestSig() {
-    s1 := S["Quest"] " " QTab.note " " QTab.move.v " " Running Starting QTab.busy " " QTab.list.Length " " Ago(QTab.at) " " Looks(QTab.go) Looks(QTab.read)
+    s1 := S["Quest"] S["Field"] " " QTab.note " " QTab.part " " QTab.move.v " " Running Starting QTab.busy " " QTab.list.Length " " Ago(QTab.at) " " Looks(QTab.all) Looks(QTab.allBtn) Looks(QTab.read)
     for q in QTab.list {
-        s1 .= QTab.open.Get(q.title, true) Round(q.pct, 1) q.complete Round(q.left)
+        s1 .= QTab.open.Get(q.title, false) Round(q.pct, 1) q.complete Round(q.left)
         if (A_Index <= QMAX)
             s1 .= Looks(QTab.only[A_Index]) Looks(QTab.heads[A_Index]) Looks(QTab.signs[A_Index])
     }
@@ -301,10 +330,13 @@ PaintQuests(gfx, y, open) {
     a := 255 * open ** 2
     if (open < 0.05)
         return
-    on := Running || Starting || QTab.busy, QTab.go.text := on ? "Stop" : "Do my quests"
-    QTab.go.face := on ? 0xE8503C : 0x7BDD25, QTab.go.lip := on ? 0x9C2A1B : 0x4E9414
-    PaintBtn(gfx, QTab.go, 14, y, 216, 30, 15, a), PaintBtn(gfx, QTab.read, 240, y, 106, 30, 12, a)
-    top := y + 42, keep := Clip(gfx, 8, top, 344, QLIST_H), yy := top + 2 - QTab.move.v
+    Write_(gfx, "Select a quest, then press Start", 16, y, 222, 27, 13, 0x1F2A30, a, 0)
+    QTab.read.text := QTab.busy ? QTab.part ? "Reading " QTab.part "%" : "Reading..." : QTab.list.Length ? "Refresh" : "Read quests"
+    PaintBtn(gfx, QTab.read, 242, y, 104, 25, 11, a)
+    QuestCard(gfx, QTab.all, 12, y + 34, S["Quest"] = ALL_QUESTS, a), yy := y + 34
+    Write_(gfx, "All my quests", 22, yy + 3, 220, 20, 14, 0x1F2A30, a, 0), Write_(gfx, "Does them, hands them in, gets new ones", 22, yy + 22, 232, 14, 10, 0x6F7B84, a, 0)
+    SelectBtn(gfx, QTab.allBtn, yy + 9, S["Quest"] = ALL_QUESTS, a)
+    top := y + 84, keep := Clip(gfx, 8, top, 344, QLIST_H), yy := top + 2 - QTab.move.v
     for q in QTab.list {
         if (A_Index > QMAX)
             break
@@ -318,39 +350,49 @@ PaintQuests(gfx, y, open) {
     if (QTab.tall > QLIST_H)            ; where you are in the list
         RoundBox(gfx, 0x8A7A1C, 353, top + QTab.move.v / QTab.tall * QLIST_H, 4, QLIST_H * QLIST_H / QTab.tall, 2, 150 * a / 255)
     if !QTab.list.Length
-        loop parse QTab.note != "" ? QTab.note : "Have Roblox open and click Read quests.|It opens your quest menu, scrolls through|all of it and shows it here.", "|"
-            Write_(gfx, A_LoopField, 20, top + 90 + A_Index * 20, 320, 20, 13, 0x6B5E10, a)
+        loop parse QTab.note != "" ? QTab.note : "Your quests show up here.|Have Roblox open and click Read quests.", "|"
+            Write_(gfx, A_LoopField, 20, top + 80 + A_Index * 20, 320, 20, 13, 0x6B5E10, a)
 }
-; One quest: the name, how far it is, and the tasks when it's open. Returns where the next one goes
+; The box behind a quest. The one you selected is green
+QuestCard(gfx, b, x, y, on, a) {
+    b.x := x, b.y := y, b.w := 336, b.h := 44
+    if !Theme.flat
+        RoundBox(gfx, 0x5A4306, x + 1, y + 4, 334, 43, 10, 55 * a / 255)
+    RoundBox(gfx, Lit(on ? 0xC9F58A : 0xF1F4F6, b.hot.v, on), x, y, 336, 44, 10, a)
+}
+SelectBtn(gfx, b, y, on, a) {
+    b.text := on ? Running ? "Doing it" : "Selected" : "Select", b.face := on ? 0x7BDD25 : 0xFF9D14, b.lip := on ? 0x4E9414 : 0xB07515, b.ink := on ? 0x0F3300 : 0x3B2300
+    PaintBtn(gfx, b, 266, y, 74, 25, 10, a)
+}
+; One quest: the name, how far it is and its Select button. The arrow shows the tasks. Returns where the next one goes
 PaintQuest(gfx, q, n, y, top, a) {
-    bar := QTab.heads[n], sign := QTab.signs[n], isOpen := QTab.open.Get(q.title, true), me := S["Quest"] = q.title, live := y + 34 > top && y < top + QLIST_H
-    inside := y + 17 > top && y + 17 < top + QLIST_H          ; what's scrolled out can't be clicked
-    bar.x := 12, bar.y := y, bar.w := inside ? 302 : 0, bar.h := 34, sign.w := 0, only := QTab.only[n], only.w := 0
-    if live {
-        lift := Theme.flat ? 0 : 1.5 * bar.hot.v - 2 * bar.press.v
-        RoundBox(gfx, 0x5A4306, 13, y + 4, 334, 33, 9, 55 * a / 255)
-        if me
-            RoundBox(gfx, 0xFF9D14, 10, y - 2 - lift, 340, 38, 11, a)
-        RoundBox(gfx, Lit(0xF1F4F6, bar.hot.v), 12, y - lift, 336, 34, 9, a)
+    bar := QTab.heads[n], sign := QTab.signs[n], only := QTab.only[n], isOpen := QTab.open.Get(q.title, false), me := S["Quest"] = q.title
+    inside := y + 22 > top && y + 22 < top + QLIST_H          ; what's scrolled out can't be clicked
+    bar.w := sign.w := only.w := 0
+    if (y + 48 > top && y < top + QLIST_H) {
+        QuestCard(gfx, bar, 12, y, me, a)
         if (pic := Picture(FaceName(q.title)))
-            DrawPicture(gfx, pic, 15, y + 3 - lift, 28, 28, a)
+            DrawPicture(gfx, pic, 17, y + 7, 28, 28, a)
         else
-            Head(gfx, 29, y + 17 - lift, 11, BEARS[q.who], a)
-        clip1 := Clip(gfx, 46, Max(top, y - 3), 164, 40)
-        Write_(gfx, q.title, 46, y + 1 - lift, 300, 19, StrLen(q.title) > 24 ? 11 : 13, 0x1F2A30, a, 0)
-        Write_(gfx, q.complete ? "Done, ready to hand in" : q.no ? q.no = q.tasks.Length ? "I can't do this one" : q.no " of " q.tasks.Length " need you" : q.left >= 0 ? TimeLeft(q.left) : Left(q.tasks).Length " to go", 46, y + 18 - lift, 240, 13, 10
-            , q.complete ? 0x3F8F12 : q.no ? 0xB0452F : 0x6F7B84, a, 0)
+            Head(gfx, 31, y + 21, 11, BEARS[q.who], a)
+        clip1 := Clip(gfx, 50, Max(top, y), 186, Max(0, Min(44, top + QLIST_H - y)))
+        Write_(gfx, q.title, 50, y + 3, 300, 18, StrLen(q.title) > 24 ? 11 : 13, 0x1F2A30, a, 0)
+        Write_(gfx, q.complete ? "Done! Ready to hand in" : Floor(q.pct) "%" (!Doable(q) ? "  -  you have to do this" : q.no ? "  -  " q.no " of " q.tasks.Length " need you" : q.left >= 0 ? "  -  " TimeLeft(q.left) : ""), 50, y + 20, 240, 13, 10
+            , q.complete ? 0x3F8F12 : Doable(q) ? 0x6F7B84 : 0xB0452F, a, 0)
         Unclip(gfx, clip1)
-        GoalBar(gfx, 214, y + 8 - lift, 98, 18, q.pct, q.complete ? 0x58C322 : 0x7DC852, 7, a), Write_(gfx, Floor(q.pct) "%", 214, y + 8 - lift, 98, 18, 12, 0x1F2A30, a)
+        GoalBar(gfx, 50, y + 35, 186, 4, q.pct, q.complete ? 0x58C322 : 0x7DC852, 2, a)
+        cx := 250, cy := y + 21, d := 4.5      ; the arrow: points down when the tasks are out
+        Gdip_FillPolygon(gfx, Brush(Mix(0x6F7B84, 0x1F2A30, sign.hot.v), a), isOpen ? [[cx - d, cy - d * 0.6], [cx + d, cy - d * 0.6], [cx, cy + d * 0.9]] : [[cx - d * 0.6, cy - d], [cx + d * 0.9, cy], [cx - d * 0.6, cy + d]])
+        if (Doable(q) || q.complete)
+            SelectBtn(gfx, only, y + 9, me, a)
+        else
+            Write_(gfx, "Can't do", 262, y, 82, 44, 11, 0xB0452F, a)
         if inside
-            sign.x := 318, sign.y := y + 4, sign.w := 26, sign.h := 26
-        d := Theme.flat ? 11 : 11 + sign.hot.v - sign.press.v + sign.wob.v
-        Gdip_FillEllipse(gfx, Brush(0xB07515, a), 331 - d, y + 18.5 - d - lift, d * 2, d * 2), Gdip_FillEllipse(gfx, Brush(Mix(0xFF9D14, 0xFFC04D, sign.hot.v), a), 331 - d, y + 17 - d - lift, d * 2, d * 2)
-        RoundBox(gfx, 0xFFFFFF, 325, y + 15.4 - lift, 12, 3.2, 1.5, a)
-        if !isOpen
-            RoundBox(gfx, 0xFFFFFF, 329.4, y + 11 - lift, 3.2, 12, 1.5, a)
+            sign.x := 238, sign.y := y + 6, sign.w := 24, sign.h := 30
+        else
+            bar.w := only.w := 0
     }
-    y += 40
+    y += 50
     if !isOpen
         return y
     if (q.complete || !q.tasks.Length) {
@@ -375,15 +417,6 @@ PaintQuest(gfx, q, n, y, top, a) {
         }
         y += h + 4
     }
-    if (q.can && !Running) {
-        if (y + 22 > top && y < top + QLIST_H) {
-            only.text := me ? "Only this one: on" : "Only do this one", only.face := me ? 0x7BDD25 : 0xF7E98A, only.lip := me ? 0x4E9414 : 0xC9B43A
-            PaintBtn(gfx, only, 110, y, 140, 20, 10, a)
-            if !(y + 11 > top && y + 11 < top + QLIST_H)
-                only.w := 0
-        }
-        y += 30
-    }
     return y + 6
 }
 GoalBar(gfx, x, y, w, h, pct, rgb, r, a, back := 0xD9DDE0) {
@@ -398,13 +431,10 @@ Head(gfx, x, y, r, who, a) {
         return DrawPicture(gfx, pic, x - r * 1.05, y - r * 1.05, r * 2.1, r * 2.1, a)
     Gdip_FillEllipse(gfx, Brush(0x8FA3AE, a), x - r, y - r, 2 * r, 2 * r), Write_(gfx, who.name = "Others" ? "?" : SubStr(who.name, 1, 1), x - r, y - r, 2 * r, 2 * r, Round(r * 1.1), 0xFFFFFF, a)
 }
+; What Start is going to do, in plain words
 QuestFoot() {
     if (QTab.note != "")
         return QTab.note
-    if NoQuest()
-        return QTab.at = "" ? "Click a quest to open it" : "Read " Ago(QTab.at) ". Click a quest to open it"
-    for q in QTab.list
-        if (q.title = S["Quest"])
-            return "Only this one: " Short(q.title)
-    return S["Quest"] = ALL_QUESTS ? "Does all it can, hands in and gets new ones" : "Only: " Short(S["Quest"])
+    does := Running ? "Doing " : "Start does "
+    return NoQuest() ? (Running ? "Farming " Stat.field : "Nothing selected. Start farms " S["Field"]) : S["Quest"] = ALL_QUESTS ? does "all your quests" : does Short(S["Quest"])
 }
