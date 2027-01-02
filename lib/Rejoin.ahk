@@ -100,7 +100,7 @@ GiveUpBag(why) {
 ; Closes Roblox, joins Bee Swarm again and claims a hive. Keeps trying until it works or you press Stop.
 Rejoin(why) {
     global Rejoining := true, Rejoins, PausedMs, Rescues := []
-    t0 := A_TickCount, big := true
+    t0 := A_TickCount, big := true, ForgetSprinklers()
     try big := WinGetMinMax(S["Target"]) = 1
     bag := PollenPct(), joined := 0
     Tell(why = "Disconnected" || why ~= "closed|window" ? "Lost the connection! Joining again." : "Joining again: " why)

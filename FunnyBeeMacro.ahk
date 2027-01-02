@@ -62,7 +62,7 @@ try DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")     ; real pixels 
 #Include lib\OldWays.ahk
 #Include lib\Scene.ahk
 
-global VERSION := "0.48.20"
+global VERSION := "0.48.21"
 global NEWS := "Always starts in the right direction after a reset, also at hive 1. Sees every bear form. Updates arrive within seconds."    ; the popup after an update says this. Change it with every VERSION
 global INI := A_ScriptDir "\settings.ini"
 global PATTERNS := ["Most optimal", "Figure 8", "Sweep", "Snake", "X snake", "Corner snake", "Squares", "Diamonds", "Lines"]
@@ -1162,8 +1162,26 @@ GetTokens(place) {
     return Stat.tokens - got || A_TickCount - start > 1500
 }
 ; Sprinklers go down spread out around the middle, as many as yours allows.
+; Sprinklers stay where they are until you reset, die, leave, or put them down in another field (every landing in the logs of January 1 and 2).
+; So coming back from selling there's nothing to do. Every 30 minutes it does it anyway, to be safe
+ForgetSprinklers() {
+    Sprinkled.field := "", Sprinkled.spots := []
+    global Placed := []
+}
+KeptSprinklers() {
+    if (Sprinkled.field = "" || Sprinkled.field != Stat.field || Sprinkled.kind != S["Sprinkler"] || A_TickCount - Sprinkled.at > 1800000)
+        return (ForgetSprinklers(), [])
+    kept := []
+    for p in Sprinkled.spots
+        kept.Push(p.n), Fakes.Push({x: p.x, y: p.y, field: PLACES[Stat.field], at: A_TickCount})
+    if kept.Length
+        Log("The sprinklers still stand here (" kept.Length "), so straight to farming")
+    return kept
+}
 PlaceSprinklers(place) {                ; false only if this really isn't a field
-    global SprinklersDue := false
+    global SprinklersDue := false, Placed
+    if (Placed.Length && Sprinkled.field != Stat.field)     ; those are somewhere else
+        Placed := []
     if !RegExMatch(S["Sprinkler"], "\((\d)\)", &m)
         return true
     ; the game wants more than 8 flowers between two sprinklers, so they go 10.6 apart, along the longer side
@@ -1206,6 +1224,9 @@ PlaceSprinklers(place) {                ; false only if this really isn't a fiel
         } else
             Log("Sprinkler " A_Index " at x=" Round(PosX, 1) " y=" Round(PosY, 1))
         Placed.Push(n)
+        if (Sprinkled.field != Stat.field || Sprinkled.kind != S["Sprinkler"])
+            Sprinkled.field := Stat.field, Sprinkled.kind := S["Sprinkler"], Sprinkled.spots := [], Sprinkled.at := A_TickCount
+        Sprinkled.spots.Push({n: n, x: PosX, y: PosY})
         Fakes.Push({x: PosX, y: PosY, field: Here, at: A_TickCount})        ; a sprinkler looks a bit like a token
     }
     return !RedMessage() || OnGrass() || FixCount >= 2      ; its edges fit, so it is the field
@@ -1225,6 +1246,7 @@ class Died extends Error {              ; woke up at the hive: just go again
 }
 NoteDeath(field) {
     global ViewKnown := false           ; the camera can turn while you wake up
+    ForgetSprinklers()
     if !Deaths.Has(field)
         Deaths[field] := []
     Deaths[field].Push(A_TickCount)
@@ -1423,7 +1445,7 @@ FieldFromMessages() {
 }
 ; Checks the arrival, puts the sprinklers down, and remembers a way that missed so it isn't used again.
 Arrive(way) {
-    global Here := 0, FixCount := -1, SpeedFix := SpeedFixes[OnBear], PosX, PosY, NameTime, Fleeing := 0, Blooms := [], Placed := []
+    global Here := 0, FixCount := -1, SpeedFix := SpeedFixes[OnBear], PosX, PosY, NameTime, Fleeing := 0, Blooms := [], Placed := KeptSprinklers()
     WatchPage(true), ok := SeesField(), walked := false
     loop 3                              ; a flash or a cloud of honey can cover the whole screen for a few seconds
         if !ok
@@ -1964,7 +1986,7 @@ StartRun(here1) {
     global Running, Starting
     if Running
         return
-    StopEdit()
+    StopEdit(), ForgetSprinklers()
     if (!IsNumber(S["MaxHours"]) || S["MaxHours"] <= 0)
         return Tell("Set a stop time in hours, like 8.")
     if ((S["Goal"] = "Minutes" || S["Goal"] = "Bags") && (!IsNumber(S["GoalAmount"]) || S["GoalAmount"] <= 0))
@@ -2486,7 +2508,7 @@ ResetToHive() {
         Wait(150), left := PollenPct()
         if (!LetBagGo && (left < 0 || left >= 1))       ; -1: can't read it, and that's not the same as empty
             throw StopRun("Can't confirm an empty bag. No reset.")
-        OpenGameMenu()
+        OpenGameMenu(), ForgetSprinklers()
         Tap("r"), Wait(220)
         Tap("enter")
         t0 := A_TickCount

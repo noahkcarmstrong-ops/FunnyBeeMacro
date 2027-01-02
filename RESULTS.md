@@ -154,3 +154,10 @@ Real game: Mountain Top 20 million finished by itself, then went on to Dandelion
 487,009 of 3.3 million (15%) came back into the bag. It says 0 as soon as the bees took the pollen, and what they haven't finished comes back when you
 leave. Now it waits until your honey stands still for 3 seconds, and logs how long the bees needed after the 0. Pretend bags with 2.5 seconds: none left early
 unless the bees pause for longer than that. Not seen in the real game yet.
+
+## Jan 2, 00:50 to 00:57: selling with 0.48.20 in the real game
+2 of 2 bags empty when it landed again (0.0%, was up to 10%). The bees needed 7.3 and 7.8 s after the bar said 0.
+
+## Jan 2, 00:58: put the sprinklers down again on every trip (fixed in 0.48.21)
+They stay until a reset, a death, leaving the game or putting them down in another field: every landing in two days of logs fits that. So it remembers them,
+and does it again after 30 minutes to be safe. 3000 pretend landings with mobs and resets: never one missing, 1537 times nothing to do.
