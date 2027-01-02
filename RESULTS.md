@@ -119,3 +119,10 @@ New test: test/quests.py plays whole quests from Start to the end in a pretend g
 ## Jan 1, 20:28: Pine Tree, jumped over the cannon and ended in the red shop (fixed in 0.48.13)
 It steered off right after pressing E, whether the cannon fired or not. Now it stands still, presses E, and only steers when the button is gone
 for good; up to 5 tries. Didn't fire? Then it says so and starts the way home over. Pretend cannon: 1199 of 1200. Not tried in the real game yet.
+
+## Jan 1, 21:48: Pine Tree, walked past the cannon and reset with 4 million in the bag (fixed in 0.48.14)
+- Cause: brown bear form wasn't recognised, so it walked 36.0 while counting 31.2, 15% too far on every step. The old reader missed 42 of 149
+  bear forms on real screenshots (535 looked at); BearFace gets 149 of 149, none false. Any zone can go wrong this way, not only Pine Tree.
+- Pine Tree's way home starts with w 8 instead of w 10: with a 15% error 297 of 300 on the map, was 262. With the right speed 300 of 300.
+- Missed the cannon anyway? Into Rose right behind it and home from there. Lost with a real bag: looks for flowers in every direction for
+  30 seconds before it gives up. Neither was seen in the real game yet.
