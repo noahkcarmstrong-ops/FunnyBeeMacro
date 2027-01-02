@@ -215,7 +215,7 @@ KnowZone(&sure, mine := true) {
     list := Reachable(ZoneFits(mix, spans, looks, mine))
     Log(Format("Zone by looks: colored {:.2f}, of that blue {:.2f}, green {:.2f}, size {:.0f} x {:.0f} -> {} {:.1f}, {} {:.1f}, {} {:.1f}"
         , mix[1], mix[2], mix[3], spans[1], spans[2], list[1].name, list[1].points, list[2].name, list[2].points, list[3].name, list[3].points))
-    list := MapPicks(list, jobs, &told), lead := list[1].points - list[2].points
+    byFlowers := list[1].name, list := MapPicks(list, jobs, &told), lead := list[1].points - list[2].points
     ; The size only when the map can't tell: walking for it takes long, and a rock in the way once turned Pineapple into Pumpkin
     if (lead < 3 && !told && !BlindTest) {
         Status("Measuring this zone")
@@ -225,6 +225,19 @@ KnowZone(&sure, mine := true) {
         Log(Format("Measured {:.1f} x {:.1f} -> {} {:.1f}, {} {:.1f}", spans[1], spans[2], list[1].name, list[1].points, list[2].name, list[2].points))
     }
     sure := lead >= 3
+    ; Sure and wrong is the worst there is. So the flowers and the map have to say the same, or the map alone very clearly. On all 78 checks of one day
+    ; that let no wrong one through. Not sure only means a reset or joining again
+    if (told && sure) {
+        first := second := 999, byMap := ""
+        for z in list
+            if z.HasProp("cost") {
+                if (z.cost < first)
+                    second := first, first := z.cost, byMap := z.name
+                else
+                    second := Min(second, z.cost)
+            }
+        sure := byMap = byFlowers && first < 43 || second - first >= 7 && first < 35 && byMap = list[1].name
+    }
     return list[1].name
 }
 ; Before leaving a zone we only guessed: the way home is written for one zone, so wait for the game to say its name.
