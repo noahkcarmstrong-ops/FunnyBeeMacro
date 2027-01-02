@@ -327,11 +327,11 @@ PaintQuest(gfx, q, n, y, top, a) {
     inside := y + 17 > top && y + 17 < top + QLIST_H          ; what's scrolled out can't be clicked
     bar.x := 12, bar.y := y, bar.w := inside ? 302 : 0, bar.h := 34, sign.w := 0, only := QTab.only[n], only.w := 0
     if live {
-        lift := 1.5 * bar.hot.v - 2 * bar.press.v
+        lift := Theme.flat ? 0 : 1.5 * bar.hot.v - 2 * bar.press.v
         RoundBox(gfx, 0x5A4306, 13, y + 4, 334, 33, 9, 55 * a / 255)
         if me
             RoundBox(gfx, 0xFF9D14, 10, y - 2 - lift, 340, 38, 11, a)
-        RoundBox(gfx, Mix(0xF1F4F6, 0xFFFFFF, bar.hot.v), 12, y - lift, 336, 34, 9, a)
+        RoundBox(gfx, Lit(0xF1F4F6, bar.hot.v), 12, y - lift, 336, 34, 9, a)
         if (pic := Picture(FaceName(q.title)))
             DrawPicture(gfx, pic, 15, y + 3 - lift, 28, 28, a)
         else
@@ -344,7 +344,7 @@ PaintQuest(gfx, q, n, y, top, a) {
         GoalBar(gfx, 214, y + 8 - lift, 98, 18, q.pct, q.complete ? 0x58C322 : 0x7DC852, 7, a), Write_(gfx, Floor(q.pct) "%", 214, y + 8 - lift, 98, 18, 12, 0x1F2A30, a)
         if inside
             sign.x := 318, sign.y := y + 4, sign.w := 26, sign.h := 26
-        d := 11 + sign.hot.v - sign.press.v + sign.wob.v
+        d := Theme.flat ? 11 : 11 + sign.hot.v - sign.press.v + sign.wob.v
         Gdip_FillEllipse(gfx, Brush(0xB07515, a), 331 - d, y + 18.5 - d - lift, d * 2, d * 2), Gdip_FillEllipse(gfx, Brush(Mix(0xFF9D14, 0xFFC04D, sign.hot.v), a), 331 - d, y + 17 - d - lift, d * 2, d * 2)
         RoundBox(gfx, 0xFFFFFF, 325, y + 15.4 - lift, 12, 3.2, 1.5, a)
         if !isOpen

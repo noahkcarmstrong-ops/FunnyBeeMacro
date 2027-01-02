@@ -49,7 +49,7 @@ PopFrame() {
             PopUi.gui.Hide()
             return
         }
-        up := 5 * Sin(Min(1, s1 * 2.5) * 3.14) - (h1 + 6) * s1 ** 2.2       ; a small tug down, then it rolls up
+        up := (Theme.flat ? 0 : 5 * Sin(Min(1, s1 * 2.5) * 3.14)) - (h1 + 6) * s1 ** 2.2       ; a small tug down, then it rolls up
     } else
         StepSpring(PopUi.y, dt), up := Min(9, PopUi.y.v)
     gfx := PopUi.gfx

@@ -120,10 +120,23 @@ Picture(name) {
     if (cache.Has(name) && (cache[name] || A_TickCount - at[name] < 5000))
         return cache[name]
     at[name] := A_TickCount, cache[name] := 0
-    for path in ["pictures\" name ".png", "pictures\" name ".jpg", "pictures\from your game\" name ".png"]
-        if FileExist(path) && (bmp := Gdip_CreateBitmapFromFile(path)) > 0
+    for path in ["pictures\" name ".png", "pictures\" name ".jpg", "", "pictures\from your game\" name ".png"]
+        if (path = "" && (bmp := PackedPicture(name)) > 0)
+            return cache[name] := bmp
+        else if FileExist(path) && (bmp := Gdip_CreateBitmapFromFile(path)) > 0
             return cache[name] := bmp
     return 0
+}
+; The zone pictures that come with the macro. All real, taken by the macro in the game
+PackedPicture(name) {
+    static pack := 0
+    if !pack {
+        pack := Map()
+        try loop parse FileRead(A_ScriptDir "\lib\zonepics.txt"), "`n", "`r"
+            if (cut := InStr(A_LoopField, "|"))
+                pack[SubStr(A_LoopField, 1, cut - 1)] := SubStr(A_LoopField, cut + 1)
+    }
+    return pack.Has(name) ? Gdip_BitmapFromBase64(pack[name]) : 0
 }
 DrawPicture(gfx, bmp, x, y, w, h, a) {          ; fitted inside the box, never stretched
     Gdip_GetImageDimensions(bmp, &iw, &ih), k := Min(w / iw, h / ih)

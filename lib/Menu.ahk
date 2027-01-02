@@ -20,6 +20,10 @@ NextFrame() {                           ; wait until the monitor shows the next 
 }
 Spring(v := 0, k := 420, c := 26) => {v: v, to: v, s: 0, k: k, c: c}
 StepSpring(p, dt) {
+    if Theme.flat {                     ; plain themes: a short even fade, no bounce
+        p.v := Abs(p.to - p.v) < 0.01 ? p.to : p.v + (p.to - p.v) * (1 - Exp(-dt * 20)), p.s := 0
+        return p.v != p.to
+    }
     loop 2 {                            ; two small steps keep it stable when a frame is late
         p.s += ((p.to - p.v) * p.k - p.s * p.c) * dt / 2
         p.v += p.s * dt / 2
@@ -112,7 +116,7 @@ BuildMenu() {
     Ui.tabBtns := []
     for name in SETTING_TABS
         b := AddBtn(name, 0, 0, OpenTab.Bind(name), "tab"), b.tab := name, Ui.tabBtns.Push(b)
-    Ui.tabs := Spring(1, 300, 26), Ui.panel := Spring(0, 300, 26), ColorTabs(), BuildQuestTab(), Ui.zones := Spring(0, 300, 26), BuildZoneTab()
+    Ui.fade := Spring(1, 300, 35), Ui.tabs := Spring(1, 300, 26), Ui.panel := Spring(0, 300, 26), ColorTabs(), BuildQuestTab(), Ui.zones := Spring(0, 300, 26), BuildZoneTab()
     Ui.tools := Spring(NoQuest() ? 1 : 0, 300, 26)
     Ui.h := Spring(TargetHeight(), 300, 26)
     Menu1.OnEvent("Close", (*) => ExitApp())
@@ -143,11 +147,17 @@ ColorTabs() {
         b.face := b.tab = at ? 0xFF9D14 : 0xF7E98A, b.lip := b.tab = at ? 0xB07515 : 0xC9B43A
 }
 ShowRows() {
+    static shown := "Farm"
     for r in Ui.rows
-        r.open.to := RowOn(r.d) ? 1 : 0
-    Ui.panel.to := Ui.tab = "Quests" ? 1 : 0, Ui.zones.to := Ui.tab = "Pick" ? 1 : 0
-    Ui.tools.to := Ui.tab = "Farm" ? 1 : 0
-    Ui.h.to := TargetHeight(), Wake()
+        on := RowOn(r.d) ? 1 : 0, Theme.flat && on && !r.open.to && (r.enter.v := 0, r.enter.to := 1), Calm(r.open, on)
+    if (Theme.flat && shown != Ui.tab)
+        Ui.fade.v := 0
+    shown := Ui.tab, Ui.fade.to := 1
+    Calm(Ui.panel, Ui.tab = "Quests" ? 1 : 0), Calm(Ui.zones, Ui.tab = "Pick" ? 1 : 0), Calm(Ui.tools, Ui.tab = "Farm" ? 1 : 0)
+    was := Ui.h.v, Calm(Ui.h, TargetHeight())
+    if (Ui.h.v != was)
+        ShapeMenu()
+    Wake()
 }
 TargetHeight() {
     n := 0
@@ -273,7 +283,7 @@ ShowMenu() {
     WinSetTransparent "Off", Menu1
     Ui.anim := false
     ShapeMenu(), Wake(), StreamCheck()
-    for b in Ui.btns                    ; the landing makes every button jiggle a little
+    for b in Theme.flat ? [] : Ui.btns                    ; the landing makes every button jiggle a little
         b.wob.s := 7
 }
 Swoop(x, y, w, h, opening) {
@@ -281,6 +291,17 @@ Swoop(x, y, w, h, opening) {
     MonitorGet(, &left, , &right, &bottom)
     tx := Ui.icon ? Ui.icon : (left + right) / 2, t0 := Tick(), long := opening ? 420 : 260
     PaintMenu(Ui.gfx, true)
+    if Theme.flat {                     ; plain themes only fade
+        if opening
+            Menu1.Move(x, y, w, h), ShapeMenu(), Blit()
+        loop {
+            p1 := Min(1, (Tick() - t0) / 130), WinSetTransparent(Round(255 * (opening ? p1 : 1 - p1)), Menu1)
+            if (p1 >= 1)
+                return
+            NextFrame()
+            Sleep -1
+        }
+    }
     loop {
         p1 := Min(1, (Tick() - t0) / long)
         if opening {
@@ -358,8 +379,8 @@ MenuUp(w, l, msg, hwnd) {
     DllCall("ReleaseCapture")
     Ui.down := 0, b.press.to := 0, p1 := At(l)
     if (BtnAt(p1[1], p1[2]) = b) {
-        b.press.v := Max(b.press.v, 0.8), b.wob.s := 14     ; even a quick tap gives a full squash
-        loop 7
+        b.press.v := Max(b.press.v, 0.8), b.wob.s := Theme.flat ? 0 : 14     ; even a quick tap gives a full squash
+        loop Theme.flat ? 0 : 7
             Ui.sparks.Push({x: p1[1], y: p1[2], vx: Random(-90, 90), vy: Random(-150, -30), t: Tick(), c: b.face})
         SetTimer b.act, -1
     }
@@ -434,7 +455,7 @@ OneFrame(lazy := false) {
         for sp in [b.hot, b.press, b.wob]
             if (sp.v != sp.to || sp.s)
                 moving := StepSpring(sp, dt) || moving
-    for sp in [Ui.tools, Ui.tabs, Ui.panel, Ui.zones, QTab.move]
+    for sp in [Ui.fade, Ui.tools, Ui.tabs, Ui.panel, Ui.zones, QTab.move]
         if (sp.v != sp.to || sp.s)
             moving := StepSpring(sp, dt) || moving
     if StepSpring(Ui.h, dt)
@@ -499,11 +520,12 @@ PaintMenu(gfx, all := false) {
     for b in Ui.tabBtns
         looks1 .= Looks(b)
     parts.Push({id: "tabs", a: 58, b: 104, sig: looks1, draw: PaintTabs.Bind(gfx, tabs)})
+    shade := Theme.flat ? 0.25 + 0.75 * Ui.fade.v : 1
     if (Ui.panel.v > 0.02)
-        parts.Push({id: "quests", a: y - 2, b: y + QTAB_H * Ui.panel.v + 2, sig: Ui.panel.v " " QuestSig(), draw: PaintQuests.Bind(gfx, y, Max(0, Min(1, Ui.panel.v)))})
+        parts.Push({id: "quests", a: y - 2, b: y + QTAB_H * Ui.panel.v + 2, sig: Ui.panel.v " " shade " " QuestSig(), draw: PaintQuests.Bind(gfx, y, shade * Max(0, Min(1, Ui.panel.v)))})
     y += QTAB_H * Ui.panel.v
     if (Ui.zones.v > 0.02)
-        parts.Push({id: "zones", a: y - 2, b: y + ZTAB_H * Ui.zones.v + 2, sig: Ui.zones.v " " ZoneSig(), draw: PaintZones.Bind(gfx, y, Max(0, Min(1, Ui.zones.v)))})
+        parts.Push({id: "zones", a: y - 2, b: y + ZTAB_H * Ui.zones.v + 2, sig: Ui.zones.v " " shade " " ZoneSig(), draw: PaintZones.Bind(gfx, y, shade * Max(0, Min(1, Ui.zones.v)))})
     y += ZTAB_H * Ui.zones.v
     for row in Ui.rows {
         o := Max(0, Min(1, row.open.v))
@@ -518,7 +540,9 @@ PaintMenu(gfx, all := false) {
         y += RowGap() * Max(0, row.open.v)
     }
     y += 8
-    e := Ui.rows[Ui.rows.Length].enter.v, y += (1 - e) * 26
+    e := Ui.rows[Ui.rows.Length].enter.v, y += Theme.flat ? 0 : (1 - e) * 26
+    if Theme.flat                       ; the big buttons simply stay
+        e := 1
     alpha := 255 * Max(0, Min(1, e)), base := y " " alpha " "
     glow := Running ? 0 : Round(0.5 + 0.5 * Sin(t * 2.6), 2)
     parts.Push({id: "big", a: y - 8, b: y + 51, sig: base glow Looks(Ui.start) Looks(Ui.stop), draw: PaintBig.Bind(gfx, y, alpha, glow)})
@@ -652,7 +676,7 @@ Bee(gfx, x, y, t, turn := 0.6, size := 9, busy := false) {
     Wing(sd)
 }
 PaintRow(gfx, row, y, open) {
-    e := Max(0, row.enter.v), dx := (1 - e) * -40, a := 255 * Min(1, e) * open
+    e := Max(0, row.enter.v), dx := Theme.flat ? 0 : (1 - e) * -40, a := 255 * Min(1, e) * open
     if (a < 4) {
         for b in [row.pill, row.list ? row.left : 0, row.list ? row.right : 0]
             if b
@@ -664,26 +688,26 @@ PaintRow(gfx, row, y, open) {
         hot := Max(hot, row.left.hot.v, row.right.hot.v)
     if (hot > 0.01)
         RoundBox(gfx, 0xFFFBC8, 8 + dx, y - 3, 344, 34, 14, 105 * hot * a / 255)
-    Write_(gfx, row.d.label, 18 + dx + 3 * hot, y, 110, 28, 15, Mix(0x1F2A30, 0x7A4A00, hot * 0.6), a, 0)
+    Write_(gfx, row.d.label, 18 + dx + (Theme.flat ? 0 : 3 * hot), y, 110, 28, 15, Mix(0x1F2A30, 0x7A4A00, hot * 0.6), a, 0)
     ; the value: slides in from the side you clicked
     if row.list
         x := 162, w := 146
     else
         x := 128, w := row.d.key = "GoalAmount" && S["Goal"] = HoneyGoal ? 132 : 92
     b := row.pill, b.x := x + dx, b.y := y, b.w := w, b.h := 28
-    grow := 1.6 * b.hot.v + 1.2 * b.wob.v - 1.5 * b.press.v
+    grow := Theme.flat ? 0 : 1.6 * b.hot.v + 1.2 * b.wob.v - 1.5 * b.press.v
     if (row.focus.v > 0.01)
         RoundBox(gfx, 0xFF9D14, x + dx - 3, y - 3, w + 6, 34, 14, 255 * row.focus.v * a / 255)
     RoundBox(gfx, Mix(0xCDBB36, 0xDCCB4C, b.hot.v), x + dx - grow, y - grow / 2, w + grow * 2, 28 + grow, 11, a)
     if !Theme.flat
         RoundBox(gfx, 0xFFFFFF, x + dx + 4, y + 2, w - 8, 9, 5, 34 * a / 255)
     keep := Clip(gfx, x + dx, y - 2, w, 32)
-    s1 := row.slide.v, text := RowText(row)
+    s1 := row.slide.v, text := RowText(row), far := Theme.flat ? 0 : w * 0.8
     if (s1 < 0.97 && row.old != "")
-        Write_(gfx, row.old, x + dx - row.dir * s1 * w * 0.8, y, w, 28, 15, 0x1F2A30, a * Max(0, 1 - s1 * 1.6))
+        Write_(gfx, row.old, x + dx - row.dir * s1 * far, y, w, 28, 15, 0x1F2A30, a * Max(0, 1 - s1 * (Theme.flat ? 2.2 : 1.6)))
     if (Ui.edit = row && Mod(Tick(), 900) < 450)
         text .= "|"
-    Write_(gfx, text, x + dx + row.dir * (1 - s1) * w * 0.8, y, w, 28, 15, 0x1F2A30, a * Max(0, Min(1, s1 * 1.5)))
+    Write_(gfx, text, x + dx + row.dir * (1 - s1) * far, y, w, 28, 15, 0x1F2A30, a * Max(0, Min(1, Theme.flat ? s1 * 2 - 0.9 : s1 * 1.5)))
     Unclip(gfx, keep)
     if row.list {
         PaintBtn(gfx, row.left, 126 + dx, y, 31, 25, 10, a, -1), PaintBtn(gfx, row.right, 313 + dx, y, 31, 25, 10, a, 1)
@@ -698,12 +722,12 @@ PaintBtn(gfx, b, x, y, w, h, r, a, arrow := 0) {
     b.x := x, b.y := y, b.w := w, b.h := h
     hot := b.hot.v, down := b.press.v, wob := b.wob.v
     if Theme.flat {                     ; no lip and no shine: a clean shape that gets a little lighter and gives in when pressed
-        dip := 1.2 * down - 0.6 * wob, fx := x + dip, fy := y + dip, fw := w - 2 * dip, h -= 2 * dip, r := Min(r, 9), off := b.face = 0xF7E98A
-        RoundBox(gfx, Mix(b.face, Theme.name = "White" && off ? 0x000000 : 0xFFFFFF, 0.14 * hot - 0.05 * down), fx, fy, fw, h, r, a)
+        dip := 0, fx := x + dip, fy := y + dip, fw := w - 2 * dip, h -= 2 * dip, r := Min(r, 9), off := b.face = 0xF7E98A
+        RoundBox(gfx, Mix(b.face, Theme.name = "White" && off ? 0x000000 : 0xFFFFFF, 0.12 * hot + 0.14 * down), fx, fy, fw, h, r, a)
         ink := off ? Theme.offInk : b.ink, size := b.kind = "big" ? 17 : b.text = "×" || b.text = "–" ? 17 : b.kind = "tab" || b.kind = "chip" ? 12 : 14
         if !arrow
             return Write_(gfx, b.text, fx, fy, fw, h, size, ink, a)
-        cx := fx + fw / 2 + arrow * 1.5 * hot, cy := fy + h / 2, z := 4.4
+        cx := fx + fw / 2, cy := fy + h / 2, z := 4.4
         return Gdip_FillPolygon(gfx, Brush(ink, a), [[cx - arrow * z * 0.6, cy - z], [cx + arrow * z * 0.8, cy], [cx - arrow * z * 0.6, cy + z]])
     }
     lift := 2 * hot - 5 * down + 2.4 * wob, fat := 1.4 * hot + 2.2 * wob - 1.6 * down
