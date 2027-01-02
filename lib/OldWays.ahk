@@ -192,10 +192,9 @@ ShotHome(color) {
     if Tour.list.Length
         Log("Cannon, the button says: " SubStr(PromptText(), 1, 60)), Snapshot(color "-cannon")
     wait1 := Integer(IniRead(INI, "Test", color, "350")), air := Integer(IniRead(INI, "Test", "air", "5200"))
-    Steer(color = "blue" ? "w" : "wd"), KeyDown("e"), t0 := Clock()       ; the yellow one stands further to the left
-    while (Clock() - t0 < 100)
-        Guard(), Sleep(1)
-    KeyUp("e")
+    if !(t0 := FireCannon())
+        return (Log("The " color " cannon didn't fire, 5 times"), Snapshot("no-" color "-cannon"), false)
+    Steer(color = "blue" ? "w" : "wd")  ; the yellow one stands further to the left
     while (Clock() - t0 < wait1)
         Guard(), Sleep(1)
     KeyDown("space"), Sleep(1), KeyUp("space"), Sleep(1), KeyDown("space"), Sleep(1), KeyUp("space")
@@ -207,6 +206,37 @@ ShotHome(color) {
     }
     Steer("")
     return true
+}
+; E on the cannon, standing still. Fired means the button is gone right after, because standing still it can't go away by itself. It once jumped and
+; glided without looking, and the cannon hadn't fired: then it just hopped over it with a full bag. Returns when it fired, or 0
+FireCannon() {
+    for step in ["", "", "w 0.5", "s 1", "w 0.5"] {
+        if (step != "")
+            part := StrSplit(step, " "), Move(part[1], Number(part[2])), Steer(""), Wait(200)
+        if (PromptBlue() < 20) {        ; landed next to it after all: a bit around until it's back
+            for back in ["w 0.6", "s 1.2", "w 0.6", "a 0.6", "d 1.2", "a 0.6", "wa 0.6", "sd 1.2", "wa 0.6", "wd 0.6", "sa 1.2", "wd 0.6"]
+                if (PromptBlue() < 20)
+                    part := StrSplit(back, " "), Move(part[1], Number(part[2])), Steer(""), Wait(180)
+            if (PromptBlue() < 20)
+                continue
+        }
+        Steer(""), t0 := Clock(), KeyDown("e")
+        while (Clock() - t0 < 100)
+            Guard(), Sleep(1)
+        KeyUp("e"), gone := 0
+        while (Clock() - t0 < 700) {
+            Guard()
+            if (PromptBlue() >= 20)
+                gone := 0
+            else if !gone
+                gone := Clock()
+            else if (Clock() - gone >= 90)      ; gone for good. One or two odd looks don't count
+                return t0
+            Sleep 1
+        }
+        Log("The cannon didn't fire, pressing E again")
+    }
+    return 0
 }
 ; The last steps it took, so after a miss the log shows exactly where it went wrong
 global Steps := []

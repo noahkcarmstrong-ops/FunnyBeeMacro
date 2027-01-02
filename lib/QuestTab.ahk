@@ -142,7 +142,7 @@ ScanQuests() {
         (!all[i].tasks.Length && !all[i].complete) && all.RemoveAt(i), i--
     if all.Length {
         for q in all {
-            q.who := WhoGave(q)
+            SameAsBefore(q), q.who := WhoGave(q)
             if (q.who < BEARS.Length && FileExist(was := "pictures\" FaceName(q.title) ".png"))       ; the same face for whoever gave it
                 try FileCopy was, "pictures\from your game\" BEARS[q.who].name ".png", true
         }
@@ -281,7 +281,10 @@ KeepQuests(list, save := true) {
 }
 ; How far the whole quest is, what it can't do, and how long the rest takes
 CountUp(q) {
-    if (q.tasks.Length && !Left(q.tasks).Length)      ; every single task is done, so the quest is
+    open := 0
+    for t in q.tasks
+        open += t.pct < 100
+    if (q.tasks.Length && !open)        ; every single task is done, so the quest is
         q.complete := true
     sum := q.no := 0
     for t in q.tasks
@@ -298,20 +301,8 @@ CountUp(q) {
 Left(tasks) {                           ; what isn't finished yet
     out := []
     for t in tasks
-        (t.pct < 100) && out.Push(t)
+        (t.pct < 100 && !(t.HasProp("maybe") && t.maybe)) && out.Push(t)
     return out
-}
-; While it works it keeps looking at the list, so the bars move along
-SeenQuests(list) {
-    if !QTab.list.Length
-        return
-    for q in list
-        for i, old in QTab.list
-            if (Near(old.title, q.title) <= Max(1, StrLen(q.title) // 8) && (q.complete || q.every.Length >= old.tasks.Length)) {
-                old.complete := q.complete, old.tasks := q.complete ? [] : q.every, CountUp(old)
-                break
-            }
-    Wake()
 }
 SaveQuests() {
     text := "at`t" QTab.at "`n"

@@ -1,0 +1,270 @@
+; The pretend game for test/quests.py: quest menu, the small list, fields and ants. What the macro sees is drawn, what it does changes the quests.
+global SimShots := Map(), SimCost := Map(), Sim := {t: 0, menu: false, at: 0, mx: 0, my: 0, quests: [], bag: 0.0, field: "", hive: true, rnd: 0, bad: 0.0, cover: 0, menus: 0, out: "", trips: 0, ants: 0, antNext: 0, pic: 0, key: ""}
+SimTick() => Integer(Sim.t)
+Rnd(n := 1000) => (Sim.rnd := Mod(Sim.rnd * 1103515245 + 12345, 2147483648), Mod(Sim.rnd >> 8, n))
+Pass(ms) {
+    if (Sim.t > 86400000 * 2)
+        throw StopRun("SIM: two days and still not done")
+    Sim.t += ms
+}
+Nap(ms) => Pass(Max(ms, 1))
+Wait(ms) => Pass(ms)
+Status(x) => 0
+Steer(x) => 0
+Zoom(x) => 0
+Wake() => 0
+LetGo() => 0
+CheckSpeed() => 0
+UpdateWindow() => true
+FindOffset() => true
+Snapshot(x) => 0
+Mistake(x) => 0
+SaveSettings() => 0
+ShowMenu() => 0
+ShowRows() => 0
+Tell(x) => Log("SAY " x)
+Log(x) => (Sim.out .= Round(Sim.t / 60000, 1) "  " x "`n", FileExist("live.txt") && FileAppend(Round(Sim.t / 60000, 1) "  " x "`n", "live.txt"))
+PollenPct() => Sim.bag
+AtHive() => Sim.hive
+Convert() => (Sim.bag := 0.0, Pass(30000), true)
+GoHome(a*) => (Pass(20000), Sim.hive := true, Sim.bag > 0 && Convert(), true)
+StillThere(x) => false
+VisitSpot() => false
+ClaimQuests() => 0
+FollowRoute(f) => (Pass(25000), Sim.hive := false, Sim.field := f, Sim.trips++, true)
+Arrive(x) => true
+MaxBees() => 50
+DoubtSpeed(x) => 0
+PointAt(x, y) => (Sim.mx := x, Sim.my := y, 0)
+AntWait() => Max(0, (Sim.antNext - Sim.t) / 60000)
+AntsOk() => true
+AntTrip() {
+    Pass(360000), Sim.ants++, Sim.antNext := Sim.t + 1800000
+    for q in Sim.quests
+        for t in q.tasks
+            if (t.kind = "ant")
+                t.have := Min(t.need, t.have + 4)
+}
+Click(what := "", more*) {
+    if InStr(what, "Wheel") {
+        if (Sim.menu && Sim.mx < 306 && Sim.my > 170 && Rnd(100) >= 3)       ; now and then the game misses one
+            Sim.at := Max(0, Min(Max(0, SimTall() - 720), Sim.at + (InStr(what, "Down") ? 100 : -100)))
+        return
+    }
+    if (Abs(Sim.mx - 84) < 25 && Abs(Sim.my - 125) < 25)
+        return (Sim.menu := !Sim.menu, Sim.at := 0)
+    if (Sim.menu && Abs(Sim.mx - 290) < 9)
+        for b in SimBars()
+            if (b.k = "name" && Abs(b.y + 15 - Sim.my) < 12)
+                b.q.pin := !b.q.pin
+}
+Done1(q) {
+    for t in q.tasks
+        if (t.have < t.need)
+            return false
+    return true
+}
+; ---- what stands where in the big menu
+SimTall() {
+    y := 80
+    for q in Sim.quests
+        y += 30 + 10 + (Done1(q) ? 1 : q.tasks.Length) * 50 + 20
+    return y
+}
+SimBars() {
+    y := 248 - Sim.at, out := []
+    for q in Sim.quests {
+        out.Push({k: "name", y: y, h: 30, q: q, text: q.title}), y += 40
+        if Done1(q)
+            out.Push({k: "bar", y: y, h: 40, full: 1.0, q: q, text: "Complete! Talk to " q.who}), y += 50
+        else for t in q.tasks
+            out.Push({k: "bar", y: y, h: 40, full: t.have / t.need, q: q, text: TaskWords(t)}), y += 50
+        y += 20
+    }
+    return out
+}
+TaskWords(t) => t.say " " (t.have >= t.need ? "Complete!" : Commas(Floor(t.have)) "/" Commas(t.need))
+; ---- the small list: pinned quests with what isn't done
+SmallBars() {
+    y := 178 + Sim.cover, out := []
+    for q in Sim.quests {
+        if !q.pin
+            continue
+        out.Push({k: "name", y: y, h: 21, q: q, text: q.title}), y += 23
+        if Done1(q)
+            out.Push({k: "bar", y: y, h: 18, full: 1.0, q: q, text: "Complete! Talk to " q.who}), y += 21
+        else for t in q.tasks
+            if (t.have < t.need)
+                h := StrLen(TaskWords(t)) > 40 ? 33 : 18, out.Push({k: "bar", y: y, h: h, full: t.have / t.need, q: q, text: TaskWords(t)}), y += h + 3
+        y += 8
+    }
+    return out
+}
+Grab(spec) {
+    c0 := Tick(), bmp := GrabDraw(spec), SimCost["grab"] := SimCost.Get("grab", 0) + Tick() - c0, SimCost["grabs"] := SimCost.Get("grabs", 0) + 1
+    return bmp
+}
+GrabDraw(spec) {
+    p := StrSplit(spec, "|"), w := Integer(p[3]), h := Integer(p[4])
+    static back := Gdip_CreateBitmapFromFile(A_ScriptDir "\back.png")
+    bmp := Gdip_CloneBitmapArea(back, Mod(Sim.t // 1000, 300), 0, 420, h), g1 := Gdip_GraphicsFromImage(bmp)      ; only the left part, nothing else gets looked at
+    Box := (c, x, y, bw, bh) => (b1 := Gdip_BrushCreateSolid(c), Gdip_FillRectangle(g1, b1, x, y, bw, bh), Gdip_DeleteBrush(b1))
+    if Sim.menu {
+        Gdip_SetClipRect(g1, 0, 168, 322, 722), Box(0xFF5B87A4, 0, 168, 322, 722), last := 0
+        for b in SimBars() {
+            if (b.y < -60 || b.y > 900)
+                continue
+            if (b.k = "name") {
+                Box(0xFF96C5DF, 0, b.y, 306, 30 + 10 + (Done1(b.q) ? 1 : b.q.tasks.Length) * 50), Box(b.q.event ? 0xFF3DA151 : 0xFFE3EFF6, 0, b.y, 306, 30), Box(0xFF6A7278, 281, b.y + 6, 18, 18)
+                if b.q.pin
+                    Box(0xFFF5F5F5, 284, b.y + 12, 12, 4)
+            } else
+                Box(0xFFF56A55, 9, b.y, 288, 40), b.full > 0 && Box(b.full >= 1 ? 0xFF6BD95F + Mod(Sim.t // 900, 20) * 0x10100 : 0xFF6EFF61, 9, b.y, Max(1, Floor(288 * Min(1, b.full))), 40)
+            SimInk(g1, b, b.k = "name" ? 60 : 30, b.k = "name" && b.q.event ? 0xFFFFFFFF : 0xFF1B2A35)
+        }
+        Gdip_ResetClip(g1)
+    } else
+        for b in SmallBars() {
+            if (b.k = "name")
+                Box(0xFFBEBFBF, 6, b.y, 250, b.h)
+            else
+                Box(0xFFB2695C, 6, b.y, 250, b.h), b.full > 0 && Box(0xFF83D35F, 6, b.y, Max(1, Floor(250 * Min(1, b.full))), b.h)
+            SimInk(g1, b, 30, 0xFF1B2A35)
+        }
+    Gdip_DeleteGraphics(g1), SimShots[bmp] := Sim.menu ? SimBars() : SmallBars()     ; these words belong to this picture, it may get read later
+    return bmp
+}
+; Not real letters, but dots that are different for every text, in the middle of the bar
+SimInk(g1, b, x, c) {
+    b1 := Gdip_BrushCreateSolid(c)
+    loop parse b.text
+        Gdip_FillRectangle(g1, b1, x + Mod(A_Index - 1, 43) * 5 + 2 * (A_Index > 43), b.y + 6 + (A_Index > 43 ? b.h // 2 - 2 : 0) + Mod(Ord(A_LoopField) * 7, Max(2, b.h // 2 - 7)), 2, 2)
+    Gdip_DeleteBrush(b1)
+}
+; ---- reading: the words that stand there, sometimes with mistakes, like the real reader makes them
+CleanText(bmp, x, y, w, h, mode, light := false) => SimRead(bmp, y + h // 2)
+CutText(bmp, x, y, w, h, mode) => SimRead(bmp, y + h // 2)
+SimRead(bmp, mid) {
+    SimCost["ocr"] := SimCost.Get("ocr", 0) + 1
+    for b in SimShots.Get(bmp, [])
+        if (mid >= b.y && mid <= b.y + b.h)
+            return Garble(b.text, b.k = "bar" ? b.full : 0)
+    return ""
+}
+Garble(text, full) {
+    text := StrReplace(text, ",", Rnd(3) ? "." : ","), out := "", edge := full > 0 && full < 1 && Rnd(100) < Sim.bad * 60 ? Round(StrLen(text) * full) : 0
+    loop parse text {
+        c := A_LoopField
+        if (edge && Abs(A_Index - edge) < 5)
+            c := Rnd(3) ? SubStr("QOox ", Rnd(5) + 1, 1) : ""
+        else if (c = "0" && Rnd(4) = 0)
+            c := "O"
+        else if (Rnd(1000) < Sim.bad * 40)
+            c := SubStr("lIo0rnec ", Rnd(9) + 1, 1)
+        out .= c
+    }
+    return out
+}
+; ---- farming
+FarmAndSell() {
+    f := Sim.field, c := ZONE_COLOR[f], slow := 0.6 + Rnd(80) / 100
+    loop {
+        Pass(12000)
+        if (Rnd(1000) < 8)
+            Sim.menu := true                                    ; you opened the quest menu yourself to have a look
+        if (Rnd(1000) < 20)
+            Sim.cover := Rnd(3) ? 0 : 20 + Rnd(60)               ; a buff pushes the list down
+        got := 600000 * slow, Sim.bag := Min(100.0, Sim.bag + got / 100000)
+        for q in Sim.quests
+            for t in q.tasks
+                SimGive(t, f, c, got)
+        c0 := Tick(), stop := QuestTick(), SimCost["tick"] := SimCost.Get("tick", 0) + Tick() - c0, SimCost["n"] := SimCost.Get("n", 0) + 1
+        if (Mod(SimCost["n"], 50) = 0 && FileExist("live.txt"))
+            FileAppend "COST looks " SimCost["n"] " look ms " Round(SimCost["tick"] / SimCost["n"]) " grabs " SimCost["grabs"] " each ms " Round(SimCost["grab"] / SimCost["grabs"]) " ocr " SimCost.Get("ocr", 0) "`n", "live.txt"
+        if stop
+            break
+        if (Sim.bag >= 100)
+            break
+    }
+    Sim.menu := Sim.menu && Rnd(2), GoHome()
+    return true
+}
+SimGive(t, f, c, got) {
+    add := 0
+    switch t.kind {
+        case "field": add := t.f = f ? got : 0
+        case "color": add := c = t.f ? got * 0.8 : got * 0.15
+        case "any": add := got
+        case "token": add := t.need / 75
+        case "petal": add := t.f = f ? t.need / 30 : 0
+        case "mob":
+            if (t.f = f && (!t.HasProp("next") || Sim.t > t.next))
+                add := 1, t.next := Sim.t + 360000
+    }
+    t.have := Min(t.need, t.have + add)
+}
+; ---- one quest run from Start until it stops
+RunQuests(want) {
+    global Quest, QTab, MobSeen, MenuSeen, AtHome, ViewKnown, Running, PinnedQuest, ScanZero, SELL_AT := 95, JoinFirst := false, AvoidUntil := Map()
+    Quest := {check: false, on: false, all: false, saw: false, skipped: "", title: "", tasks: [], field: "", mob: "", until: 0, line: "", eta: -1, done: false}
+    QTab.list := [], QTab.at := "", MobSeen := Map(), MenuSeen := Map(), AtHome := true, ViewKnown := true, Running := true, PinnedQuest := "?", S["Quest"] := want, S["Goal"] := GOALS[1], S["Extras"] := "On"
+    if ((why := SetupQuest()) != "")
+        return "start: " why
+    fails := 0
+    loop {
+        try {
+            FarmTrip()
+            if Quest.done
+                return "done"
+        } catch StopRun as e
+            return e.Message
+        catch Error as e
+            return "ERROR " e.Message " " e.Extra " line " e.Line " " RegExReplace(e.File, ".*\\")
+        if (A_Index > 900)
+            return "SIM: 900 trips and still not done"
+    }
+}
+QuestTest() {
+    global BEARS, windowX := 0, windowY := 0, windowWidth := 1920, windowHeight := 1009, offsetY := 10, UiSize := 1, StopAt := -1, BusySince := 0, BlockSave := true
+    Critical "On"
+    for f in [UpdateHud, MenuFrame, WatchHands, SelfUpdate, CheckReader]
+        SetTimer f, 0
+    Menu1.Hide()
+    S["Bees"] := 50, total := bad := 0
+    for line in StrSplit(FileRead("cases.txt", "UTF-8"), "`n", "`r") {
+        if (line = "")
+            continue
+        ; seed # mistakes # wanted titles with | # quest;who;event;pin;say~kind~f~need~have;... @ quest...
+        p := StrSplit(line, "#"), Sim := {t: 1000000, menu: false, at: 0, mx: 0, my: 0, quests: [], bag: 0.0, field: "", hive: true, rnd: Integer(p[1]), bad: Number(p[2]), cover: 0, out: "", trips: 0, ants: 0, antNext: 0}
+        global Sim
+        for one in StrSplit(p[4], "@") {
+            f := StrSplit(one, ";"), q := {title: f[1], who: f[2], event: f[3] = "1", pin: f[4] = "1", tasks: []}
+            loop f.Length - 4
+                t := StrSplit(f[A_Index + 4], "~"), q.tasks.Push({say: t[1], kind: t[2], f: t[3], need: Integer(t[4]), have: Number(t[5])})
+            Sim.quests.Push(q)
+        }
+        if (p[5] = "1")
+            Sim.menu := true
+        total++
+        try res := RunQuests(p[3])
+        catch Error as e
+            res := "ERROR " e.Message " " e.Extra " line " e.Line " " RegExReplace(e.File, ".*\\")
+        left := "", doable := ""
+        for title in StrSplit(p[3], "|")
+            for q in Sim.quests
+                if (q.title = title)
+                    for t in q.tasks
+                        if (t.have < t.need)
+                            left .= t.say " " Floor(t.have * 100 / t.need) "%, ", doable .= t.kind = "you" ? "" : t.say ", "
+        ok := res = "done" && left = "" || doable = "" && left != "" && !(res ~= "^(ERROR|SIM)")
+        bad += !ok
+        FileAppend (ok ? "ok   " : "FAIL ") total "  seed " p[1] "  " Round((Sim.t - 1000000) / 3600000, 1) " h, " Sim.trips " trips, " Sim.ants " ants  [" res "]" (left = "" ? "" : "  left: " left) "`n", "result.txt", "UTF-8"
+        if (!ok || p.Length >= 6 && p[6] = "1")
+            FileAppend "=== " total " seed " p[1] "`n" SubStr(Sim.out, -6000) "`n", "fails.txt", "UTF-8"
+    }
+    for k, v in SimCost
+        FileAppend k " " Round(v) "`n", "cost.txt"
+    FileAppend "over: " total - bad " of " total " right`n", "result.txt", "UTF-8"
+    ExitApp
+}
+SimNow() => DateAdd(20270101000000, Sim.t // 1000, "Seconds")

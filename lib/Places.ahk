@@ -291,7 +291,7 @@ SortTask(t, text) {
         return farm(f)
     if (Says(text, "Tokens") || RegExMatch(text, "i)honey\b"))
         return farm()
-    return true
+    return !(t.need >= 1000 && Near(text, " from ") <= 1)       ; "2.700.000 n from the Spider Field" can only be pollen
 }
 ; Mondo Chick comes on the hour and leaves at a quarter past. For all other mobs this is 0.
 MobDue(mob) {
