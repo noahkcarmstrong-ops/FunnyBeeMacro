@@ -89,8 +89,12 @@ MenuPhotos() {
         }
         if !d {
             Gdip_DisposeImage(next.bmp)
-            if (++short >= 2)           ; the bottom
+            ; The bottom? Not when it never moved and there's a full page of quests: then the game didn't notice the mouse is over the menu yet
+            stuck := bmps.Length = 1 && items.Length && items[items.Length].b > windowHeight - 240
+            if (++short >= (stuck ? 6 : 2))
                 break
+            if stuck
+                PointAt(150 + 12 * short, offsetY + 320), Nap(120), PointAt(150, offsetY + 300), Nap(120)
             continue
         }
         short := d < notch * jump - 2, off += d, bmps.Push(next.bmp), now := next, AddRuns(items, now.bmp, bmps.Length, off)
