@@ -126,3 +126,7 @@ for good; up to 5 tries. Didn't fire? Then it says so and starts the way home ov
 - Pine Tree's way home starts with w 8 instead of w 10: with a 15% error 297 of 300 on the map, was 262. With the right speed 300 of 300.
 - Missed the cannon anyway? Into Rose right behind it and home from there. Lost with a real bag: looks for flowers in every direction for
   30 seconds before it gives up. Neither was seen in the real game yet.
+
+## Jan 1, 21:56: update came 2 minutes late (fixed in 0.48.15)
+It looked once a minute, and every second look was at a page that can be 5 minutes old. Now every 15 seconds at the page that is never old, and the
+other ways only after trouble. Three real updates against a pretend GitHub: 12.0, 12.4 and 8.6 s from push to running (the last with the first way broken).
