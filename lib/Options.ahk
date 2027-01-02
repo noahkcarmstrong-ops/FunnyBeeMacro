@@ -2,7 +2,7 @@
 global SETTING_TABS := ["Farm", "Quests", "You", "Tokens", "Safety", "Screen"]
 global OPTION_DEFAULTS := Map("Bees", "", "SpeedMode", "Auto", "Field2", "None", "Field3", "None", "SwitchMinutes", 20, "SellAt", 95, "GoHome", "Fastest"
     , "Tokens", "All", "Reach", "Whole zone", "Favorite", "None", "Mobs", "Dodge", "LeaveAt", 45, "Deadly", "Leave", "LostReset", "On"
-    , "ChamZone", "On", "ChamTokens", "On", "ChamMobs", "On", "Theme", "Funny Bee")
+    , "ChamZone", "On", "ChamTokens", "On", "ChamMobs", "On", "Theme", "Liquid Glass")
 OptionRows() => [
     {tab: "Farm", key: "Quest", label: "Quest is on", hint: "click: stop it", act: () => PickQuest("Off"), show: (*) => !NoQuest()},
     {tab: "Farm", key: "Field", label: "Zone", list: FIELDS},
